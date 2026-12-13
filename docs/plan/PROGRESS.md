@@ -6,9 +6,10 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Fase 1 selesai** (mode e2g: Claude orchestrator, agy menulis kode). Semua tiket 1.1–1.15 done di `fase/1-backend` (dibuat dari `fase/0-fondasi`). Berikutnya fase 2 (2.1), setelah user memutuskan merge ke `main`.
-- **Branch:** `fase/1-backend`, dibuat dari `fase/0-fondasi` karena fase 0 belum di-merge ke `main`.
-- **Urutan tiket:** 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.13, 1.14, 1.8, 1.9, 1.10, 1.11, 1.12, 1.15.
+- **Tiket aktif:** **2.1 Shell app dan koneksi core** (`doing`).
+- **Branch:** `fase/2-ui` (dibuat dari `fase/1-backend`).
+- **Langkah berikutnya:** Kerjakan 2.1 (token DESIGN.md, font lokal, client IPC Tauri, layout shell, store Svelte).
+- **Catatan fase 1:** Fase 1 selesai di `fase/1-backend` (`0434da8`, 159 test). Belum di-merge ke `main`.
 
 ## Status tiket
 
@@ -33,7 +34,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 1.13 | Lampiran | done | 52ab450 | 2026-12-13 |
 | 1.14 | Skills | done | a48ee2c | 2026-12-13 |
 | 1.15 | Event dan notifikasi | done | (commit ini) | 2026-12-13 |
-| 2.1 | Shell app dan koneksi core | todo | | |
+| 2.1 | Shell app dan koneksi core | doing | | 2026-12-13 |
 | 2.2 | Sidebar | todo | | |
 | 2.3 | Terminal dan tab | todo | | |
 | 2.4 | Chat orchestrator | todo | | |
