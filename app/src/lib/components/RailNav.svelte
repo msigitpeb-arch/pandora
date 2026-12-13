@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { RAIL_ICONS } from '$lib/icons/railIcons';
+  import { RAIL_ICONS, type RailId } from '$lib/icons/railIcons';
   import type { PageId } from '$lib/stores/coreLogic';
 
   interface Props {
@@ -10,7 +10,7 @@
 
   let { activePage, hasAlert, onSelect }: Props = $props();
 
-  const topItems: { id: PageId; label: string }[] = [
+  const topItems: { id: RailId; label: string }[] = [
     { id: 'home', label: 'Beranda' },
     { id: 'chat', label: 'Workspace' },
     { id: 'flow', label: 'Workflow' },
@@ -18,9 +18,10 @@
     { id: 'skills', label: 'Skills' },
     { id: 'agents', label: 'Agent' }
   ];
+  const normalizedPage = $derived(activePage === 'worker' ? 'chat' : activePage);
 </script>
 
-{#snippet navIcon(id: PageId)}
+{#snippet navIcon(id: RailId)}
   {@const icon = RAIL_ICONS[id]}
   <svg
     width="18"
@@ -49,11 +50,11 @@
     <button
       type="button"
       class="nav-btn"
-      class:active={activePage === item.id}
+      class:active={normalizedPage === item.id}
       aria-label={item.id === 'notif' && hasAlert
         ? 'Notifikasi (ada item butuh perhatian)'
         : item.label}
-      aria-current={activePage === item.id ? 'page' : undefined}
+      aria-current={normalizedPage === item.id ? 'page' : undefined}
       title={item.label}
       onclick={() => onSelect(item.id)}
     >

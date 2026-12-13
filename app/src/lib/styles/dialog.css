@@ -1,0 +1,119 @@
+dialog.pandora-modal {
+  width: min(540px, calc(100% - 48px));
+  background: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-popover);
+  padding: 20px;
+  margin: 120px auto auto;
+}
+
+dialog.pandora-modal::backdrop {
+  background: var(--backdrop);
+}
+
+.pandora-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pandora-modal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pandora-modal-head h2 {
+  margin: 0;
+  flex: 1;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.pandora-modal-close {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.pandora-modal-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.pandora-modal-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.pandora-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pandora-field label,
+.pandora-field .pandora-label {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.pandora-field input,
+.pandora-field textarea {
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  padding: 10px 14px;
+  color: var(--text);
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.pandora-err {
+  margin: 0;
+  color: var(--red);
+  font-size: 12.5px;
+}
+
+.pandora-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.pandora-btn-sec {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+}
+
+.pandora-btn-sec:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.pandora-btn-pri {
+  height: 34px;
+  padding: 0 16px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 500;
+  font-family: inherit;
+}
+
+.pandora-btn-pri:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
