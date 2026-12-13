@@ -17,6 +17,8 @@ pub mod env;
 pub mod lock;
 pub mod log;
 pub mod paths;
+pub mod pty;
+pub mod rpc_pane;
 pub mod server;
 pub mod watch;
 
@@ -32,6 +34,10 @@ pub enum CoreError {
     Proto(#[from] ProtoError),
     #[error("environment error: {0}")]
     Env(String),
+    #[error("pty error: {0}")]
+    Pty(String),
+    #[error("no such pane: {0}")]
+    NoSuchPane(u64),
 }
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -47,9 +53,11 @@ pub async fn run(opts: RunOptions) -> Result<Exit, CoreError> {
 
     let (events_tx, _) = broadcast::channel(64);
     let (shutdown_tx, shutdown_rx) = tokio_watch::channel(None);
+    let pty = pty::PtyManager::new(events_tx.clone());
     let state = Arc::new(server::CoreState::new(
         events_tx.clone(),
         shutdown_tx.clone(),
+        pty.clone(),
     ));
 
     let watcher = tokio::spawn(watch::run(initial_env, events_tx, shutdown_rx.clone()));
@@ -57,6 +65,7 @@ pub async fn run(opts: RunOptions) -> Result<Exit, CoreError> {
 
     tracing::info!(pid = std::process::id(), "pandora-core started");
     let result = server::serve(listener, state, shutdown_rx).await;
+    let _ = pty.kill_all();
     stop_tasks(shutdown_tx, ctrl_c, watcher).await;
     result
 }

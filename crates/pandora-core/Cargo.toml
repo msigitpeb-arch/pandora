@@ -8,8 +8,11 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+base64 = "0.22"
 dirs = "6"
 pandora-proto = { path = "../pandora-proto" }
+portable-pty = "0.9"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "process", "signal"] }

@@ -1,0 +1,231 @@
+use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
+
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
+use pandora_proto::{ErrorBody, ErrorCode, Event, Message, Request, Response};
+use serde::de::DeserializeOwned;
+use serde::Deserialize;
+use serde_json::json;
+use tokio::sync::{broadcast, mpsc};
+use tokio::task::JoinHandle;
+
+use crate::pty::{PtyManager, SpawnSpec};
+use crate::CoreError;
+
+#[derive(Deserialize)]
+struct SpawnParams {
+    command: String,
+    #[serde(default)]
+    args: Vec<String>,
+    cwd: Option<PathBuf>,
+    cols: Option<u16>,
+    rows: Option<u16>,
+}
+
+#[derive(Deserialize)]
+struct IdParams {
+    id: u64,
+}
+
+#[derive(Deserialize)]
+struct WriteParams {
+    id: u64,
+    data: String,
+}
+
+#[derive(Deserialize)]
+struct ResizeParams {
+    id: u64,
+    cols: u16,
+    rows: u16,
+}
+
+pub async fn dispatch(
+    pty: &PtyManager,
+    req: &Request,
+    out_tx: &mpsc::Sender<Message>,
+    attached: &mut HashMap<u64, JoinHandle<()>>,
+) -> Option<bool> {
+    match req.method.as_str() {
+        "pane.spawn" => Some(send_resp(out_tx, handle_spawn(pty, req)).await),
+        "pane.write" => Some(send_resp(out_tx, handle_write(pty, req)).await),
+        "pane.resize" => Some(send_resp(out_tx, handle_resize(pty, req)).await),
+        "pane.kill" => Some(send_resp(out_tx, handle_kill(pty, req)).await),
+        "pane.remove" => Some(send_resp(out_tx, handle_remove(pty, req)).await),
+        "pane.list" => Some(send_resp(out_tx, handle_list(pty, req)).await),
+        "pane.attach" => Some(handle_attach(pty, req, out_tx, attached).await),
+        "pane.detach" => Some(send_resp(out_tx, handle_detach(req, attached)).await),
+        _ => None,
+    }
+}
+
+fn handle_spawn(pty: &PtyManager, req: &Request) -> Response {
+    let params: SpawnParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    if params.command.trim().is_empty() {
+        return invalid_resp(req.id, "command must not be empty");
+    }
+    let cols = params.cols.unwrap_or(80);
+    let rows = params.rows.unwrap_or(24);
+    if cols == 0 || rows == 0 {
+        return invalid_resp(req.id, "cols and rows must be > 0");
+    }
+    let Some(cwd) = params.cwd.or_else(dirs::home_dir) else {
+        return invalid_resp(req.id, "cannot determine default cwd");
+    };
+    let spec = SpawnSpec {
+        command: params.command,
+        args: params.args,
+        cwd,
+        cols,
+        rows,
+        env_overrides: BTreeMap::new(),
+    };
+    match pty.spawn(spec) {
+        Ok(id) => Response::ok(req.id, json!({ "id": id })),
+        Err(err) => map_core_error(req.id, err),
+    }
+}
+
+fn handle_write(pty: &PtyManager, req: &Request) -> Response {
+    let params: WriteParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    match pty.write(params.id, params.data.as_bytes()) {
+        Ok(()) => Response::ok(req.id, json!({ "ok": true })),
+        Err(err) => map_core_error(req.id, err),
+    }
+}
+
+fn handle_resize(pty: &PtyManager, req: &Request) -> Response {
+    let params: ResizeParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    if params.cols == 0 || params.rows == 0 {
+        return invalid_resp(req.id, "cols and rows must be > 0");
+    }
+    match pty.resize(params.id, params.cols, params.rows) {
+        Ok(()) => Response::ok(req.id, json!({ "ok": true })),
+        Err(err) => map_core_error(req.id, err),
+    }
+}
+
+fn handle_kill(pty: &PtyManager, req: &Request) -> Response {
+    let params: IdParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    match pty.kill(params.id) {
+        Ok(()) => Response::ok(req.id, json!({ "ok": true })),
+        Err(err) => map_core_error(req.id, err),
+    }
+}
+
+fn handle_remove(pty: &PtyManager, req: &Request) -> Response {
+    let params: IdParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    match pty.remove(params.id) {
+        Ok(()) => Response::ok(req.id, json!({ "ok": true })),
+        Err(err) => map_core_error(req.id, err),
+    }
+}
+
+fn handle_list(pty: &PtyManager, req: &Request) -> Response {
+    match pty
+        .list()
+        .and_then(|panes| serde_json::to_value(panes).map_err(|e| CoreError::Pty(e.to_string())))
+    {
+        Ok(val) => Response::ok(req.id, val),
+        Err(err) => map_core_error(req.id, err),
+    }
+}
+
+async fn handle_attach(
+    pty: &PtyManager,
+    req: &Request,
+    out_tx: &mpsc::Sender<Message>,
+    attached: &mut HashMap<u64, JoinHandle<()>>,
+) -> bool {
+    let params: IdParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return send_resp(out_tx, resp).await,
+    };
+    let (scrollback, rx) = match pty.attach(params.id) {
+        Ok(pair) => pair,
+        Err(err) => return send_resp(out_tx, map_core_error(req.id, err)).await,
+    };
+    let encoded = STANDARD.encode(&scrollback);
+    if !send_resp(
+        out_tx,
+        Response::ok(req.id, json!({ "scrollback": encoded })),
+    )
+    .await
+    {
+        return false;
+    }
+    if let Some(prev) = attached.remove(&params.id) {
+        prev.abort();
+    }
+    let task = tokio::spawn(forward_pane_output(params.id, rx, out_tx.clone()));
+    attached.insert(params.id, task);
+    true
+}
+
+fn handle_detach(req: &Request, attached: &mut HashMap<u64, JoinHandle<()>>) -> Response {
+    let params: IdParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    if let Some(handle) = attached.remove(&params.id) {
+        handle.abort();
+    }
+    Response::ok(req.id, json!({ "ok": true }))
+}
+
+async fn forward_pane_output(
+    id: u64,
+    mut rx: broadcast::Receiver<Vec<u8>>,
+    out_tx: mpsc::Sender<Message>,
+) {
+    loop {
+        match rx.recv().await {
+            Ok(chunk) => {
+                let data = STANDARD.encode(&chunk);
+                let ev = Event::new("pane_output", json!({ "id": id, "data": data }));
+                if out_tx.send(Message::Event(ev)).await.is_err() {
+                    break;
+                }
+            }
+            Err(broadcast::error::RecvError::Lagged(_)) => continue,
+            Err(broadcast::error::RecvError::Closed) => break,
+        }
+    }
+}
+
+async fn send_resp(out_tx: &mpsc::Sender<Message>, resp: Response) -> bool {
+    out_tx.send(Message::Response(resp)).await.is_ok()
+}
+
+fn parse_params<T: DeserializeOwned>(req: &Request) -> Result<T, Response> {
+    serde_json::from_value(req.params.clone())
+        .map_err(|err| invalid_resp(req.id, format!("invalid params: {err}")))
+}
+
+fn invalid_resp(id: u64, msg: impl Into<String>) -> Response {
+    Response::err(id, ErrorBody::new(ErrorCode::InvalidMessage, msg))
+}
+
+fn map_core_error(id: u64, err: CoreError) -> Response {
+    let code = match err {
+        CoreError::NoSuchPane(_) => ErrorCode::InvalidMessage,
+        _ => ErrorCode::Internal,
+    };
+    Response::err(id, ErrorBody::new(code, err.to_string()))
+}

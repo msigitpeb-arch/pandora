@@ -6,7 +6,7 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Fase 1 berjalan** (mode e2g: Claude orchestrator, agy menulis kode). Tiket aktif: 1.3 PTY manager.
+- **Fase 1 berjalan** (mode e2g: Claude orchestrator, agy menulis kode). Tiket aktif: 1.4 Store dan persistensi.
 - **Branch:** `fase/1-backend`, dibuat dari `fase/0-fondasi` karena fase 0 belum di-merge ke `main`.
 - **Urutan tiket:** 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.13, 1.14, 1.8, 1.9, 1.10, 1.11, 1.12, 1.15.
 
@@ -19,9 +19,9 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 0.1 | Kerangka repo dan CI | done | lihat log | 2026-12-13 |
 | 0.2 | Spike 10 pane terminal | done | fbe1cad (spike) | 2026-12-13 |
 | 1.1 | Protokol IPC | done | 2601c21 | 2026-12-13 |
-| 1.2 | Siklus hidup core | done | (commit ini) | 2026-12-13 |
-| 1.3 | PTY manager | doing | | |
-| 1.4 | Store dan persistensi | todo | | |
+| 1.2 | Siklus hidup core | done | 628a47e | 2026-12-13 |
+| 1.3 | PTY manager | done | (commit ini) | 2026-12-13 |
+| 1.4 | Store dan persistensi | doing | | |
 | 1.5 | Project dan worktree | todo | | |
 | 1.6 | Registry agent | todo | | |
 | 1.7 | Deteksi status agent | todo | | |
@@ -61,6 +61,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-13, Claude Code + agy, 1.3 selesai: PTY manager di core, scrollback, batch 16 ms, attach/detach per koneksi lewat IPC. 2 ronde revisi (ukuran file, warning khusus Unix).
 - 2026-12-13, Claude Code + agy, 1.2 selesai: lock satu instance, ping/status/shutdown/restart, env segar dari registry, event env_changed, log berotasi. Kriteria "restart menyimpan layout" pindah ke 1.4.
 - 2026-12-13, Claude Code + agy, 1.1 selesai: protokol JSON per baris + transport pipe/socket khusus user, 10 test. agy butuh izin baca vault dan registry crate.
 

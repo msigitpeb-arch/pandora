@@ -4,6 +4,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 use pandora_core::watch;
 use pandora_proto::{connect, Connection, Message, Request, Response};
 use serde_json::json;
@@ -198,4 +200,96 @@ async fn env_watcher_emits_changed_keys_only() {
 
     let _ = shutdown_tx.send(Some(pandora_core::Exit::Shutdown));
     let _ = handle.await;
+}
+
+async fn rpc_params(
+    conn: &mut Connection,
+    id: u64,
+    method: &str,
+    params: serde_json::Value,
+) -> Response {
+    conn.send(&Message::Request(Request::new(id, method, params)))
+        .await
+        .unwrap();
+    loop {
+        match conn.recv().await.unwrap() {
+            Some(Message::Response(resp)) if resp.id == id => return resp,
+            Some(Message::Event(_)) => continue,
+            other => panic!("unexpected message: {other:?}"),
+        }
+    }
+}
+
+#[tokio::test]
+async fn pane_ipc_spawn_attach_list_and_unknown_id() {
+    let env = TestEnv::new("pane-ipc");
+    let mut core = ChildGuard::new(env.spawn_core());
+    let mut conn = connect_retry(&env.endpoint, Duration::from_secs(5)).await;
+
+    let (cmd, args) = if cfg!(windows) {
+        ("cmd.exe", vec!["/c", "echo", "hello"])
+    } else {
+        ("sh", vec!["-c", "echo hello"])
+    };
+    let spawn = rpc_params(
+        &mut conn,
+        1,
+        "pane.spawn",
+        json!({ "command": cmd, "args": args }),
+    )
+    .await;
+    let pane_id = spawn.result.unwrap()["id"].as_u64().unwrap();
+
+    let list = rpc_params(&mut conn, 2, "pane.list", json!({})).await;
+    let panes = list.result.unwrap();
+    assert!(panes
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|p| p["id"].as_u64() == Some(pane_id)));
+
+    let attach = rpc_params(&mut conn, 3, "pane.attach", json!({ "id": pane_id })).await;
+    let scrollback_b64 = attach.result.unwrap()["scrollback"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let mut collected = STANDARD.decode(scrollback_b64).unwrap();
+
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut exit_ev = None;
+    while !String::from_utf8_lossy(&collected).contains("hello") {
+        let Some(rem) = deadline.checked_duration_since(Instant::now()) else {
+            panic!(
+                "timed out waiting for hello over IPC; exit={exit_ev:?}; collected={:?}",
+                String::from_utf8_lossy(&collected)
+            );
+        };
+        match tokio::time::timeout(rem, conn.recv()).await {
+            Ok(Ok(Some(Message::Event(ev)))) if ev.topic == "pane_output" => {
+                if ev.data["id"].as_u64() == Some(pane_id) {
+                    let b64 = ev.data["data"].as_str().unwrap();
+                    collected.extend_from_slice(&STANDARD.decode(b64).unwrap());
+                }
+            }
+            Ok(Ok(Some(Message::Event(ev)))) if ev.topic == "pane_exited" => {
+                exit_ev = Some(ev.data);
+            }
+            Ok(Ok(Some(_))) => continue,
+            Err(_) => {
+                panic!(
+                    "elapsed waiting for hello over IPC; exit={exit_ev:?}; collected={:?}",
+                    String::from_utf8_lossy(&collected)
+                );
+            }
+            other => panic!("unexpected recv while waiting for pane_output: {other:?}"),
+        }
+    }
+
+    let missing = rpc_params(&mut conn, 4, "pane.kill", json!({ "id": 999_999 })).await;
+    assert!(missing.error.is_some());
+
+    let shutdown = rpc(&mut conn, 5, "shutdown").await;
+    assert_eq!(shutdown.result, Some(json!({ "ok": true })));
+    drop(conn);
+    assert_eq!(core.wait_exit(Duration::from_secs(5)), Some(0));
 }
