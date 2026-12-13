@@ -116,6 +116,18 @@ Diambil dari tampilan MIRA v2. Monokrom: titik off-white di atas `--bg`, tanpa o
 - Lebar penuh 280px, mode kecil 56px. Tombol ikon panel (`aria-label` "Perkecil sidebar" / "Lebarkan sidebar") di samping kotak cari dan di atas mode kecil.
 - Mode kecil menampilkan tiap workspace sebagai tombol 38px berisi kode pendek (`Or`, `T1`, …) dengan titik status di pojok, nama lengkap di `title` dan `aria-label`.
 
+## 6c. Panel "Lompat ke" (Ctrl K)
+
+Perilakunya mengikuti search di Orca (dari pengamatan tampilan, bukan kode), gayanya mengikuti dokumen ini.
+
+- Dibuka dari kotak Cari di sidebar, ikon cari di sidebar kecil, atau Ctrl K / Cmd K di mana saja.
+- Modal di atas tengah, lebar `min(880px, 100% - 48px)`, latar `--raised`, radius 16px, bayangan popover, latar belakang digelapkan `rgba(5,5,4,.55)`. Klik di luar menutup.
+- Kotak input 48px dengan tombol Filter di kanan (semua, chat, workspace).
+- Dua bagian dengan judul mono kapital 11px: **Chat dan terminal terakhir** (orchestrator dan terminal worker, chip project · workspace, pintasan `Ctrl 1…`) dan **Workspace terakhir** (titik status, umur, label `primary`, branch mono, chip project).
+- Baris terpilih: latar `#262521` dan border `#3f3d37`. Hover memindah pilihan.
+- Keyboard: ↑↓ pindah, Enter buka, Esc tutup, Tab ganti filter. Petunjuknya tampil di footer modal dengan `kbd` mono.
+- Hasil kosong: satu kalimat "Tidak ada chat atau workspace yang cocok dengan …".
+
 ## 7. Aksesibilitas
 
 - Kontras teks minimal 4.5:1. `--faint` di atas `--bg` dipakai hanya untuk meta, bukan isi.
