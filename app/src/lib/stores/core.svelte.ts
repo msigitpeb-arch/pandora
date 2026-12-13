@@ -6,6 +6,7 @@ import {
   subscribeCoreEvents,
   type CoreEvent
 } from '$lib/ipc/client';
+import type { RendererPreference } from '$lib/terminal/renderer';
 import {
   applyCoreEvent,
   computeWorkerSummary,
@@ -21,6 +22,7 @@ import {
   type TaskItem,
   type WorkerRecord
 } from './coreLogic';
+import { closeTabInList, openTabInList, type TabRef } from './tabLogic';
 
 interface SidebarLayout {
   sideMini?: boolean;
@@ -34,6 +36,9 @@ class CoreStore {
   activeProjectId = $state<number | null>(null);
   activeOrchId = $state<number | null>(null);
   activeWorkerId = $state<number | null>(null);
+  openTabs = $state<TabRef[]>([]);
+  showOrchTerm = $state(false);
+  rendererPref = $state<RendererPreference>('auto');
   sideMini = $state(false);
   folded = $state<Record<number, boolean>>({});
   private unlisten: (() => void) | null = null;
@@ -55,8 +60,29 @@ class CoreStore {
     );
   }
 
+  get activeOrch() {
+    return this.model.orchestrators.find((o) => o.id === this.activeOrchId) ?? null;
+  }
+
+  get activeWorker() {
+    return this.model.workers.find((w) => w.id === this.activeWorkerId) ?? null;
+  }
+
+  get activeTab(): TabRef | null {
+    if (this.page === 'worker' && this.activeWorkerId != null) {
+      return { kind: 'worker', id: this.activeWorkerId };
+    }
+    if (this.page === 'chat' && this.activeOrchId != null) {
+      return { kind: 'orch', id: this.activeOrchId };
+    }
+    return null;
+  }
+
   setPage(next: PageId) {
     this.page = next;
+    if (next === 'chat' && this.activeOrchId != null) {
+      this.openTabs = openTabInList(this.openTabs, { kind: 'orch', id: this.activeOrchId });
+    }
   }
 
   selectProject(projectId: number) {
@@ -72,6 +98,7 @@ class CoreStore {
     if (orch) this.activeProjectId = orch.project_id;
     this.activeOrchId = orchId;
     this.activeWorkerId = null;
+    this.openTabs = openTabInList(this.openTabs, { kind: 'orch', id: orchId });
     this.page = 'chat';
   }
 
@@ -83,7 +110,25 @@ class CoreStore {
       if (orch) this.activeProjectId = orch.project_id;
     }
     this.activeWorkerId = workerId;
+    this.openTabs = openTabInList(this.openTabs, { kind: 'worker', id: workerId });
     this.page = 'worker';
+  }
+
+  closeTab(ref: TabRef) {
+    const res = closeTabInList(this.openTabs, ref, this.activeTab);
+    this.openTabs = res.tabs;
+    if (res.nextActive) {
+      if (res.nextActive.kind === 'orch') this.openOrchestrator(res.nextActive.id);
+      else this.openWorker(res.nextActive.id);
+    } else if (this.activeOrchId != null) {
+      this.openOrchestrator(this.activeOrchId);
+    } else {
+      this.page = 'home';
+    }
+  }
+
+  toggleOrchTerm() {
+    this.showOrchTerm = !this.showOrchTerm;
   }
 
   toggleSidebar() {
@@ -157,12 +202,11 @@ class CoreStore {
       notifications,
       agents
     };
-    if (this.activeProjectId == null && projects.length > 0) {
-      this.activeProjectId = projects[0].id;
-    }
+    if (this.activeProjectId == null && projects.length > 0) this.activeProjectId = projects[0].id;
     if (this.activeOrchId == null && orchestrators.length > 0) {
       const match = orchestrators.find((o) => o.project_id === this.activeProjectId);
       this.activeOrchId = (match ?? orchestrators[0]).id;
+      this.openTabs = openTabInList(this.openTabs, { kind: 'orch', id: this.activeOrchId });
     }
   }
 
@@ -177,7 +221,7 @@ class CoreStore {
         this.activeProjectId = res.data.activeProjectId;
       }
     } catch {
-      // Layout defaults stay active if store has no saved sidebar state
+      // Layout defaults stay active
     }
   }
 
@@ -227,6 +271,11 @@ class CoreStore {
     return orch;
   }
 
+  async startOrchPane(orchId: number) {
+    await coreCall('orch.start', { orchestrator_id: orchId });
+    await this.refreshSnapshot();
+  }
+
   async restartCore() {
     this.model = { ...this.model, connection: 'restarting', error: '' };
     try {
@@ -254,7 +303,8 @@ class CoreStore {
     if (
       ev.topic === 'task_changed' ||
       ev.topic === 'core_started' ||
-      ev.topic === 'inbox_message'
+      ev.topic === 'inbox_message' ||
+      ev.topic === 'pane_exited'
     ) {
       void this.refreshSnapshot();
     }

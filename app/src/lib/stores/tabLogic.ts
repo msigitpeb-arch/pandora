@@ -1,0 +1,75 @@
+import type { CoreModel, PaneInfo, TaskItem, WorkerRecord } from './coreLogic';
+
+export interface TabRef {
+  kind: 'orch' | 'worker';
+  id: number;
+}
+
+export interface TabView {
+  key: string;
+  kind: 'orch' | 'worker';
+  id: number;
+  label: string;
+  active: boolean;
+}
+
+export function sameTab(a: TabRef | null, b: TabRef | null): boolean {
+  return Boolean(a && b && a.kind === b.kind && a.id === b.id);
+}
+
+export function openTabInList(tabs: TabRef[], ref: TabRef): TabRef[] {
+  if (tabs.some((t) => sameTab(t, ref))) return tabs;
+  return [...tabs, ref];
+}
+
+export function closeTabInList(
+  tabs: TabRef[],
+  closing: TabRef,
+  currentActive: TabRef | null
+): { tabs: TabRef[]; nextActive: TabRef | null } {
+  const idx = tabs.findIndex((t) => sameTab(t, closing));
+  if (idx < 0) return { tabs, nextActive: currentActive };
+  const nextTabs = tabs.filter((t) => !sameTab(t, closing));
+  if (!sameTab(currentActive, closing)) {
+    return { tabs: nextTabs, nextActive: currentActive };
+  }
+  if (nextTabs.length === 0) {
+    return { tabs: [], nextActive: null };
+  }
+  const nextIdx = Math.min(idx, nextTabs.length - 1);
+  return { tabs: nextTabs, nextActive: nextTabs[nextIdx] };
+}
+
+export function buildTabViews(tabs: TabRef[], active: TabRef | null, model: CoreModel): TabView[] {
+  const orchById = new Map(model.orchestrators.map((o) => [o.id, o]));
+  const workerById = new Map(model.workers.map((w) => [w.id, w]));
+  return tabs.map((t) => {
+    if (t.kind === 'orch') {
+      const o = orchById.get(t.id);
+      const label = o ? `O${o.number} · ${o.agent}` : `O${t.id}`;
+      return { key: `orch-${t.id}`, kind: 'orch', id: t.id, label, active: sameTab(t, active) };
+    }
+    const w = workerById.get(t.id);
+    const code = w?.task_id ?? t.id;
+    const label = w ? `T${code} · ${w.agent}` : `T${t.id}`;
+    return { key: `worker-${t.id}`, kind: 'worker', id: t.id, label, active: sameTab(t, active) };
+  });
+}
+
+export function resolveWorkerStatus(
+  worker: WorkerRecord,
+  task: TaskItem | undefined,
+  paneState: string | undefined,
+  pane: PaneInfo | undefined
+): { label: string; needsYou: boolean; live: boolean } {
+  const live = pane ? pane.status === 'running' : worker.status === 'running';
+  if (paneState === 'blocked' || task?.status === 'needs_you') {
+    return { label: 'Needs you', needsYou: true, live };
+  }
+  if (task?.status === 'review') return { label: 'Review', needsYou: false, live };
+  if (task?.status === 'done') return { label: 'Done', needsYou: false, live };
+  if (task?.status === 'failed' || worker.status === 'failed') {
+    return { label: 'Gagal', needsYou: false, live };
+  }
+  return { label: 'On going', needsYou: false, live };
+}

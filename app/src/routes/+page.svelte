@@ -2,14 +2,18 @@
   import { onMount } from 'svelte';
   import AddProjectDialog from '$lib/components/AddProjectDialog.svelte';
   import NewOrchDialog from '$lib/components/NewOrchDialog.svelte';
+  import OrchTerminalView from '$lib/components/OrchTerminalView.svelte';
   import RailNav from '$lib/components/RailNav.svelte';
   import RightPanel from '$lib/components/RightPanel.svelte';
   import Sidebar from '$lib/components/Sidebar.svelte';
   import SidebarMini from '$lib/components/SidebarMini.svelte';
   import StatusBar from '$lib/components/StatusBar.svelte';
+  import TabBar from '$lib/components/TabBar.svelte';
+  import WorkerView from '$lib/components/WorkerView.svelte';
   import { coreStore } from '$lib/stores/core.svelte';
   import type { PageId } from '$lib/stores/coreLogic';
   import { buildSidebarRows, type SidebarRow } from '$lib/stores/sidebarLogic';
+  import { buildTabViews, type TabRef } from '$lib/stores/tabLogic';
 
   const pageMeta: Record<PageId, { title: string; subtitle: string }> = {
     home: { title: 'Beranda', subtitle: 'Ringkasan workspace dan perhatian akan hadir di sini.' },
@@ -36,10 +40,28 @@
       workerId: coreStore.activeWorkerId
     })
   );
+  const tabViews = $derived(
+    buildTabViews(coreStore.openTabs, coreStore.activeTab, coreStore.model)
+  );
+  const activeWorkerTask = $derived(
+    coreStore.activeWorker?.task_id != null
+      ? coreStore.model.tasks.find((t) => t.id === coreStore.activeWorker?.task_id)
+      : undefined
+  );
+  const activeWorkerPane = $derived(
+    coreStore.activeWorker?.pane_id != null
+      ? coreStore.model.panes.find((p) => p.id === coreStore.activeWorker?.pane_id)
+      : undefined
+  );
 
   function handleOpenRow(row: SidebarRow) {
     if (row.kind === 'orch') coreStore.openOrchestrator(row.id);
     else coreStore.openWorker(row.id);
+  }
+
+  function handlePickTab(ref: TabRef) {
+    if (ref.kind === 'orch') coreStore.openOrchestrator(ref.id);
+    else coreStore.openWorker(ref.id);
   }
 
   function handleSearchTrigger() {
@@ -95,16 +117,47 @@
     {/if}
 
     <main class="center" aria-label={activeMeta.title}>
-      <div class="empty-page">
-        <h1>{activeMeta.title}</h1>
-        <p class="subtitle">{activeMeta.subtitle}</p>
-        {#if searchHint}
-          <p class="hint" role="status">{searchHint}</p>
-        {/if}
-        {#if coreStore.model.error}
-          <p class="error" role="status">{coreStore.model.error}</p>
-        {/if}
-      </div>
+      {#if workPage}
+        <TabBar
+          tabs={tabViews}
+          showTermToggle={coreStore.page === 'chat'}
+          showOrchTerm={coreStore.showOrchTerm}
+          canNewTab={Boolean(coreStore.activeProject)}
+          onPick={handlePickTab}
+          onClose={(ref) => coreStore.closeTab(ref)}
+          onNewTab={() => (newOrchOpen = true)}
+          onToggleTerm={() => coreStore.toggleOrchTerm()}
+        />
+      {/if}
+
+      {#if coreStore.page === 'worker' && coreStore.activeWorker}
+        <WorkerView
+          worker={coreStore.activeWorker}
+          task={activeWorkerTask}
+          pane={activeWorkerPane}
+          paneState={coreStore.activeWorker.pane_id != null
+            ? coreStore.model.paneStates[coreStore.activeWorker.pane_id]
+            : undefined}
+          rendererPref={coreStore.rendererPref}
+        />
+      {:else if coreStore.page === 'chat' && coreStore.showOrchTerm && coreStore.activeOrch}
+        <OrchTerminalView
+          orch={coreStore.activeOrch}
+          rendererPref={coreStore.rendererPref}
+          onStartPane={(id) => coreStore.startOrchPane(id)}
+        />
+      {:else}
+        <div class="empty-page">
+          <h1>{activeMeta.title}</h1>
+          <p class="subtitle">{activeMeta.subtitle}</p>
+          {#if searchHint}
+            <p class="hint" role="status">{searchHint}</p>
+          {/if}
+          {#if coreStore.model.error}
+            <p class="error" role="status">{coreStore.model.error}</p>
+          {/if}
+        </div>
+      {/if}
     </main>
 
     {#if workPage}
