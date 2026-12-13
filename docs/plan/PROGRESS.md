@@ -1,0 +1,65 @@
+# Progres Pandora v1
+
+Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan jeda ada di [AGENTS.md bagian 5](../../AGENTS.md).
+
+## Titik lanjut
+
+Agent berikutnya mulai dari sini.
+
+- **Tiket aktif:** belum ada. Berikutnya: **0.1 Kerangka repo dan CI**.
+- **Branch:** `main` (fase 0 akan memakai `fase/0-fondasi`).
+- **Langkah berikutnya:** buat branch `fase/0-fondasi`, salin `TICKET_TEMPLATE.md` ke `tickets/0.1.md`, kerjakan langkah pertama tiket 0.1.
+- **Yang perlu diketahui:** belum ada kode. Acuan UI di `design/mockup` (v7.2) dan `DESIGN.md`.
+
+## Status tiket
+
+Status: `todo`, `doing`, `paused`, `blocked`, `done`.
+
+| Tiket | Judul | Status | Commit terakhir | Tanggal |
+|---|---|---|---|---|
+| 0.1 | Kerangka repo dan CI | todo | | |
+| 0.2 | Spike 10 pane terminal | todo | | |
+| 1.1 | Protokol IPC | todo | | |
+| 1.2 | Siklus hidup core | todo | | |
+| 1.3 | PTY manager | todo | | |
+| 1.4 | Store dan persistensi | todo | | |
+| 1.5 | Project dan worktree | todo | | |
+| 1.6 | Registry agent | todo | | |
+| 1.7 | Deteksi status agent | todo | | |
+| 1.8 | Hook status Claude (opt-in) | todo | | |
+| 1.9 | Transcript chat orchestrator | todo | | |
+| 1.10 | Mesin orkestrasi | todo | | |
+| 1.11 | Beberapa orchestrator dan handoff | todo | | |
+| 1.12 | pandora-cli | todo | | |
+| 1.13 | Lampiran | todo | | |
+| 1.14 | Skills | todo | | |
+| 1.15 | Event dan notifikasi | todo | | |
+| 2.1 | Shell app dan koneksi core | todo | | |
+| 2.2 | Sidebar | todo | | |
+| 2.3 | Terminal dan tab | todo | | |
+| 2.4 | Chat orchestrator | todo | | |
+| 2.5 | Composer | todo | | |
+| 2.6 | Workflow (kanban) | todo | | |
+| 2.7 | Beranda dan Notifikasi | todo | | |
+| 2.8 | Panel "Lompat ke" | todo | | |
+| 2.9 | Panel kanan | todo | | |
+| 2.10 | Skills, Agent, Pengaturan | todo | | |
+| 3.1 | Alur end to end | todo | | |
+| 3.2 | Agent gelombang 2 | todo | | |
+| 3.3 | Resume dan pemulihan | todo | | |
+| 3.4 | Performa | todo | | |
+| 3.5 | Review keamanan | todo | | |
+| 3.6 | Paket dan onboarding | todo | | |
+| 3.7 | Rilis v1 | todo | | |
+
+## Keputusan selama pengerjaan
+
+Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tanggal, tiket, keputusan, alasan.
+
+- 2026-12-13, plan: dibuat. Fase 0 fondasi, fase 1 backend, fase 2 UI, fase 3 integrasi dan rilis.
+
+## Log
+
+Terbaru di atas. Satu baris per sesi kerja: tanggal, agent, tiket, apa yang selesai, di mana berhenti.
+
+- 2026-12-13, Claude Code, plan: PLAN.md, PROGRESS.md, template tiket, dan aturan jeda ditulis. Belum ada tiket dimulai.

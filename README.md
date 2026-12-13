@@ -24,4 +24,4 @@ App hanya menjalankan CLI resmi yang sudah kamu login-kan sendiri. App tidak men
 
 ## Status
 
-Tahap persiapan. Belum ada kode. Langkah pertama: spike 10 pane terminal untuk mengukur RAM di Windows, macOS, dan Linux.
+Tahap persiapan. Belum ada kode. Rencana end to end per tiket ada di [docs/plan/PLAN.md](docs/plan/PLAN.md), dan posisi kerja terakhir di [docs/plan/PROGRESS.md](docs/plan/PROGRESS.md).
