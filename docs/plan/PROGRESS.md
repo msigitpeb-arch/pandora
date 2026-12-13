@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **2.4 Chat orchestrator** (`doing`).
+- **Tiket aktif:** belum ada. Berikutnya: **2.5 Composer**.
 - **Branch:** `fase/2-ui` (dibuat dari `fase/1-backend`).
-- **Langkah berikutnya:** Buat helper dithering (`DotField`, `DitherTitle`), thread chat dari `chat.history` + `chat_appended`, kartu tool, bar izin, dan tombol Lihat terminal / Tampilan chat.
+- **Langkah berikutnya:** Salin `TICKET_TEMPLATE.md` ke `tickets/2.5.md`, status `doing`, kerjakan 2.5 (composer chat orchestrator, `@` file, `/` perintah, lampiran + peringatan sensitif, ganti agent + kartu handoff, meta model & worktree).
 - **Catatan fase 1:** Fase 1 selesai di `fase/1-backend` (`0434da8`, 159 test). Belum di-merge ke `main`.
 
 ## Status tiket
@@ -37,7 +37,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 2.1 | Shell app dan koneksi core | done | (commit ini) | 2026-12-13 |
 | 2.2 | Sidebar | done | (commit ini) | 2026-12-13 |
 | 2.3 | Terminal dan tab | done | (commit ini) | 2026-12-14 |
-| 2.4 | Chat orchestrator | doing | | 2026-12-14 |
+| 2.4 | Chat orchestrator | done | (commit ini) | 2026-12-14 |
 | 2.5 | Composer | todo | | |
 | 2.6 | Workflow (kanban) | todo | | |
 | 2.7 | Beranda dan Notifikasi | todo | | |
@@ -64,6 +64,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-14, Antigravity, 2.4 selesai: `DotField` + `DitherTitle` (`dither.ts`), `ChatEmpty`, `ChatThread` (bubble/tool/agent + salin/ulang), `ChatView` + bar izin, `chat.svelte.ts`, `WorkspaceMain`, 13 test Vitest, verify OK.
 - 2026-12-14, Antigravity, 2.3 selesai: `@xterm/xterm` WebGL/DOM fallback (`renderer.ts`), `XtermPane` batch rAF + attach/detach/resize, `TabBar`, `WorkerView` strip 36px, `OrchTerminalView`, 10 test Vitest, verify OK.
 - 2026-12-13, Antigravity, 2.2 selesai: IPC `worker.list`, `Sidebar`/`SidebarMini` (persistensi `layout`), `NewOrchDialog`, `AddProjectDialog`, 6 test Vitest, verify OK.
 - 2026-12-13, Antigravity, 2.1 selesai: token DESIGN.md, font lokal Geist & Geist Mono, client IPC Tauri (`core_launch`, `ipc`, `commands`), layout shell (`RailNav`, `RightPanel`, `StatusBar`), store Svelte + Vitest, verify OK.
