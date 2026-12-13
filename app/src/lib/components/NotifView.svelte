@@ -77,6 +77,7 @@
 
 <style>
   .notif {
+    width: 100%;
     max-width: 760px;
     margin: 0 auto;
     padding: 32px 24px;

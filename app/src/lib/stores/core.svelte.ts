@@ -132,6 +132,10 @@ class CoreStore {
     this.showOrchTerm = !this.showOrchTerm;
   }
 
+  setRendererPref(pref: RendererPreference) {
+    this.rendererPref = pref;
+  }
+
   toggleSidebar() {
     this.sideMini = !this.sideMini;
     void this.saveSidebarLayout();
@@ -164,7 +168,11 @@ class CoreStore {
     try {
       const status = await coreConnect();
       this.model = { ...this.model, connection: 'connected', status, error: '' };
-      await Promise.all([this.refreshSnapshot(), this.loadSidebarLayout()]);
+      await Promise.all([
+        this.refreshSnapshot(),
+        this.loadSidebarLayout(),
+        this.loadRendererSetting()
+      ]);
     } catch (err) {
       this.model = {
         ...this.model,
@@ -208,6 +216,18 @@ class CoreStore {
       const match = orchestrators.find((o) => o.project_id === this.activeProjectId);
       this.activeOrchId = (match ?? orchestrators[0]).id;
       this.openTabs = openTabInList(this.openTabs, { kind: 'orch', id: this.activeOrchId });
+    }
+  }
+
+  async loadRendererSetting() {
+    if (!hasTauriRuntime()) return;
+    try {
+      const res = await coreCall<{ value: unknown }>('setting.get', { key: 'terminal.renderer' });
+      if (res.value === 'webgl' || res.value === 'dom' || res.value === 'auto') {
+        this.rendererPref = res.value;
+      }
+    } catch {
+      // Keep default renderer preference
     }
   }
 

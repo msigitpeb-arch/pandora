@@ -1,14 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import AddProjectDialog from '$lib/components/AddProjectDialog.svelte';
+  import AgentsView from '$lib/components/AgentsView.svelte';
   import HomeView from '$lib/components/HomeView.svelte';
   import JumpPalette from '$lib/components/JumpPalette.svelte';
   import NewOrchDialog from '$lib/components/NewOrchDialog.svelte';
   import NotifView from '$lib/components/NotifView.svelte';
   import RailNav from '$lib/components/RailNav.svelte';
   import RightPanel from '$lib/components/RightPanel.svelte';
+  import SettingsView from '$lib/components/SettingsView.svelte';
   import Sidebar from '$lib/components/Sidebar.svelte';
   import SidebarMini from '$lib/components/SidebarMini.svelte';
+  import SkillsView from '$lib/components/SkillsView.svelte';
   import StatusBar from '$lib/components/StatusBar.svelte';
   import WorkflowView from '$lib/components/WorkflowView.svelte';
   import WorkspaceMain from '$lib/components/WorkspaceMain.svelte';
@@ -119,6 +122,12 @@
         <WorkflowView />
       {:else if coreStore.page === 'notif'}
         <NotifView />
+      {:else if coreStore.page === 'skills'}
+        <SkillsView />
+      {:else if coreStore.page === 'agents'}
+        <AgentsView />
+      {:else if coreStore.page === 'settings'}
+        <SettingsView />
       {:else}
         <div class="empty-page">
           <h1>{activeMeta.title}</h1>
