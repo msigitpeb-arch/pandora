@@ -7,7 +7,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 use crate::server::{CoreState, Exit};
-use crate::{rpc_agent, rpc_attach, rpc_kv, rpc_pane, rpc_project};
+use crate::{rpc_agent, rpc_attach, rpc_kv, rpc_pane, rpc_project, rpc_skills};
 
 pub async fn dispatch(
     state: &CoreState,
@@ -29,6 +29,27 @@ pub async fn dispatch(
     true
 }
 
+#[derive(Clone, Copy)]
+enum Route {
+    Agent,
+    Pane,
+    Project,
+    Attachment,
+    Skill,
+    Kv,
+}
+
+const ROUTES: &[(&str, Route)] = &[
+    ("agent", Route::Agent),
+    ("pane", Route::Pane),
+    ("project", Route::Project),
+    ("orch", Route::Project),
+    ("attachment", Route::Attachment),
+    ("skill", Route::Skill),
+    ("layout", Route::Kv),
+    ("setting", Route::Kv),
+];
+
 async fn dispatch_prefixed(
     state: &CoreState,
     out_tx: &mpsc::Sender<Message>,
@@ -36,8 +57,9 @@ async fn dispatch_prefixed(
     attached: &mut HashMap<u64, JoinHandle<()>>,
 ) -> Option<bool> {
     let prefix = req.method.split('.').next().unwrap_or("");
-    match prefix {
-        "agent" => {
+    let route = ROUTES.iter().find(|(p, _)| *p == prefix)?.1;
+    match route {
+        Route::Agent => {
             rpc_agent::dispatch(
                 &state.registry,
                 &state.pty,
@@ -48,13 +70,13 @@ async fn dispatch_prefixed(
             )
             .await
         }
-        "pane" => rpc_pane::dispatch(&state.pty, &state.store, req, out_tx, attached).await,
-        "project" | "orch" => {
-            rpc_project::dispatch(&state.store, &state.data_dir, req, out_tx).await
+        Route::Pane => rpc_pane::dispatch(&state.pty, &state.store, req, out_tx, attached).await,
+        Route::Project => rpc_project::dispatch(&state.store, &state.data_dir, req, out_tx).await,
+        Route::Attachment => rpc_attach::dispatch(&state.store, &state.data_dir, req, out_tx).await,
+        Route::Skill => {
+            rpc_skills::dispatch(&state.registry, &state.store, &state.data_dir, req, out_tx).await
         }
-        "attachment" => rpc_attach::dispatch(&state.store, &state.data_dir, req, out_tx).await,
-        "layout" | "setting" => rpc_kv::dispatch(&state.store, req, out_tx).await,
-        _ => None,
+        Route::Kv => rpc_kv::dispatch(&state.store, req, out_tx).await,
     }
 }
 

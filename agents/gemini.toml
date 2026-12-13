@@ -5,7 +5,7 @@ version_args = ["--version"]
 version_pattern = '^\d+\.\d+\.\d+\s*$'
 default_args = []
 verified = false
-notes = "Gemini CLI diganti Antigravity CLI sejak 18 Jun 2026; binary gemini bisa berupa shim Antigravity, version_pattern membedakannya"
+notes = "Gemini CLI diganti Antigravity CLI sejak 18 Jun 2026; binary gemini bisa berupa shim Antigravity, version_pattern membedakannya; path [skills] belum terverifikasi"
 
 [model]
 flag = "--model"
@@ -16,6 +16,11 @@ args = ["--approval-mode", "yolo"]
 [resume]
 last = ["--resume", "latest"]
 by_id = ["--resume", "{id}"]
+
+[skills]
+user_dir = "~/.gemini/skills"
+project_dir = ".gemini/skills"
+format = "skill-md"
 
 [status]
 working = []

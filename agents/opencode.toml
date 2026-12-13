@@ -5,7 +5,7 @@ version_args = ["--version"]
 version_pattern = "^opencode v"
 default_args = []
 verified = true
-notes = "TUI interaktif tidak punya flag model/effort; hanya opencode run"
+notes = "TUI interaktif tidak punya flag model/effort; hanya opencode run; path [skills] belum terverifikasi"
 
 [bypass]
 args = ["--auto"]
@@ -13,6 +13,11 @@ args = ["--auto"]
 [resume]
 last = ["--continue"]
 by_id = ["--session", "{id}"]
+
+[skills]
+user_dir = "~/.config/opencode/skills"
+project_dir = ".opencode/skills"
+format = "skill-md"
 
 [status]
 working = []

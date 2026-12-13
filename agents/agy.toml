@@ -21,6 +21,11 @@ args = ["--dangerously-skip-permissions"]
 last = ["--continue"]
 by_id = ["--conversation", "{id}"]
 
+[skills]
+user_dir = "~/.agents/skills"
+project_dir = ".agents/skills"
+format = "skill-md"
+
 [status]
 working = [
     'Generating\.\.\.',
