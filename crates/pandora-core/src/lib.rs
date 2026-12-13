@@ -13,6 +13,7 @@ use tokio::sync::{broadcast, watch as tokio_watch};
 use tokio::task::JoinHandle;
 
 pub mod agents;
+pub mod attach;
 pub mod cli;
 pub mod env;
 pub mod lock;
@@ -21,6 +22,7 @@ pub mod paths;
 pub mod project;
 pub mod pty;
 pub mod rpc_agent;
+pub mod rpc_attach;
 pub mod rpc_kv;
 pub mod rpc_pane;
 pub mod rpc_project;

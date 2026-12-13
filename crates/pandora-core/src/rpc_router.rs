@@ -7,7 +7,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 use crate::server::{CoreState, Exit};
-use crate::{rpc_agent, rpc_kv, rpc_pane, rpc_project};
+use crate::{rpc_agent, rpc_attach, rpc_kv, rpc_pane, rpc_project};
 
 pub async fn dispatch(
     state: &CoreState,
@@ -52,6 +52,7 @@ async fn dispatch_prefixed(
         "project" | "orch" => {
             rpc_project::dispatch(&state.store, &state.data_dir, req, out_tx).await
         }
+        "attachment" => rpc_attach::dispatch(&state.store, &state.data_dir, req, out_tx).await,
         "layout" | "setting" => rpc_kv::dispatch(&state.store, req, out_tx).await,
         _ => None,
     }
