@@ -6,10 +6,11 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **0.2 Spike 10 pane terminal** (doing). Detail di `tickets/0.2.md`.
-- **Branch:** `fase/0-fondasi`.
-- **Langkah berikutnya:** lihat "Titik jeda" di `tickets/0.2.md`.
-- **Yang perlu diketahui:** fase 0 dikerjakan mode e2g (Claude orchestrator, agy menulis kode). Fase 1–3 memakai `docs/plan/AGY.md`.
+- **Fase 0 selesai.** Menunggu dua hal dari user sebelum fase 1:
+  1. Keputusan lanjut Tauri berdasarkan `docs/spike/0.2-terminal.md`.
+  2. Cara agy menjalankan perintah shell di mode headless (allow-rule wrapper atau tetap orchestrator yang menjalankan tooling). Tanpa ini agy tidak bisa mengerjakan satu fase penuh sendiri.
+- **Branch:** `fase/0-fondasi` (belum di-merge ke `main`, menunggu user).
+- **Tiket berikutnya:** 1.1 Protokol IPC, di branch `fase/1-backend`.
 
 ## Status tiket
 
@@ -18,7 +19,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | Tiket | Judul | Status | Commit terakhir | Tanggal |
 |---|---|---|---|---|
 | 0.1 | Kerangka repo dan CI | done | lihat log | 2026-12-13 |
-| 0.2 | Spike 10 pane terminal | doing | | |
+| 0.2 | Spike 10 pane terminal | done | fbe1cad (spike) | 2026-12-13 |
 | 1.1 | Protokol IPC | todo | | |
 | 1.2 | Siklus hidup core | todo | | |
 | 1.3 | PTY manager | todo | | |
@@ -64,6 +65,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 Terbaru di atas. Satu baris per sesi kerja: tanggal, agent, tiket, apa yang selesai, di mana berhenti.
 
+- 2026-12-13, Claude Code + agy, 0.2 selesai: spike 10 pane, total 995 MB di menit 10 (app+webview ~500 MB), installer 2 MB. Menunggu keputusan user.
 - 2026-12-13, Claude Code + agy, 0.1 selesai: kerangka workspace, app Tauri, verify.cmd, CI. 3 ronde revisi (fmt/ikon/esbuild, link cdylib).
 - 2026-12-13, Claude Code + agy, 0.1: branch `fase/0-fondasi` dibuat, AGY.md ditulis, 0.1 diserahkan ke agy.
 
