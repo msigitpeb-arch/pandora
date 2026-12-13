@@ -41,3 +41,29 @@ Repo ini ditulis dari nol. herdr (Apache 2.0) dan Orca (MIT) hanya menjadi acuan
 - Setiap perubahan di-commit ke git lokal dengan pesan yang jelas: apa yang diubah dan kenapa.
 - Jangan push, merge, atau force tanpa perintah user.
 - Setelah perubahan fungsional atau arsitektur, perbarui note proyek di vault.
+
+## 5. Plan, progres, dan jeda
+
+Plan end to end ada di `docs/plan/PLAN.md`. Status kerja hanya di `docs/plan/PROGRESS.md`. Pekerjaan boleh dijeda di mana saja, termasuk di tengah tiket, jadi setiap agent wajib meninggalkan jejak yang cukup untuk agent berikutnya.
+
+**Saat mulai sesi:**
+1. Baca bagian "Titik lanjut" di `PROGRESS.md`, lalu file tiket aktif `docs/plan/tickets/<id>.md`, terutama "Titik jeda".
+2. Jalankan "Cek cepat sebelum lanjut" dari tiket. Kalau hasilnya beda dengan catatan, tulis bedanya di "Catatan" tiket dulu, baru lanjut.
+3. Pastikan berada di branch yang tertulis di "Titik lanjut".
+
+**Saat mulai tiket baru:** salin `docs/plan/TICKET_TEMPLATE.md` ke `docs/plan/tickets/<id>.md`, ubah status tiket di `PROGRESS.md` jadi `doing`.
+
+**Branch dan commit:**
+- Satu branch per fase: `fase/<n>-<nama>` (mis. `fase/1-backend`), dibuat dari `main`. Merge ke `main` hanya atas perintah user.
+- Pesan commit diawali id tiket: `[1.3] PTY manager: resize dan kill`. Commit setengah jadi diawali `[1.3][wip]`.
+- Setiap commit harus tetap build. Kalau belum bisa, simpan di commit `[wip]` dan tulis di "Belum jalan / gagal".
+
+**Saat berhenti (jeda, akhir sesi, atau konteks hampir habis), wajib:**
+1. Isi "Titik jeda" di file tiket.
+2. Perbarui "Titik lanjut" di `PROGRESS.md` (tiket aktif, branch, langkah berikutnya) dan status tiket (`paused` atau `blocked`).
+3. Tambah satu baris di "Log" `PROGRESS.md`.
+4. Commit semua itu bersama kodenya. Jangan meninggalkan perubahan tanpa commit.
+
+**Saat tiket selesai:** semua langkah tercentang, "Verifikasi akhir" terisi, status `done` dengan hash commit, "Titik lanjut" menunjuk tiket berikutnya. Keputusan yang memengaruhi tiket lain dicatat di "Keputusan selama pengerjaan". Akhir fase: catat ringkasannya di vault (`Orca x herdr.md`, bagian Repo).
+
+**Kalau spek salah atau kurang:** jangan menyimpang diam-diam. Catat di tiket, ubah `PLAN.md` dalam commit terpisah, dan sebutkan di log. Keputusan yang berisiko ke akun provider tetap mengikuti bagian 1.
