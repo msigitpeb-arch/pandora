@@ -16,3 +16,7 @@ Thumbs.db
 .oc-reports/
 .claude/settings.local.json
 .claude/worktrees/
+
+app/build/
+app/.svelte-kit/
+app/src-tauri/gen/schemas/

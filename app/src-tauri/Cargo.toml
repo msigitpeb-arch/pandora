@@ -1,0 +1,18 @@
+[package]
+name = "pandora-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "pandora_app_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[lints]
+workspace = true
