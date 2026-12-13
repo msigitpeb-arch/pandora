@@ -60,6 +60,11 @@ pub fn list_tasks(store: &Store, orchestrator_id: i64) -> Result<Vec<Task>, Core
     store.list_tasks(orchestrator_id)
 }
 
+pub fn list_workers(store: &Store, orchestrator_id: i64) -> Result<Vec<Worker>, CoreError> {
+    require_orchestrator(store, orchestrator_id)?;
+    store.list_workers(orchestrator_id)
+}
+
 pub fn set_task_status(
     store: &Store,
     events: &broadcast::Sender<Event>,

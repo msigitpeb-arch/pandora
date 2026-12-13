@@ -51,6 +51,13 @@ async fn orchestration_end_to_end_with_fake_agent() {
         .await;
     assert_eq!(tasks[0]["status"], "review");
 
+    let workers = h
+        .ok("worker.list", json!({ "orchestrator_id": orch_id }))
+        .await;
+    assert_eq!(workers.as_array().unwrap().len(), 1);
+    assert_eq!(workers[0]["id"], worker_id);
+    assert_eq!(workers[0]["pane_id"], worker_pane_id);
+
     let unread = h
         .ok(
             "inbox.list",
