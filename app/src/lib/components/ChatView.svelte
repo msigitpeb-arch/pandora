@@ -1,7 +1,8 @@
 <script lang="ts">
   import ChatEmpty from '$lib/components/ChatEmpty.svelte';
   import ChatThread from '$lib/components/ChatThread.svelte';
-  import type { ArchivedSession } from '$lib/stores/chat.svelte';
+  import HandoffCard from '$lib/components/HandoffCard.svelte';
+  import type { ArchivedSession, SwitchPending } from '$lib/stores/chat.svelte';
   import { buildChatDisplayItems, type RawChatMessage } from '$lib/stores/chatLogic';
   import type { Orchestrator } from '$lib/stores/coreLogic';
   import { AGENT_DISPLAY_NAMES } from '$lib/stores/sidebarLogic';
@@ -12,10 +13,13 @@
     archives: ArchivedSession[];
     mode: 'transcript' | 'terminal';
     blockedPrompt: string | null;
+    switchPending: SwitchPending | null;
     onSend: (text: string) => void;
     onAllow: () => void;
     onDeny: () => void;
     onOpenTerminal: () => void;
+    onConfirmSwitch: () => void;
+    onCancelSwitch: () => void;
   }
 
   let {
@@ -24,10 +28,13 @@
     archives,
     mode,
     blockedPrompt,
+    switchPending,
     onSend,
     onAllow,
     onDeny,
-    onOpenTerminal
+    onOpenTerminal,
+    onConfirmSwitch,
+    onCancelSwitch
   }: Props = $props();
 
   const agentName = $derived(orch ? (AGENT_DISPLAY_NAMES[orch.agent] ?? orch.agent) : 'Agent');
@@ -36,9 +43,10 @@
   );
   const currentItems = $derived(buildChatDisplayItems(messages, orch?.agent ?? 'claude'));
   const allItems = $derived([...archivedItems, ...currentItems]);
+  const showSwitch = $derived(Boolean(orch && switchPending && switchPending.orchId === orch.id));
 </script>
 
-{#if !orch || (allItems.length === 0 && !blockedPrompt)}
+{#if !orch || (allItems.length === 0 && !blockedPrompt && !showSwitch)}
   {#if orch && orch.pane_id != null && mode === 'terminal'}
     <div class="term-notice">
       <p>
@@ -53,6 +61,18 @@
   <div class="thread">
     <h1 class="visually-hidden">Chat {orch.slug ?? `O${orch.number}`}</h1>
     <ChatThread items={allItems} onRetry={onSend} />
+
+    {#if showSwitch && switchPending}
+      <HandoffCard
+        orchCode={`O${orch.number}`}
+        fromAgent={switchPending.fromAgent}
+        toAgent={switchPending.toAgent}
+        inProgress={switchPending.inProgress}
+        error={switchPending.error}
+        onConfirm={onConfirmSwitch}
+        onCancel={onCancelSwitch}
+      />
+    {/if}
 
     {#if blockedPrompt}
       <div class="perm-bar" role="region" aria-label="Permintaan izin agent">
