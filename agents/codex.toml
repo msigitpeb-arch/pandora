@@ -5,6 +5,7 @@ version_args = ["--version"]
 version_pattern = "codex"
 default_args = []
 verified = false
+chat = "terminal"
 notes = "codex tidak terpasang di mesin dev; flag model/effort dan path [skills] dari docs, belum dicek"
 
 [model]

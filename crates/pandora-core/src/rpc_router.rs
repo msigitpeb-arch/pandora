@@ -7,7 +7,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 use crate::server::{CoreState, Exit};
-use crate::{rpc_agent, rpc_attach, rpc_hook, rpc_kv, rpc_pane, rpc_project, rpc_skills};
+use crate::{rpc_agent, rpc_attach, rpc_chat, rpc_hook, rpc_kv, rpc_pane, rpc_project, rpc_skills};
 
 pub async fn dispatch(
     state: &CoreState,
@@ -32,6 +32,7 @@ pub async fn dispatch(
 #[derive(Clone, Copy)]
 enum Route {
     Agent,
+    Chat,
     Hook,
     Pane,
     Project,
@@ -42,6 +43,7 @@ enum Route {
 
 const ROUTES: &[(&str, Route)] = &[
     ("agent", Route::Agent),
+    ("chat", Route::Chat),
     ("hook", Route::Hook),
     ("pane", Route::Pane),
     ("project", Route::Project),
@@ -52,6 +54,23 @@ const ROUTES: &[(&str, Route)] = &[
     ("setting", Route::Kv),
 ];
 
+async fn dispatch_agent(
+    state: &CoreState,
+    req: &Request,
+    out_tx: &mpsc::Sender<Message>,
+) -> Option<bool> {
+    rpc_agent::dispatch(
+        &state.registry,
+        &state.pty,
+        &state.status,
+        &state.chat,
+        &state.store,
+        req,
+        out_tx,
+    )
+    .await
+}
+
 async fn dispatch_prefixed(
     state: &CoreState,
     out_tx: &mpsc::Sender<Message>,
@@ -61,17 +80,8 @@ async fn dispatch_prefixed(
     let prefix = req.method.split('.').next().unwrap_or("");
     let route = ROUTES.iter().find(|(p, _)| *p == prefix)?.1;
     match route {
-        Route::Agent => {
-            rpc_agent::dispatch(
-                &state.registry,
-                &state.pty,
-                &state.status,
-                &state.store,
-                req,
-                out_tx,
-            )
-            .await
-        }
+        Route::Agent => dispatch_agent(state, req, out_tx).await,
+        Route::Chat => rpc_chat::dispatch(&state.chat, req, out_tx).await,
         Route::Hook => rpc_hook::dispatch(&state.status, &state.data_dir, req, out_tx).await,
         Route::Pane => rpc_pane::dispatch(&state.pty, &state.store, req, out_tx, attached).await,
         Route::Project => rpc_project::dispatch(&state.store, &state.data_dir, req, out_tx).await,

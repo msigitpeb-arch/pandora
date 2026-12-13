@@ -14,6 +14,7 @@ use tokio::task::JoinHandle;
 
 pub mod agents;
 pub mod attach;
+pub mod chat;
 pub mod cli;
 pub mod env;
 pub mod hook;
@@ -24,6 +25,7 @@ pub mod project;
 pub mod pty;
 pub mod rpc_agent;
 pub mod rpc_attach;
+pub mod rpc_chat;
 pub mod rpc_hook;
 pub mod rpc_kv;
 pub mod rpc_pane;

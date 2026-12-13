@@ -5,6 +5,7 @@ version_args = ["--version"]
 version_pattern = '^\d+\.\d+\.\d+'
 default_args = []
 verified = true
+chat = "terminal"
 notes = "path [skills] belum terverifikasi"
 
 [model]
