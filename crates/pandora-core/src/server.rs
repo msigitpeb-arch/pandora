@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -6,9 +7,13 @@ use pandora_proto::{
     Response, WriteHalf,
 };
 use serde_json::json;
-use tokio::sync::{broadcast, watch, Mutex};
+use tokio::sync::{broadcast, mpsc, watch};
+use tokio::task::JoinHandle;
 
-use crate::CoreError;
+use crate::pty::PtyManager;
+use crate::{rpc_pane, CoreError};
+
+const OUTBOUND_QUEUE_CAP: usize = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Exit {
@@ -21,15 +26,21 @@ pub struct CoreState {
     pid: u32,
     events: broadcast::Sender<Event>,
     shutdown: watch::Sender<Option<Exit>>,
+    pty: PtyManager,
 }
 
 impl CoreState {
-    pub fn new(events: broadcast::Sender<Event>, shutdown: watch::Sender<Option<Exit>>) -> Self {
+    pub fn new(
+        events: broadcast::Sender<Event>,
+        shutdown: watch::Sender<Option<Exit>>,
+        pty: PtyManager,
+    ) -> Self {
         Self {
             started_at: SystemTime::now(),
             pid: std::process::id(),
             events,
             shutdown,
+            pty,
         }
     }
 }
@@ -111,20 +122,20 @@ pub async fn serve(
 
 async fn handle_connection(conn: Connection, state: Arc<CoreState>) {
     let (reader, writer) = conn.split();
-    let writer = Arc::new(Mutex::new(writer));
-    let forwarder = tokio::spawn(forward_events(
-        state.events.subscribe(),
-        Arc::clone(&writer),
-    ));
-    request_loop(reader, writer, state).await;
+    let (out_tx, out_rx) = mpsc::channel(OUTBOUND_QUEUE_CAP);
+    let writer_task = tokio::spawn(write_loop(writer, out_rx));
+    let forwarder = tokio::spawn(forward_events(state.events.subscribe(), out_tx.clone()));
+    request_loop(reader, out_tx, state).await;
     forwarder.abort();
+    let _ = writer_task.await;
 }
 
-async fn request_loop(mut reader: ReadHalf, writer: Arc<Mutex<WriteHalf>>, state: Arc<CoreState>) {
+async fn request_loop(mut reader: ReadHalf, out_tx: mpsc::Sender<Message>, state: Arc<CoreState>) {
+    let mut attached: HashMap<u64, JoinHandle<()>> = HashMap::new();
     loop {
         match reader.recv().await {
             Ok(Some(Message::Request(req))) => {
-                if !dispatch_request(&state, &writer, &req).await {
+                if !dispatch_request(&state, &out_tx, &req, &mut attached).await {
                     break;
                 }
             }
@@ -133,27 +144,34 @@ async fn request_loop(mut reader: ReadHalf, writer: Arc<Mutex<WriteHalf>>, state
                     0,
                     ErrorBody::new(ErrorCode::InvalidMessage, "expected request message"),
                 );
-                if send_msg(&writer, Message::Response(err)).await.is_err() {
+                if out_tx.send(Message::Response(err)).await.is_err() {
                     break;
                 }
             }
             Ok(None) => break,
             Err(err) => {
-                if send_proto_error(&writer, err).await {
+                if send_proto_error(&out_tx, err).await {
                     break;
                 }
             }
         }
     }
+    for (_, handle) in attached.drain() {
+        handle.abort();
+    }
 }
 
 async fn dispatch_request(
     state: &CoreState,
-    writer: &Arc<Mutex<WriteHalf>>,
+    out_tx: &mpsc::Sender<Message>,
     req: &Request,
+    attached: &mut HashMap<u64, JoinHandle<()>>,
 ) -> bool {
+    if let Some(keep_going) = rpc_pane::dispatch(&state.pty, req, out_tx, attached).await {
+        return keep_going;
+    }
     let (resp, exit) = handle(state, req);
-    if send_msg(writer, Message::Response(resp)).await.is_err() {
+    if out_tx.send(Message::Response(resp)).await.is_err() {
         return false;
     }
     if let Some(exit) = exit {
@@ -163,20 +181,22 @@ async fn dispatch_request(
     true
 }
 
-async fn send_proto_error(writer: &Arc<Mutex<WriteHalf>>, err: ProtoError) -> bool {
+async fn send_proto_error(out_tx: &mpsc::Sender<Message>, err: ProtoError) -> bool {
     let close = matches!(
         err,
         ProtoError::Closed | ProtoError::TooLarge(_) | ProtoError::Io(_)
     );
-    let _ = send_msg(writer, Message::Response(Response::err(0, err.to_body()))).await;
+    let _ = out_tx
+        .send(Message::Response(Response::err(0, err.to_body())))
+        .await;
     close
 }
 
-async fn forward_events(mut rx: broadcast::Receiver<Event>, writer: Arc<Mutex<WriteHalf>>) {
+async fn forward_events(mut rx: broadcast::Receiver<Event>, out_tx: mpsc::Sender<Message>) {
     loop {
         match rx.recv().await {
             Ok(event) => {
-                if send_msg(&writer, Message::Event(event)).await.is_err() {
+                if out_tx.send(Message::Event(event)).await.is_err() {
                     break;
                 }
             }
@@ -186,9 +206,12 @@ async fn forward_events(mut rx: broadcast::Receiver<Event>, writer: Arc<Mutex<Wr
     }
 }
 
-async fn send_msg(writer: &Arc<Mutex<WriteHalf>>, msg: Message) -> Result<(), ProtoError> {
-    let mut guard = writer.lock().await;
-    guard.send(&msg).await
+async fn write_loop(mut writer: WriteHalf, mut out_rx: mpsc::Receiver<Message>) {
+    while let Some(msg) = out_rx.recv().await {
+        if writer.send(&msg).await.is_err() {
+            break;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -198,7 +221,8 @@ mod tests {
     fn test_state() -> CoreState {
         let (events, _) = broadcast::channel(8);
         let (shutdown, _) = watch::channel(None);
-        CoreState::new(events, shutdown)
+        let pty = PtyManager::new(events.clone());
+        CoreState::new(events, shutdown, pty)
     }
 
     #[test]
