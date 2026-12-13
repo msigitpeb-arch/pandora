@@ -13,7 +13,7 @@ use crate::agents::{build_args, detect, AgentSpec, ChatMode, LaunchOptions, Regi
 use crate::chat::ChatService;
 use crate::pty::{PtyManager, SpawnSpec};
 use crate::rpc_pane::resolve_spawn_cwd;
-use crate::status::StatusTracker;
+use crate::status::{StatusRules, StatusTracker};
 use crate::store::Store;
 use crate::CoreError;
 
@@ -106,6 +106,71 @@ fn spawn_detect(spec: AgentSpec) -> JoinHandle<AgentListItem> {
     })
 }
 
+pub(crate) struct AgentStartConfig {
+    pub agent: String,
+    pub cwd: PathBuf,
+    pub opts: LaunchOptions,
+    pub cols: u16,
+    pub rows: u16,
+    pub env_overrides: BTreeMap<String, String>,
+}
+
+struct PreparedSpawn {
+    agent: String,
+    cwd: PathBuf,
+    spec: SpawnSpec,
+    rules: Option<StatusRules>,
+    chat_mode: ChatMode,
+}
+
+async fn prepare_spawn(
+    registry: &Registry,
+    cfg: AgentStartConfig,
+) -> Result<PreparedSpawn, CoreError> {
+    let spec = registry
+        .get(&cfg.agent)
+        .ok_or_else(|| CoreError::Invalid(format!("unknown agent: {}", cfg.agent)))?;
+    let args = build_args(spec, &cfg.opts)?;
+    let bin_path = find_binary_core(&spec.id, &spec.binary).await?;
+    let rules = registry.status_rules(&cfg.agent).cloned();
+    let chat_mode = spec.chat;
+    let cwd = cfg.cwd.clone();
+    let spawn_spec = SpawnSpec {
+        command: bin_path.to_string_lossy().into_owned(),
+        args,
+        cwd: cfg.cwd,
+        cols: cfg.cols,
+        rows: cfg.rows,
+        env_overrides: cfg.env_overrides,
+    };
+    Ok(PreparedSpawn {
+        agent: cfg.agent,
+        cwd,
+        spec: spawn_spec,
+        rules,
+        chat_mode,
+    })
+}
+
+pub(crate) async fn start_agent_pane(
+    registry: &Registry,
+    pty: &PtyManager,
+    status: &StatusTracker,
+    chat: &ChatService,
+    cfg: AgentStartConfig,
+) -> Result<u64, CoreError> {
+    let prepared = prepare_spawn(registry, cfg).await?;
+    let started_after = SystemTime::now();
+    let pane_id = spawn_agent_pane(pty, prepared.spec)?;
+    if let Some(rules) = prepared.rules {
+        status.track_pane(pane_id, prepared.agent, rules);
+    }
+    if prepared.chat_mode == ChatMode::Transcript {
+        chat.track_pane(pane_id, prepared.cwd, started_after);
+    }
+    Ok(pane_id)
+}
+
 async fn handle_start(
     registry: &Registry,
     pty: &PtyManager,
@@ -118,28 +183,20 @@ async fn handle_start(
         Ok(p) => p,
         Err(resp) => return resp,
     };
-    let agent_id = params.agent.clone();
-    let rules = registry.status_rules(&agent_id).cloned();
-    let chat_mode = registry
-        .get(&agent_id)
-        .map(|s| s.chat)
-        .unwrap_or(ChatMode::Terminal);
-    let spawn_spec = match build_spawn_spec(registry, store, params, req.id).await {
-        Ok(s) => s,
+    let cwd = match resolve_agent_cwd(store, params.orchestrator_id, params.cwd, req.id) {
+        Ok(c) => c,
         Err(resp) => return resp,
     };
-    let cwd = spawn_spec.cwd.clone();
-    let started_after = SystemTime::now();
-    match spawn_agent_pane(pty, spawn_spec) {
-        Ok(pane_id) => {
-            if let Some(rules) = rules {
-                status.track_pane(pane_id, agent_id, rules);
-            }
-            if chat_mode == ChatMode::Transcript {
-                chat.track_pane(pane_id, cwd, started_after);
-            }
-            Response::ok(req.id, json!({ "pane_id": pane_id }))
-        }
+    let cfg = AgentStartConfig {
+        agent: params.agent,
+        cwd,
+        opts: params.opts,
+        cols: params.cols,
+        rows: params.rows,
+        env_overrides: BTreeMap::new(),
+    };
+    match start_agent_pane(registry, pty, status, chat, cfg).await {
+        Ok(pane_id) => Response::ok(req.id, json!({ "pane_id": pane_id })),
         Err(err) => map_core_error(req.id, err),
     }
 }
@@ -206,43 +263,14 @@ fn resolve_agent_cwd(
         .map_err(|m| err_resp(req_id, ErrorCode::InvalidMessage, m))
 }
 
-async fn build_spawn_spec(
-    registry: &Registry,
-    store: &Store,
-    params: ParsedStartParams,
-    req_id: u64,
-) -> Result<SpawnSpec, Response> {
-    let spec = registry.get(&params.agent).ok_or_else(|| {
-        err_resp(
-            req_id,
-            ErrorCode::InvalidMessage,
-            format!("unknown agent: {}", params.agent),
-        )
-    })?;
-    let args = build_args(spec, &params.opts)
-        .map_err(|e| err_resp(req_id, ErrorCode::InvalidMessage, e.to_string()))?;
-    let cwd = resolve_agent_cwd(store, params.orchestrator_id, params.cwd, req_id)?;
-    let bin_path = find_binary(&spec.id, &spec.binary, req_id).await?;
-    Ok(SpawnSpec {
-        command: bin_path.to_string_lossy().into_owned(),
-        args,
-        cwd,
-        cols: params.cols,
-        rows: params.rows,
-        env_overrides: BTreeMap::new(),
-    })
-}
-
-async fn find_binary(agent_id: &str, binary: &str, req_id: u64) -> Result<PathBuf, Response> {
+async fn find_binary_core(agent_id: &str, binary: &str) -> Result<PathBuf, CoreError> {
     let bin = binary.to_owned();
     match tokio::task::spawn_blocking(move || which::which(&bin)).await {
         Ok(Ok(path)) => Ok(path),
-        Ok(Err(_)) => Err(err_resp(
-            req_id,
-            ErrorCode::InvalidMessage,
-            format!("agent '{agent_id}' is not installed"),
-        )),
-        Err(err) => Err(err_resp(req_id, ErrorCode::Internal, err.to_string())),
+        Ok(Err(_)) => Err(CoreError::Invalid(format!(
+            "agent '{agent_id}' is not installed"
+        ))),
+        Err(err) => Err(CoreError::Pty(err.to_string())),
     }
 }
 

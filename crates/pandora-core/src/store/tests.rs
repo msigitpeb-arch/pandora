@@ -112,8 +112,11 @@ fn project_and_orchestrator_crud() {
     let (proj, orch) = setup_orchestrator(&store);
     assert_eq!(store.get_project(proj.id).unwrap(), Some(proj.clone()));
     assert_eq!(store.list_projects().unwrap().len(), 1);
-    assert_eq!(store.get_orchestrator(orch.id).unwrap(), Some(orch));
+    assert_eq!(store.get_orchestrator(orch.id).unwrap(), Some(orch.clone()));
     assert_eq!(store.list_orchestrators(proj.id).unwrap().len(), 1);
+    assert_eq!(store.get_orchestrator_pane(orch.id).unwrap(), None);
+    assert!(store.set_orchestrator_pane(orch.id, Some(99)).unwrap());
+    assert_eq!(store.get_orchestrator_pane(orch.id).unwrap(), Some(99));
 }
 
 #[test]
@@ -152,8 +155,19 @@ fn message_crud() {
             &json!({"ok": true}),
         )
         .unwrap();
-    assert_eq!(store.get_message(msg.id).unwrap(), Some(msg));
+    assert_eq!(store.get_message(msg.id).unwrap(), Some(msg.clone()));
     assert_eq!(store.list_messages(orch.id).unwrap().len(), 1);
+    assert_eq!(store.count_unread_messages(orch.id).unwrap(), 1);
+    assert_eq!(
+        store.list_messages_filtered(orch.id, true).unwrap().len(),
+        1
+    );
+    assert_eq!(store.mark_messages_read(&[msg.id]).unwrap(), 1);
+    assert_eq!(store.count_unread_messages(orch.id).unwrap(), 0);
+    assert!(store
+        .list_messages_filtered(orch.id, true)
+        .unwrap()
+        .is_empty());
 }
 
 #[test]

@@ -153,6 +153,15 @@ impl Store {
         Ok(changed > 0)
     }
 
+    pub fn update_worker_pane(&self, id: i64, pane_id: Option<i64>) -> Result<bool, CoreError> {
+        let conn = self.lock()?;
+        let changed = conn.execute(
+            "UPDATE worker SET pane_id = ?2 WHERE id = ?1",
+            (id, pane_id),
+        )?;
+        Ok(changed > 0)
+    }
+
     pub fn insert_message(
         &self,
         orchestrator_id: i64,
@@ -192,13 +201,52 @@ impl Store {
     }
 
     pub fn list_messages(&self, orchestrator_id: i64) -> Result<Vec<MessageRecord>, CoreError> {
+        self.list_messages_filtered(orchestrator_id, false)
+    }
+
+    pub fn list_messages_filtered(
+        &self,
+        orchestrator_id: i64,
+        unread_only: bool,
+    ) -> Result<Vec<MessageRecord>, CoreError> {
         let conn = self.lock()?;
-        let mut stmt = conn.prepare(
+        let sql = if unread_only {
             "SELECT id, orchestrator_id, worker_id, kind, body, read, created_at
-             FROM message WHERE orchestrator_id = ?1 ORDER BY id ASC",
-        )?;
+             FROM message WHERE orchestrator_id = ?1 AND read = 0 ORDER BY id ASC"
+        } else {
+            "SELECT id, orchestrator_id, worker_id, kind, body, read, created_at
+             FROM message WHERE orchestrator_id = ?1 ORDER BY id ASC"
+        };
+        let mut stmt = conn.prepare(sql)?;
         let rows = stmt.query_map([orchestrator_id], map_message)?;
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+    }
+
+    pub fn count_unread_messages(&self, orchestrator_id: i64) -> Result<usize, CoreError> {
+        let conn = self.lock()?;
+        let count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM message WHERE orchestrator_id = ?1 AND read = 0",
+            [orchestrator_id],
+            |row| row.get(0),
+        )?;
+        Ok(count.max(0) as usize)
+    }
+
+    pub fn mark_messages_read(&self, ids: &[i64]) -> Result<usize, CoreError> {
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        let mut conn = self.lock()?;
+        let tx = conn.transaction()?;
+        let mut updated = 0usize;
+        for &id in ids {
+            updated += tx.execute(
+                "UPDATE message SET read = 1 WHERE id = ?1 AND read = 0",
+                [id],
+            )?;
+        }
+        tx.commit()?;
+        Ok(updated)
     }
 }
 

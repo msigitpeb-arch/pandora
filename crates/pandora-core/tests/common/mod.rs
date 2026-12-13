@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod orch_setup;
+
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
