@@ -6,12 +6,21 @@ use pandora_proto::Event;
 use serde_json::json;
 use tokio::sync::broadcast;
 
+use super::hook_hold::should_apply_screen;
 use super::rules::{classify, AgentState, StatusRules};
 use crate::pty::PtyManager;
 
 pub const DEBOUNCE_DURATION: Duration = Duration::from_millis(300);
 
-type StateMap = Arc<Mutex<HashMap<u64, Option<AgentState>>>>;
+#[derive(Debug, Clone, Default)]
+pub(super) struct PaneStatusEntry {
+    pub(super) agent_id: String,
+    pub(super) state: Option<AgentState>,
+    pub(super) hook_last_report: Option<Instant>,
+    pub(super) session_id: Option<String>,
+}
+
+pub(super) type StateMap = Arc<Mutex<HashMap<u64, PaneStatusEntry>>>;
 
 #[derive(Debug, Default, Clone)]
 pub struct Debouncer {
@@ -31,6 +40,14 @@ impl Debouncer {
 
     pub fn is_pending(&self) -> bool {
         self.last_seen.is_some() && self.last_seen != self.stable
+    }
+
+    pub fn sync(&mut self, state: Option<AgentState>) {
+        if self.stable != state {
+            self.stable = state;
+            self.last_seen = state;
+            self.since = None;
+        }
     }
 
     pub fn observe(&mut self, state: AgentState, now: Instant) -> Option<AgentState> {
@@ -70,9 +87,9 @@ impl Debouncer {
 
 #[derive(Clone)]
 pub struct StatusTracker {
-    states: StateMap,
+    pub(super) states: StateMap,
     pty: PtyManager,
-    events: broadcast::Sender<Event>,
+    pub(super) events: broadcast::Sender<Event>,
 }
 
 impl StatusTracker {
@@ -88,41 +105,75 @@ impl StatusTracker {
         self.states
             .lock()
             .ok()
-            .and_then(|g| g.get(&pane_id).copied().flatten())
+            .and_then(|g| g.get(&pane_id).and_then(|e| e.state))
+    }
+
+    pub fn session_id(&self, pane_id: u64) -> Option<String> {
+        self.states
+            .lock()
+            .ok()
+            .and_then(|g| g.get(&pane_id).and_then(|e| e.session_id.clone()))
+    }
+
+    pub fn observe_screen_at(
+        &self,
+        pane_id: u64,
+        agent_id: &str,
+        candidate: AgentState,
+        debouncer: &mut Debouncer,
+        now: Instant,
+    ) {
+        let (allow, current_state) = {
+            let Ok(guard) = self.states.lock() else {
+                return;
+            };
+            let entry = guard.get(&pane_id);
+            let hook_last = entry.and_then(|e| e.hook_last_report);
+            let state = entry.and_then(|e| e.state);
+            (should_apply_screen(candidate, hook_last, now), state)
+        };
+        if !allow {
+            return;
+        }
+        debouncer.sync(current_state);
+        if let Some(new_state) = debouncer.observe(candidate, now) {
+            emit_state(pane_id, agent_id, new_state, &self.events, &self.states);
+        }
     }
 
     pub fn track_pane(&self, pane_id: u64, agent_id: String, rules: StatusRules) {
         if let Ok(mut guard) = self.states.lock() {
-            guard.insert(pane_id, None);
+            guard.insert(
+                pane_id,
+                PaneStatusEntry {
+                    agent_id: agent_id.clone(),
+                    ..PaneStatusEntry::default()
+                },
+            );
         }
         let Ok(output_rx) = self.pty.subscribe_output(pane_id) else {
             return;
         };
         let events_rx = self.events.subscribe();
-        let pty = self.pty.clone();
-        let events = self.events.clone();
-        let states = Arc::clone(&self.states);
+        let tracker = self.clone();
         tokio::spawn(run_pane_tracker(
-            pane_id, agent_id, rules, pty, events, output_rx, events_rx, states,
+            pane_id, agent_id, rules, tracker, output_rx, events_rx,
         ));
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 async fn run_pane_tracker(
     pane_id: u64,
     agent_id: String,
     rules: StatusRules,
-    pty: PtyManager,
-    events: broadcast::Sender<Event>,
+    tracker: StatusTracker,
     mut output_rx: broadcast::Receiver<Vec<u8>>,
     mut events_rx: broadcast::Receiver<Event>,
-    states: StateMap,
 ) {
     let mut debouncer = Debouncer::new();
-    if pty.is_exited(pane_id).unwrap_or(false) {
+    if tracker.pty.is_exited(pane_id).unwrap_or(false) {
         if let Some(state) = debouncer.observe(AgentState::Done, Instant::now()) {
-            emit_state(pane_id, &agent_id, state, &events, &states);
+            emit_state(pane_id, &agent_id, state, &tracker.events, &tracker.states);
         }
         return;
     }
@@ -135,7 +186,7 @@ async fn run_pane_tracker(
             ev = events_rx.recv() => match ev {
                 Ok(event) if is_pane_exited(&event, pane_id) => {
                     if let Some(state) = debouncer.observe(AgentState::Done, Instant::now()) {
-                        emit_state(pane_id, &agent_id, state, &events, &states);
+                        emit_state(pane_id, &agent_id, state, &tracker.events, &tracker.states);
                     }
                     break;
                 }
@@ -149,13 +200,13 @@ async fn run_pane_tracker(
                 }
                 Err(broadcast::error::RecvError::Closed) => {
                     if let Some(state) = debouncer.observe(AgentState::Done, Instant::now()) {
-                        emit_state(pane_id, &agent_id, state, &events, &states);
+                        emit_state(pane_id, &agent_id, state, &tracker.events, &tracker.states);
                     }
                     break;
                 }
             },
             () = sleep_until_opt(next_check), if next_check.is_some() => {
-                evaluate_screen(pane_id, &agent_id, &rules, &pty, &events, &states, &mut debouncer);
+                evaluate_screen(pane_id, &agent_id, &rules, &tracker, &mut debouncer);
                 dirty = false;
                 last_eval = Some(tokio::time::Instant::now());
             }
@@ -198,20 +249,16 @@ fn evaluate_screen(
     pane_id: u64,
     agent_id: &str,
     rules: &StatusRules,
-    pty: &PtyManager,
-    events: &broadcast::Sender<Event>,
-    states: &StateMap,
+    tracker: &StatusTracker,
     debouncer: &mut Debouncer,
 ) {
-    let Ok(lines) = pty.screen_lines(pane_id) else {
+    let Ok(lines) = tracker.pty.screen_lines(pane_id) else {
         return;
     };
     let Some(candidate) = classify(rules, &lines) else {
         return;
     };
-    if let Some(new_state) = debouncer.observe(candidate, Instant::now()) {
-        emit_state(pane_id, agent_id, new_state, events, states);
-    }
+    tracker.observe_screen_at(pane_id, agent_id, candidate, debouncer, Instant::now());
 }
 
 fn emit_state(
@@ -222,8 +269,21 @@ fn emit_state(
     states: &StateMap,
 ) {
     if let Ok(mut guard) = states.lock() {
-        guard.insert(pane_id, Some(state));
+        let entry = guard.entry(pane_id).or_insert_with(|| PaneStatusEntry {
+            agent_id: agent_id.to_owned(),
+            ..PaneStatusEntry::default()
+        });
+        entry.state = Some(state);
     }
+    send_status_changed(events, pane_id, agent_id, state);
+}
+
+pub(super) fn send_status_changed(
+    events: &broadcast::Sender<Event>,
+    pane_id: u64,
+    agent_id: &str,
+    state: AgentState,
+) {
     let _ = events.send(Event::new(
         "status_changed",
         json!({ "pane_id": pane_id, "agent": agent_id, "state": state }),
@@ -231,65 +291,5 @@ fn emit_state(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn single_observation_does_not_change_state() {
-        let mut d = Debouncer::new();
-        let t0 = Instant::now();
-        assert_eq!(d.observe(AgentState::Working, t0), None);
-        assert_eq!(d.current(), None);
-    }
-
-    #[test]
-    fn two_observations_at_least_300ms_apart_change_state() {
-        let mut d = Debouncer::new();
-        let t0 = Instant::now();
-        assert_eq!(d.observe(AgentState::Working, t0), None);
-        assert_eq!(
-            d.observe(AgentState::Working, t0 + Duration::from_millis(299)),
-            None
-        );
-        assert_eq!(
-            d.observe(AgentState::Working, t0 + Duration::from_millis(300)),
-            Some(AgentState::Working)
-        );
-        assert_eq!(d.current(), Some(AgentState::Working));
-    }
-
-    #[test]
-    fn flicker_a_b_a_does_not_trigger_b() {
-        let mut d = Debouncer::new();
-        let t0 = Instant::now();
-        assert_eq!(d.observe(AgentState::Working, t0), None);
-        assert_eq!(
-            d.observe(AgentState::Working, t0 + Duration::from_millis(300)),
-            Some(AgentState::Working)
-        );
-
-        let t1 = t0 + Duration::from_millis(500);
-        assert_eq!(d.observe(AgentState::Blocked, t1), None);
-        assert_eq!(
-            d.observe(AgentState::Working, t1 + Duration::from_millis(100)),
-            None
-        );
-        assert_eq!(
-            d.observe(AgentState::Blocked, t1 + Duration::from_millis(400)),
-            None
-        );
-        assert_eq!(d.current(), Some(AgentState::Working));
-    }
-
-    #[test]
-    fn done_transitions_immediately() {
-        let mut d = Debouncer::new();
-        let t0 = Instant::now();
-        assert_eq!(d.observe(AgentState::Done, t0), Some(AgentState::Done));
-        assert_eq!(d.current(), Some(AgentState::Done));
-        assert_eq!(
-            d.observe(AgentState::Done, t0 + Duration::from_millis(10)),
-            None
-        );
-    }
-}
+#[path = "tracker_tests.rs"]
+mod tests;

@@ -5,25 +5,37 @@ use crate::RunOptions;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UsageError;
 
-pub fn parse_args() -> Result<Option<RunOptions>, UsageError> {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CliCommand {
+    Run(RunOptions),
+    HookRelay { agent: String },
+}
+
+pub fn parse_args() -> Result<Option<CliCommand>, UsageError> {
     parse_args_from(std::env::args().skip(1))
 }
 
-fn parse_args_from<I>(mut args: I) -> Result<Option<RunOptions>, UsageError>
+fn parse_args_from<I>(mut args: I) -> Result<Option<CliCommand>, UsageError>
 where
     I: Iterator<Item = String>,
 {
     match args.next().as_deref() {
-        None => Ok(Some(RunOptions {
+        None => Ok(Some(CliCommand::Run(RunOptions {
             after_restart: false,
-        })),
-        Some("--after-restart") if args.next().is_none() => Ok(Some(RunOptions {
+        }))),
+        Some("--after-restart") if args.next().is_none() => Ok(Some(CliCommand::Run(RunOptions {
             after_restart: true,
-        })),
+        }))),
         Some("--version") if args.next().is_none() => {
             println!("pandora-core {}", env!("CARGO_PKG_VERSION"));
             Ok(None)
         }
+        Some("hook-relay") => match args.next() {
+            Some(agent) if !agent.is_empty() && args.next().is_none() => {
+                Ok(Some(CliCommand::HookRelay { agent }))
+            }
+            _ => Err(UsageError),
+        },
         _ => Err(UsageError),
     }
 }
@@ -60,16 +72,29 @@ mod tests {
 
     #[test]
     fn parse_args_variants() {
-        let default = parse_args_from(args(&[])).unwrap().unwrap();
-        assert!(!default.after_restart);
-
-        let restart = parse_args_from(args(&["--after-restart"]))
-            .unwrap()
-            .unwrap();
-        assert!(restart.after_restart);
+        assert_eq!(
+            parse_args_from(args(&[])).unwrap(),
+            Some(CliCommand::Run(RunOptions {
+                after_restart: false
+            }))
+        );
+        assert_eq!(
+            parse_args_from(args(&["--after-restart"])).unwrap(),
+            Some(CliCommand::Run(RunOptions {
+                after_restart: true
+            }))
+        );
+        assert_eq!(
+            parse_args_from(args(&["hook-relay", "claude"])).unwrap(),
+            Some(CliCommand::HookRelay {
+                agent: "claude".into()
+            })
+        );
 
         assert!(parse_args_from(args(&["--version"])).unwrap().is_none());
         assert!(parse_args_from(args(&["--unknown"])).is_err());
         assert!(parse_args_from(args(&["--after-restart", "extra"])).is_err());
+        assert!(parse_args_from(args(&["hook-relay"])).is_err());
+        assert!(parse_args_from(args(&["hook-relay", "claude", "extra"])).is_err());
     }
 }
