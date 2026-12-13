@@ -17,6 +17,11 @@ App hanya menjalankan CLI resmi yang sudah kamu login-kan sendiri. App tidak men
 - App desktop: Tauri v2 dengan UI SvelteKit (SPA statis, tanpa server), terminal xterm.js.
 - Agent yang didukung penuh di v1: Claude Code, Antigravity, OpenCode, Codex, Gemini CLI.
 
+## Desain
+
+- [DESIGN.md](DESIGN.md): aturan gaya visual.
+- [design/mockup](design/mockup/README.md): mockup UI v7.2, acuan tampilan dan perilaku tiap halaman.
+
 ## Status
 
 Tahap persiapan. Belum ada kode. Langkah pertama: spike 10 pane terminal untuk mengukur RAM di Windows, macOS, dan Linux.

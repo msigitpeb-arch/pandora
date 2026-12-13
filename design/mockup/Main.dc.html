@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Pandora app</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0a0a09}
+</style>
+</helmet>
+<div style="position: relative; height: 900px; display: flex; flex-direction: column; background: #0a0a09; color: #edebe5; font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 1.5">
+<div style="flex: 1; min-height: 0; display: flex; flex-wrap: wrap">
+
+<nav aria-label="Navigasi utama" style="width: 48px; flex: none; background: #0e0e0d; border-right: 1px solid #262521; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0">
+<div aria-label="Pandora" style="width: 24px; height: 24px; border-radius: 7px; background: #ff6b2c; color: #121211; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12px; margin-bottom: 10px">P</div>
+<button onClick="{{go.home}}" aria-label="Beranda" title="Beranda" style="width: 36px; height: 36px; border: none; border-radius: 9px; background: {{rb.home}}; color: {{rc.home}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3z"></path><path d="M9 21v-6h6v6"></path></svg></button>
+<button onClick="{{go.chat}}" aria-label="Workspace" title="Workspace" style="width: 36px; height: 36px; border: none; border-radius: 9px; background: {{rb.chat}}; color: {{rc.chat}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg></button>
+<button onClick="{{go.flow}}" aria-label="Workflow" title="Workflow" style="width: 36px; height: 36px; border: none; border-radius: 9px; background: {{rb.flow}}; color: {{rc.flow}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z"></path></svg></button>
+<button onClick="{{go.notif}}" aria-label="Notifikasi" title="Notifikasi" style="position: relative; width: 36px; height: 36px; border: none; border-radius: 9px; background: {{rb.notif}}; color: {{rc.notif}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"></path><path d="M10 21h4"></path></svg><sc-if value="{{hasAlert}}" hint-placeholder-val="{{ true }}"><span style="position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: #e2c98f"></span></sc-if></button>
+<button onClick="{{go.skills}}" aria-label="Skills" title="Skills" style="width: 36px; height: 36px; border: none; border-radius: 9px; background: {{rb.skills}}; color: {{rc.skills}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"></path><path d="M5 18a2 2 0 0 1 2-2h12"></path></svg></button>
+<button onClick="{{go.agents}}" aria-label="Agent" title="Agent" style="width: 36px; height: 36px; border: none; border-radius: 9px; background: {{rb.agents}}; color: {{rc.agents}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14v11H5z"></path><path d="M12 4v4M9 13h.01M15 13h.01M9 16h6"></path></svg></button>
+<div style="flex: 1"></div>
+<button onClick="{{go.settings}}" aria-label="Pengaturan" title="Pengaturan" style="width: 36px; height: 36px; border: none; border-radius: 9px; background: {{rb.settings}}; color: {{rc.settings}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"></path></svg></button>
+</nav>
+
+<sc-if value="{{sideMini}}" hint-placeholder-val="{{ false }}">
+<aside aria-label="Workspace" style="width: 56px; flex: none; background: #0e0e0d; border-right: 1px solid #262521; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<button onClick="{{toggleSide}}" aria-label="Lebarkan sidebar" title="Lebarkan sidebar" style="width: 36px; height: 36px; border: none; border-radius: 9px; background: transparent; color: #a3a199; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg></button>
+<button onClick="{{openPal}}" aria-label="Cari (Ctrl K)" title="Cari (Ctrl K)" style="width: 36px; height: 36px; border: none; border-radius: 9px; background: transparent; color: #a3a199; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></button>
+<div style="width: 24px; height: 1px; background: #262521; margin: 4px 0"></div>
+<button onClick="{{openNewOrch}}" aria-label="Orchestrator baru" title="Orchestrator baru" style="width: 36px; height: 36px; border: 1px dashed #33322d; border-radius: 10px; background: transparent; color: #a3a199; font-size: 16px">+</button>
+<sc-for list="{{workspaces}}" as="w" hint-placeholder-count="4">
+<button onClick="{{w.open}}" aria-label="{{w.title}}" title="{{w.title}}" style="position: relative; width: 38px; height: 38px; border: none; border-radius: 10px; background: {{w.bg}}; color: {{w.titleColor}}; font-size: 11.5px; font-family: 'Geist Mono', monospace">{{w.short}}<span style="position: absolute; right: 4px; bottom: 4px; width: 7px; height: 7px; border-radius: 50%; background: {{w.dot}}"></span></button>
+</sc-for>
+</aside>
+</sc-if>
+<sc-if value="{{sideFull}}" hint-placeholder-val="{{ true }}">
+<aside aria-label="Project dan workspace" style="width: 280px; flex: 1 1 280px; max-width: 280px; background: #0e0e0d; border-right: 1px solid #262521; padding: 12px 10px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; gap: 6px; align-items: center">
+<button onClick="{{openPal}}" aria-label="Cari (Ctrl K)" style="flex: 1; min-width: 0; height: 34px; display: flex; align-items: center; gap: 8px; background: #0a0a09; border: 1px solid #33322d; border-radius: 10px; color: #858379; padding: 0 10px; font-size: 13px; font-family: inherit; text-align: left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span style="flex: 1">Cari</span><span style="font-family: 'Geist Mono', monospace; font-size: 10.5px; color: #a3a199; border: 1px solid #33322d; border-radius: 5px; padding: 0 5px; background: #0e0e0d">Ctrl K</span></button>
+<button onClick="{{toggleSide}}" aria-label="Perkecil sidebar" title="Perkecil sidebar" style="width: 32px; height: 32px; flex: none; border: none; border-radius: 9px; background: transparent; color: #a3a199; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg></button>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 6px 4px; color: #a3a199; font-size: 12px"><span>Projects</span><button aria-label="Tambah project" style="border: none; background: transparent; color: #a3a199; font-size: 16px">+</button></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 4px 6px; font-weight: 600; font-size: 13.5px"><span style="width: 18px; height: 18px; border-radius: 5px; background: #1f1f1d; display: flex; align-items: center; justify-content: center; font-size: 10px">S</span>Scraping-webapp</div>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 10px; color: #858379; font-size: 13px"><span>main</span><span style="font-family: 'Geist Mono', monospace; font-size: 11px">1j</span></div>
+<button onClick="{{openNewOrch}}" style="height: 34px; flex: none; margin-bottom: 2px; display: flex; align-items: center; gap: 8px; border: 1px dashed #33322d; border-radius: 10px; background: transparent; color: #a3a199; padding: 0 10px; font-size: 13px; font-family: inherit; text-align: left"><span style="font-size: 15px">+</span>Orchestrator baru</button>
+<sc-for list="{{workspaces}}" as="w" hint-placeholder-count="4">
+<div style="position: relative">
+<sc-if value="{{w.isOrch}}" hint-placeholder-val="{{ false }}"><button onClick="{{w.toggle}}" aria-label="{{w.toggleLabel}}" aria-expanded="{{w.expanded}}" title="{{w.toggleLabel}}" style="position: absolute; z-index: 1; left: 4px; top: 8px; width: 24px; height: 24px; border: none; border-radius: 7px; background: transparent; color: #a3a199; display: flex; align-items: center; justify-content: center; padding: 0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: rotate({{w.rot}}); transition: transform .15s"><path d="m6 9 6 6 6-6"></path></svg></button></sc-if>
+<button onClick="{{w.open}}" style="width: 100%; text-align: left; border: none; border-radius: 12px; padding: 10px 10px 10px {{w.pad}}; color: #edebe5; background: {{w.bg}}; display: flex; flex-direction: column; gap: 6px; font-family: inherit">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%">
+<span style="flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; color: {{w.titleColor}}">{{w.title}}</span>
+<sc-if value="{{w.hasBadge}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; border-radius: 999px; padding: 1px 8px; background: {{w.badgeBg}}; color: {{w.badgeColor}}">{{w.badge}}</span></sc-if>
+<span style="font-size: 11px; color: #858379; font-family: 'Geist Mono', monospace">{{w.age}}</span>
+</span>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a3a199; font-family: 'Geist Mono', monospace">
+<span style="width: 7px; height: 7px; border-radius: 50%; background: {{w.dot}}"></span>{{w.agent}}
+</span>
+</button>
+</div>
+</sc-for>
+<div style="flex: 1"></div>
+<p style="margin: 0; font-size: 11.5px; color: #858379; padding: 6px; line-height: 1.5">Login dikelola CLI resmi. Pandora tidak menyimpan token.</p>
+</aside>
+</sc-if>
+
+<main style="position: relative; flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; min-height: 0">
+<sc-if value="{{showField}}" hint-placeholder-val="{{ false }}"><canvas ref="{{fieldRef}}" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0"></canvas></sc-if>
+<sc-if value="{{showTabs}}" hint-placeholder-val="{{ true }}">
+<div style="position: relative; z-index: 1; height: 44px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 10px; border-bottom: 1px solid #262521; background: rgba(10,10,9,.86)">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="2">
+<span style="display: flex; align-items: center; gap: 4px; border-radius: 999px; padding: 0 4px 0 12px; height: 30px; background: {{t.bg}}; color: {{t.color}}">
+<button onClick="{{t.pick}}" style="border: none; background: transparent; color: inherit; font-size: 12.5px; padding: 0; font-family: inherit">{{t.label}}</button>
+<button onClick="{{t.close}}" aria-label="Tutup tab" style="border: none; background: transparent; color: #858379; font-size: 13px; width: 22px">×</button>
+</span>
+</sc-for>
+<button onClick="{{newTab}}" aria-label="Tab baru" style="border: none; background: transparent; color: #a3a199; font-size: 16px; width: 30px; height: 30px">+</button>
+<div style="flex: 1"></div>
+<sc-if value="{{isChat}}" hint-placeholder-val="{{ true }}"><button onClick="{{toggleTerm}}" style="background: transparent; border: 1px solid #33322d; color: #d4d2cb; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-family: inherit">{{termLabel}}</button></sc-if>
+</div>
+</sc-if>
+
+<div style="position: relative; z-index: 1; flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column">
+
+<sc-if value="{{isHome}}" hint-placeholder-val="{{ false }}">
+<section style="position: relative; height: 320px; flex: none; border-bottom: 1px solid #262521; overflow: hidden">
+<div style="position: relative; padding: 48px 40px; max-width: 760px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #858379">Sabtu, 13 Des 2026</span>
+<h1 style="position: absolute; left: -9999px">Selamat datang kembali</h1>
+<canvas ref="{{homeTitleRef}}" width="820" height="84" aria-hidden="true" style="width: 820px; max-width: 100%; height: 84px"></canvas>
+<p style="margin: 0; color: #a3a199; font-size: 15px">{{homeLead}}</p>
+<div style="display: flex; gap: 8px; margin-top: 8px">
+<button onClick="{{go.chat}}" style="height: 36px; padding: 0 16px; border: none; border-radius: 999px; background: #edebe5; color: #121211; font-weight: 500; font-family: inherit">Buka orchestrator</button>
+<button onClick="{{go.flow}}" style="height: 36px; padding: 0 16px; border: 1px solid #33322d; border-radius: 999px; background: transparent; color: #edebe5; font-family: inherit">Lihat workflow</button>
+</div>
+</div>
+</section>
+<div style="display: grid; grid-template-columns: 3fr 2fr; gap: 28px; padding: 28px 40px">
+<div>
+<h2 style="margin: 0 0 10px; font-size: 15px; font-weight: 600">Workspace aktif</h2>
+<sc-for list="{{homeRows}}" as="h" hint-placeholder-count="4">
+<button onClick="{{h.open}}" style="width: 100%; height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 4px; border: none; border-bottom: 1px solid #262521; background: transparent; color: #edebe5; text-align: left; font-family: inherit">
+<span style="width: 7px; height: 7px; border-radius: 50%; background: {{h.dot}}"></span>
+<span style="flex: 1">{{h.title}}</span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #858379">{{h.meta}}</span>
+</button>
+</sc-for>
+</div>
+<div>
+<h2 style="margin: 0 0 10px; font-size: 15px; font-weight: 600">Perlu perhatian</h2>
+<sc-for list="{{alerts}}" as="a" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid #262521; border-radius: 14px; margin-bottom: 8px; background: #0e0e0d">
+<span style="width: 7px; height: 7px; border-radius: 50%; background: {{a.dot}}"></span>
+<span style="flex: 1; font-size: 13.5px">{{a.title}}</span>
+<button onClick="{{a.run}}" style="height: 30px; padding: 0 12px; border: 1px solid #33322d; border-radius: 999px; background: transparent; color: #edebe5; font-size: 12px; font-family: inherit">{{a.action}}</button>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{showEmpty}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center">
+<h1 style="position: absolute; left: -9999px">Mulai dari tugas besar</h1>
+<canvas ref="{{emptyTitleRef}}" width="600" height="190" aria-hidden="true" style="width: 600px; height: 190px"></canvas>
+<p style="margin: 0; color: #a3a199; max-width: 440px">Orchestrator memecahnya jadi task, menjalankan worker CLI, dan melapor ke Workflow.</p>
+<div style="display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 440px; margin-top: 6px">
+<sc-for list="{{suggestions}}" as="s" hint-placeholder-count="3">
+<button onClick="{{s.use}}" style="height: 44px; display: flex; align-items: center; justify-content: space-between; border: 1px solid #262521; border-radius: 10px; background: #0e0e0d; color: #edebe5; text-align: left; padding: 0 16px; font-family: inherit; font-size: 13.5px; font-weight: 500"><span>{{s.label}}</span><span aria-hidden="true" style="color: #858379; font-size: 12px">↗</span></button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{chatBubbles}}" hint-placeholder-val="{{ false }}">
+<div style="max-width: 720px; width: 100%; margin: 0 auto; padding: 28px 22px; display: flex; flex-direction: column; gap: 22px">
+<sc-for list="{{chat}}" as="m" hint-placeholder-count="3">
+<sc-if value="{{m.isMe}}" hint-placeholder-val="{{ false }}"><div style="align-self: flex-end; max-width: 560px; background: #1f1f1d; border-radius: 18px 18px 6px 18px; padding: 10px 14px">{{m.text}}</div></sc-if>
+<sc-if value="{{m.isTool}}" hint-placeholder-val="{{ false }}"><div style="align-self: flex-start; font-size: 12px; color: #a3a199; border: 1px solid #262521; border-radius: 8px; padding: 4px 10px; font-family: 'Geist Mono', monospace">{{m.text}}</div></sc-if>
+<sc-if value="{{m.isAi}}" hint-placeholder-val="{{ true }}"><div style="font-size: 15px; line-height: 1.7; color: #d4d2cb">{{m.text}}<div style="font-family: 'Geist Mono', monospace; font-size: 11px; color: #858379; margin-top: 6px">{{m.by}}</div></div></sc-if>
+</sc-for>
+<sc-if value="{{switching}}" hint-placeholder-val="{{ false }}">
+<div role="alertdialog" aria-label="Ganti agent orchestrator" style="background: #171716; border: 1px solid #33322d; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-weight: 600">Ganti {{orchId}} dari {{switchFrom}} ke {{switchToName}}?</span>
+<span style="color: #a3a199; font-size: 13.5px; line-height: 1.6">{{switchFrom}} menulis ringkasan ke <code style="font-family: 'Geist Mono', monospace">.pandora/handoff.md</code>. {{switchToName}} dimulai di terminal baru, di worktree yang sama, lalu membaca file itu. Chat lama disimpan sebagai riwayat. Worker yang sedang jalan tidak dihentikan.</span>
+<div style="display: flex; gap: 8px"><button onClick="{{confirmSwitch}}" style="height: 32px; padding: 0 14px; border: none; border-radius: 999px; background: #edebe5; color: #121211; font-weight: 500; font-family: inherit">Ganti agent</button><button onClick="{{cancelSwitch}}" style="height: 32px; padding: 0 14px; border: 1px solid #33322d; border-radius: 999px; background: transparent; color: #edebe5; font-family: inherit">Batal</button></div>
+</div>
+</sc-if>
+<sc-if value="{{perm}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 10px; background: #2a2519; border: 1px solid #4a4128; border-radius: 14px; padding: 10px 14px; flex-wrap: wrap">
+<span style="flex: 1; min-width: 220px; color: #e2c98f">{{permWho}} minta izin menjalankan <code style="font-family: 'Geist Mono', monospace">pytest tests/ -q</code></span>
+<button onClick="{{allow}}" style="height: 32px; padding: 0 14px; background: #e2c98f; border: none; color: #121211; border-radius: 999px; font-weight: 500; font-family: inherit">Izinkan</button>
+<button onClick="{{deny}}" style="height: 32px; padding: 0 14px; background: transparent; border: 1px solid #4a4128; color: #e2c98f; border-radius: 999px; font-family: inherit">Tolak</button>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{chatTerm}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column; background: #0a0a09">
+<pre style="flex: 1; margin: 0; padding: 14px 16px; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.6; white-space: pre-wrap; color: #d4d2cb; overflow: auto">{{termText}}</pre>
+<div style="flex: none; display: flex; align-items: center; gap: 8px; padding: 0 16px 14px; font-family: 'Geist Mono', monospace; font-size: 13px; color: #858379">
+<span aria-hidden="true">&gt;</span>
+<label for="pandora-term-o" style="position: absolute; left: -9999px">Input terminal orchestrator</label>
+<input id="pandora-term-o" value="{{draft}}" onChange="{{onInput}}" onKeyDown="{{termKey}}" placeholder="Ketik ke terminal lalu Enter" autocomplete="off" style="flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: #edebe5; font: inherit">
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isWorker}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; min-height: 0; display: flex; flex-direction: column; background: #0a0a09">
+<div style="height: 36px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid #262521; font-family: 'Geist Mono', monospace; font-size: 12px; color: #a3a199">
+<h1 style="margin: 0; font-size: 12px; font-weight: 500; color: #edebe5">{{selTitle}}</h1><span>{{selMeta}}</span>
+<sc-if value="{{selNeeds}}" hint-placeholder-val="{{ false }}"><span style="font-family: Geist, system-ui, sans-serif; font-size: 11px; background: #2a2519; color: #e2c98f; border-radius: 999px; padding: 1px 8px">Needs you</span></sc-if>
+</div>
+<pre style="flex: 1; margin: 0; padding: 14px 16px; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.6; white-space: pre-wrap; color: #d4d2cb; overflow: auto">{{selLog}}</pre>
+<div style="flex: none; display: flex; align-items: center; gap: 8px; padding: 0 16px 14px; font-family: 'Geist Mono', monospace; font-size: 13px; color: #858379">
+<span aria-hidden="true">&gt;</span>
+<label for="pandora-term-w" style="position: absolute; left: -9999px">Input terminal worker</label>
+<input id="pandora-term-w" value="{{draft}}" onChange="{{onInput}}" onKeyDown="{{termKey}}" placeholder="{{termHint}}" autocomplete="off" style="flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: #edebe5; font: inherit">
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isFlow}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 28px 32px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: flex-end; gap: 12px">
+<div style="flex: 1"><span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #858379">Scraping-webapp</span><h1 style="margin: 2px 0 0; font-size: 28px; font-weight: 550; letter-spacing: -0.035em">Workflow</h1></div>
+<div role="group" aria-label="Filter orchestrator" style="display: flex; background: #0e0e0d; border: 1px solid #262521; border-radius: 999px; padding: 3px"><sc-for list="{{flowSeg}}" as="g" hint-placeholder-count="3"><button onClick="{{g.pick}}" aria-pressed="{{g.pressed}}" style="height: 28px; padding: 0 12px; border: none; border-radius: 999px; background: {{g.bg}}; color: {{g.color}}; font-size: 12.5px; font-family: inherit">{{g.label}}</button></sc-for></div>
+<button onClick="{{newTask}}" style="height: 36px; padding: 0 16px; border: none; border-radius: 999px; background: #edebe5; color: #121211; font-weight: 500; font-family: inherit">Task baru</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start">
+<sc-for list="{{columns}}" as="c" hint-placeholder-count="4">
+<section style="background: #0e0e0d; border: 1px solid #262521; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 600px">
+<div style="display: flex; align-items: center; gap: 8px; font-weight: 500; padding: 2px 4px"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{c.dot}}"></span>{{c.name}}<span style="color: #858379; font-family: 'Geist Mono', monospace; font-size: 12px">{{c.count}}</span></div>
+<sc-for list="{{c.cards}}" as="k" hint-placeholder-count="2">
+<div style="background: #171716; border: 1px solid #262521; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #a3a199; font-family: 'Geist Mono', monospace"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{k.dot}}"></span>{{k.id}} · {{k.agent}}<span style="margin-left: auto; border: 1px solid #33322d; border-radius: 6px; padding: 0 6px; color: #a3a199">{{k.orch}}</span></div>
+<div style="font-size: 14px; line-height: 1.4">{{k.title}}</div>
+<div style="font-size: 11.5px; color: #858379; font-family: 'Geist Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{k.last}}</div>
+<sc-if value="{{k.needs}}" hint-placeholder-val="{{ false }}"><span style="align-self: flex-start; font-size: 11px; background: #2a2519; color: #e2c98f; border-radius: 999px; padding: 1px 8px">Needs you</span></sc-if>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<button onClick="{{k.open}}" style="height: 28px; padding: 0 11px; background: transparent; border: 1px solid #33322d; color: #edebe5; border-radius: 999px; font-size: 12px; font-family: inherit">Buka</button>
+<sc-for list="{{k.actions}}" as="a" hint-placeholder-count="1"><button onClick="{{a.run}}" style="height: 28px; padding: 0 11px; background: #edebe5; border: none; color: #121211; border-radius: 999px; font-size: 12px; font-weight: 500; font-family: inherit">{{a.label}}</button></sc-for>
+</div>
+</div>
+</sc-for>
+</section>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isNotif}}" hint-placeholder-val="{{ false }}">
+<div style="max-width: 760px; width: 100%; margin: 0 auto; padding: 36px 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: center; gap: 12px"><h1 style="margin: 0; flex: 1; font-size: 28px; font-weight: 550; letter-spacing: -0.035em">Notifikasi</h1>
+<div style="display: flex; background: #0e0e0d; border: 1px solid #262521; border-radius: 999px; padding: 3px"><sc-for list="{{notifSeg}}" as="g" hint-placeholder-count="2"><button onClick="{{g.pick}}" style="height: 28px; padding: 0 12px; border: none; border-radius: 999px; background: {{g.bg}}; color: {{g.color}}; font-size: 12.5px; font-family: inherit">{{g.label}}</button></sc-for></div></div>
+<sc-for list="{{notifs}}" as="n" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid #262521; border-radius: 14px; background: #0e0e0d">
+<span style="width: 8px; height: 8px; border-radius: 50%; background: {{n.dot}}"></span>
+<div style="flex: 1; display: flex; flex-direction: column"><span>{{n.title}}</span><span style="font-family: 'Geist Mono', monospace; font-size: 11.5px; color: #858379">{{n.meta}}</span></div>
+<sc-if value="{{n.hasAction}}" hint-placeholder-val="{{ true }}"><button onClick="{{n.run}}" style="height: 30px; padding: 0 12px; border: 1px solid #33322d; border-radius: 999px; background: transparent; color: #edebe5; font-size: 12px; font-family: inherit">{{n.action}}</button></sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isSkills}}" hint-placeholder-val="{{ false }}">
+<div style="max-width: 920px; width: 100%; margin: 0 auto; padding: 36px 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: flex-end; gap: 12px"><div style="flex: 1"><h1 style="margin: 0; font-size: 28px; font-weight: 550; letter-spacing: -0.035em">Skills</h1><p style="margin: 4px 0 0; color: #a3a199">Satu skill, dipasang ke folder skill tiap agent. Klik nama agent untuk memasang atau melepas.</p></div>
+<button style="height: 36px; padding: 0 16px; border: 1px solid #33322d; border-radius: 999px; background: transparent; color: #edebe5; font-family: inherit">Tambah skill</button></div>
+<sc-for list="{{skills}}" as="sk" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 16px; padding: 14px 16px; border: 1px solid #262521; border-radius: 14px; background: #0e0e0d; flex-wrap: wrap">
+<div style="flex: 1; min-width: 220px; display: flex; flex-direction: column"><span style="font-family: 'Geist Mono', monospace; font-size: 13.5px">{{sk.name}}</span><span style="font-size: 13px; color: #a3a199">{{sk.desc}}</span></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{sk.chips}}" as="ch" hint-placeholder-count="5"><button onClick="{{ch.toggle}}" aria-pressed="{{ch.pressed}}" style="height: 28px; padding: 0 10px; border-radius: 999px; border: 1px {{ch.borderStyle}} #33322d; background: {{ch.bg}}; color: {{ch.color}}; font-size: 12px; font-family: 'Geist Mono', monospace">{{ch.label}}</button></sc-for></div>
+<button onClick="{{sk.all}}" style="height: 28px; padding: 0 12px; border: none; border-radius: 999px; background: #edebe5; color: #121211; font-size: 12px; font-weight: 500; font-family: inherit">Pasang ke semua</button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isAgents}}" hint-placeholder-val="{{ false }}">
+<div style="max-width: 1100px; width: 100%; margin: 0 auto; padding: 36px 24px; display: flex; flex-direction: column; gap: 16px">
+<div><h1 style="margin: 0; font-size: 28px; font-weight: 550; letter-spacing: -0.035em">Agent</h1><p style="margin: 4px 0 0; color: #a3a199">Pandora menjalankan CLI resmi apa adanya. Login selalu di CLI masing-masing.</p></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+<sc-for list="{{agents}}" as="ag" hint-placeholder-count="5">
+<div style="border: 1px solid #262521; border-radius: 16px; background: #0e0e0d; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 30px; height: 30px; border-radius: 9px; background: #1f1f1d; display: flex; align-items: center; justify-content: center; font-family: 'Geist Mono', monospace; font-size: 12px">{{ag.mark}}</span><div style="flex: 1; display: flex; flex-direction: column"><span style="font-weight: 600">{{ag.name}}</span><span style="font-family: 'Geist Mono', monospace; font-size: 11.5px; color: #858379">{{ag.bin}} · terdeteksi di PATH</span></div></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #a3a199">Login</span><span>Dikelola CLI</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #a3a199">Deteksi status</span><span style="font-family: 'Geist Mono', monospace; font-size: 12px">{{ag.detect}}</span></div>
+<div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px"><span style="color: #a3a199">Bypass izin</span>
+<button onClick="{{ag.toggle}}" aria-label="Bypass izin" aria-pressed="{{ag.pressed}}" style="position: relative; width: 38px; height: 22px; border: none; border-radius: 999px; background: {{ag.track}}; padding: 0"><span style="position: absolute; top: 3px; left: {{ag.knobLeft}}; width: 16px; height: 16px; border-radius: 50%; background: {{ag.knob}}"></span></button></div>
+<sc-if value="{{ag.bypass}}" hint-placeholder-val="{{ false }}"><div style="font-size: 12px; color: #e2c98f; background: #2a2519; border: 1px solid #4a4128; border-radius: 10px; padding: 8px 10px">Agent jalan tanpa minta izin. Risiko ke file dan akun. Hanya untuk folder sandbox.</div></sc-if>
+<button style="height: 32px; border: 1px solid #33322d; border-radius: 999px; background: transparent; color: #edebe5; font-size: 12.5px; font-family: inherit">Buka terminal {{ag.bin}}</button>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isSettings}}" hint-placeholder-val="{{ false }}">
+<div style="max-width: 760px; width: 100%; margin: 0 auto; padding: 36px 24px; display: flex; flex-direction: column; gap: 16px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.025em">Pengaturan</h1>
+<sc-for list="{{settings}}" as="sec" hint-placeholder-count="4">
+<section style="border: 1px solid #262521; border-radius: 16px; background: #0e0e0d; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">{{sec.title}}</h2>
+<sc-for list="{{sec.rows}}" as="r" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 16px">
+<div style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 13.5px">{{r.label}}</span><span style="font-size: 12.5px; color: #858379">{{r.desc}}</span></div>
+<sc-if value="{{r.isToggle}}" hint-placeholder-val="{{ true }}"><button onClick="{{r.toggle}}" aria-label="{{r.label}}" aria-pressed="{{r.pressed}}" style="position: relative; width: 38px; height: 22px; border: none; border-radius: 999px; background: {{r.track}}; padding: 0"><span style="position: absolute; top: 3px; left: {{r.knobLeft}}; width: 16px; height: 16px; border-radius: 50%; background: {{r.knob}}"></span></button></sc-if>
+<sc-if value="{{r.isSeg}}" hint-placeholder-val="{{ false }}"><div style="display: flex; background: #0a0a09; border: 1px solid #262521; border-radius: 999px; padding: 3px"><sc-for list="{{r.options}}" as="o" hint-placeholder-count="3"><button onClick="{{o.pick}}" style="height: 26px; padding: 0 11px; border: none; border-radius: 999px; background: {{o.bg}}; color: {{o.color}}; font-size: 12px; font-family: inherit">{{o.label}}</button></sc-for></div></sc-if>
+<sc-if value="{{r.isButton}}" hint-placeholder-val="{{ false }}"><button onClick="{{r.run}}" style="height: 30px; padding: 0 12px; border: 1px solid #33322d; border-radius: 999px; background: transparent; color: #edebe5; font-size: 12px; font-family: inherit">{{r.button}}</button></sc-if>
+</div>
+</sc-for>
+</section>
+</sc-for>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{showComposer}}" hint-placeholder-val="{{ false }}">
+<div style="position: relative; z-index: 1; flex: none; padding: 0 16px 14px">
+<div style="width: min(760px, 100%); margin: 0 auto">
+<sc-if value="{{showMenu}}" hint-placeholder-val="{{ false }}">
+<div style="width: 280px; background: #171716; border: 1px solid #33322d; border-radius: 14px; padding: 4px; margin-bottom: 6px; box-shadow: 0 18px 40px rgba(0,0,0,.45)"><sc-for list="{{menu}}" as="it" hint-placeholder-count="3"><button onClick="{{it.pick}}" style="display: block; width: 100%; text-align: left; background: transparent; border: none; color: #edebe5; padding: 7px 10px; border-radius: 9px; font-size: 12.5px; font-family: 'Geist Mono', monospace">{{it.label}}</button></sc-for></div>
+</sc-if>
+<sc-if value="{{agentMenu}}" hint-placeholder-val="{{ false }}">
+<div role="menu" aria-label="Ganti agent orchestrator" style="width: 280px; background: #171716; border: 1px solid #33322d; border-radius: 14px; padding: 4px; margin-bottom: 6px; box-shadow: 0 18px 40px rgba(0,0,0,.45)"><div style="padding: 6px 10px 4px; font-size: 11.5px; color: #858379">Ganti agent {{orchId}} ke</div><sc-for list="{{agentChoices}}" as="ac" hint-placeholder-count="4"><button role="menuitem" onClick="{{ac.pick}}" style="display: block; width: 100%; text-align: left; background: transparent; border: none; color: #edebe5; padding: 7px 10px; border-radius: 9px; font-size: 13px; font-family: inherit">{{ac.label}}</button></sc-for></div>
+</sc-if>
+<div style="background: #171716; border: 1px solid #33322d; border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{hasAttach}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{attachments}}" as="f" hint-placeholder-count="1"><button onClick="{{f.remove}}" aria-label="Hapus lampiran" style="background: #1f1f1d; border: 1px solid #33322d; color: #edebe5; border-radius: 8px; padding: 4px 9px; font-size: 12px; font-family: 'Geist Mono', monospace">{{f.label}} ×</button></sc-for></div></sc-if>
+<label for="pandora-input" style="position: absolute; left: -9999px">Pesan</label>
+<input id="pandora-input" value="{{draft}}" onChange="{{onInput}}" placeholder="{{placeholder}}" style="background: transparent; border: none; outline: none; color: #edebe5; font-size: 15px; padding: 4px 0; font-family: inherit">
+<div style="display: flex; align-items: center; gap: 8px">
+<button onClick="{{addAttach}}" aria-label="Lampirkan file" style="width: 32px; height: 32px; background: transparent; border: 1px solid #33322d; color: #d4d2cb; border-radius: 999px; font-size: 17px">+</button>
+<button onClick="{{toggleAgentMenu}}" aria-haspopup="menu" aria-expanded="{{agentMenuExpanded}}" style="height: 32px; background: transparent; border: 1px solid #33322d; border-radius: 999px; color: #edebe5; padding: 0 12px; font-size: 12.5px; font-family: inherit">{{orchAgentName}} ▾</button>
+<span style="font-size: 12px; color: #858379">Izin manual</span>
+<div style="flex: 1"></div>
+<button onClick="{{cycleModel}}" style="height: 32px; background: transparent; border: none; color: #edebe5; padding: 0 8px; font-size: 12.5px; font-family: inherit">{{modelLabel}}</button>
+<button onClick="{{send}}" aria-label="Kirim" style="width: 34px; height: 34px; border-radius: 50%; background: #edebe5; border: none; color: #121211; font-size: 16px; font-weight: 600">↑</button>
+</div>
+</div>
+<div style="display: flex; gap: 14px; padding: 6px 6px 0; font-size: 11.5px; color: #858379; font-family: 'Geist Mono', monospace; flex-wrap: wrap"><span>{{orchId}} · {{agentLabel}}</span><span>worktree {{orchBranch}}</span><span style="color: #e8a898">{{error}}</span></div>
+</div>
+</div>
+</sc-if>
+</main>
+
+<sc-if value="{{showRight}}" hint-placeholder-val="{{ true }}">
+<aside aria-label="Panel project" style="width: 300px; flex: 1 1 300px; max-width: 300px; border-left: 1px solid #262521; background: #0e0e0d; display: flex; flex-direction: column">
+<div style="height: 44px; display: flex; align-items: center; padding: 0 10px; border-bottom: 1px solid #262521">
+<div style="display: flex; background: #0a0a09; border: 1px solid #262521; border-radius: 999px; padding: 3px"><sc-for list="{{rightTabs}}" as="t" hint-placeholder-count="3"><button onClick="{{t.pick}}" style="height: 26px; padding: 0 11px; border: none; border-radius: 999px; font-size: 12px; background: {{t.bg}}; color: {{t.color}}; font-family: inherit">{{t.label}}</button></sc-for></div>
+</div>
+<div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; font-size: 13px">
+<div style="font-weight: 600; padding: 2px 0 8px">Scraping-webapp</div>
+<sc-if value="{{tabFiles}}" hint-placeholder-val="{{ true }}"><sc-for list="{{files}}" as="fi" hint-placeholder-count="8"><div style="padding: 4px 6px; color: {{fi.color}}; font-family: 'Geist Mono', monospace; font-size: 12.5px">{{fi.label}}</div></sc-for></sc-if>
+<sc-if value="{{tabChanges}}" hint-placeholder-val="{{ false }}"><sc-for list="{{changes}}" as="ch" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; padding: 6px 8px; border-radius: 8px; background: #171716; margin-bottom: 4px; font-family: 'Geist Mono', monospace; font-size: 12px"><span>{{ch.file}}</span><span><span style="color: #a7d3a1">{{ch.add}}</span> <span style="color: #e8a898">{{ch.del}}</span></span></div></sc-for></sc-if>
+<sc-if value="{{tabTasks}}" hint-placeholder-val="{{ false }}"><sc-for list="{{taskList}}" as="tk" hint-placeholder-count="4"><div style="display: flex; align-items: center; gap: 8px; padding: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{tk.dot}}"></span><span style="flex: 1">{{tk.label}}</span><span style="font-size: 11px; color: #858379">{{tk.status}}</span></div></sc-for></sc-if>
+</div>
+</aside>
+</sc-if>
+</div>
+
+<div style="height: 26px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 14px; border-top: 1px solid #262521; background: #0e0e0d; font-size: 11.5px; color: #858379; font-family: 'Geist Mono', monospace">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #a7d3a1"></span>core jalan sejak 09:12</span>
+<button onClick="{{restart}}" style="border: none; background: transparent; color: #a3a199; font-size: 11.5px; padding: 0; font-family: inherit">{{restartLabel}}</button>
+<div style="flex: 1"></div><span>{{summary}}</span><span>lampiran: .pandora/lampiran</span>
+</div>
+<sc-if value="{{palOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closePal}}" style="position: absolute; inset: 0; z-index: 20; background: rgba(5,5,4,.55)"></div>
+<div role="dialog" aria-modal="true" aria-label="Lompat ke" style="position: absolute; z-index: 21; top: 64px; left: 50%; transform: translateX(-50%); width: min(880px, calc(100% - 48px)); background: #171716; border: 1px solid #33322d; border-radius: 16px; box-shadow: 0 18px 40px rgba(0,0,0,.45); padding: 12px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 10px; background: #1f1f1d; border-radius: 10px; padding: 0 8px 0 14px; height: 48px; color: #a3a199"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<label for="pandora-jump" style="position: absolute; left: -9999px">Lompat ke</label>
+<input id="pandora-jump" ref="{{palInputRef}}" value="{{palQuery}}" onChange="{{palInput}}" onKeyDown="{{palKey}}" placeholder="Lompat ke…" autocomplete="off" style="flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: #edebe5; font-size: 15px; font-family: inherit">
+<button onClick="{{palCycle}}" style="height: 30px; padding: 0 12px; border: 1px solid #33322d; border-radius: 8px; background: #171716; color: #edebe5; font-size: 12.5px; font-family: inherit">{{palFilterLabel}}</button>
+</div>
+<sc-if value="{{palHasChat}}" hint-placeholder-val="{{ true }}">
+<div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: .06em; color: #858379; padding: 8px 12px 2px">CHAT DAN TERMINAL TERAKHIR</div>
+<sc-for list="{{palChats}}" as="r" hint-placeholder-count="2">
+<button onClick="{{r.open}}" onMouseEnter="{{r.hover}}" style="width: 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid {{r.border}}; border-radius: 10px; background: {{r.bg}}; color: #edebe5; text-align: left; font-family: inherit">
+<span style="width: 24px; height: 24px; flex: none; border-radius: 7px; background: #1f1f1d; display: flex; align-items: center; justify-content: center; font-family: 'Geist Mono', monospace; font-size: 10.5px; color: #d4d2cb">{{r.mark}}</span>
+<span style="font-weight: 600">{{r.label}}</span><span style="font-family: 'Geist Mono', monospace; font-size: 11.5px; color: #858379">{{r.age}}</span>
+<span style="flex: 1"></span>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 12px; background: #0e0e0d; border: 1px solid #262521; border-radius: 7px; padding: 2px 8px"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{r.dot}}"></span><span style="font-weight: 500">Scraping-webapp</span><span style="color: #858379">· {{r.ws}}</span></span>
+<span style="font-family: 'Geist Mono', monospace; font-size: 10.5px; color: #a3a199; border: 1px solid #33322d; border-radius: 5px; padding: 0 5px; background: #0e0e0d">{{r.key}}</span>
+</button>
+</sc-for>
+</sc-if>
+<sc-if value="{{palHasWs}}" hint-placeholder-val="{{ true }}">
+<div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: .06em; color: #858379; padding: 8px 12px 2px">WORKSPACE TERAKHIR</div>
+<sc-for list="{{palWs}}" as="r" hint-placeholder-count="3">
+<button onClick="{{r.open}}" onMouseEnter="{{r.hover}}" style="width: 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1px solid {{r.border}}; border-radius: 10px; background: {{r.bg}}; color: #edebe5; text-align: left; font-family: inherit">
+<span style="width: 24px; flex: none; display: flex; justify-content: center"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{r.dot}}"></span></span>
+<span style="font-weight: 600">{{r.label}}</span><span style="font-family: 'Geist Mono', monospace; font-size: 11.5px; color: #858379">{{r.age}}</span>
+<sc-if value="{{r.primary}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: #a3a199; border: 1px solid #33322d; border-radius: 6px; padding: 0 6px">primary</span></sc-if>
+<span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #a3a199">· {{r.branch}}</span>
+<span style="flex: 1"></span>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 12px; background: #0e0e0d; border: 1px solid #262521; border-radius: 7px; padding: 2px 8px"><span style="width: 14px; height: 14px; border-radius: 4px; background: #1f1f1d; display: flex; align-items: center; justify-content: center; font-size: 9px">S</span><span style="font-weight: 500">Scraping-webapp</span></span>
+</button>
+</sc-for>
+</sc-if>
+<sc-if value="{{palEmpty}}" hint-placeholder-val="{{ false }}"><div style="padding: 22px 12px; color: #a3a199; font-size: 13.5px">Tidak ada chat atau workspace yang cocok dengan "{{palQuery}}".</div></sc-if>
+<div style="display: flex; justify-content: flex-end; gap: 14px; border-top: 1px solid #262521; margin-top: 6px; padding: 10px 6px 2px; font-size: 11.5px; color: #858379">
+<span><span style="font-family: 'Geist Mono', monospace; font-size: 10.5px; color: #a3a199; border: 1px solid #33322d; border-radius: 5px; padding: 0 5px; background: #0e0e0d">Enter</span> Buka</span><span><span style="font-family: 'Geist Mono', monospace; font-size: 10.5px; color: #a3a199; border: 1px solid #33322d; border-radius: 5px; padding: 0 5px; background: #0e0e0d">Esc</span> Tutup</span><span><span style="font-family: 'Geist Mono', monospace; font-size: 10.5px; color: #a3a199; border: 1px solid #33322d; border-radius: 5px; padding: 0 5px; background: #0e0e0d">↑↓</span> Pindah</span><span><span style="font-family: 'Geist Mono', monospace; font-size: 10.5px; color: #a3a199; border: 1px solid #33322d; border-radius: 5px; padding: 0 5px; background: #0e0e0d">Tab</span> Filter</span>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{newOrchOpen}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{closeNewOrch}}" style="position: absolute; inset: 0; z-index: 20; background: rgba(5,5,4,.55)"></div>
+<div role="dialog" aria-modal="true" aria-labelledby="pandora-new-orch" style="position: absolute; z-index: 21; top: 120px; left: 50%; transform: translateX(-50%); width: min(540px, calc(100% - 48px)); background: #171716; border: 1px solid #33322d; border-radius: 16px; box-shadow: 0 18px 40px rgba(0,0,0,.45); padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 id="pandora-new-orch" style="margin: 0; font-size: 17px; font-weight: 600">Orchestrator baru di Scraping-webapp</h2>
+<p style="margin: 0; color: #a3a199; font-size: 13.5px; line-height: 1.6">Tiap orchestrator dapat worktree dan branch sendiri, jadi tidak saling menimpa file. Worker-nya ikut bekerja di worktree itu. Merge ke main tetap keputusanmu.</p>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12.5px; color: #a3a199">Agent</span>
+<div role="group" aria-label="Pilih agent" style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{newAgents}}" as="na" hint-placeholder-count="5"><button onClick="{{na.pick}}" aria-pressed="{{na.pressed}}" style="height: 30px; padding: 0 12px; border: 1px solid #33322d; border-radius: 999px; background: {{na.bg}}; color: {{na.color}}; font-size: 12.5px; font-family: inherit">{{na.label}}</button></sc-for></div></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 13px; border-top: 1px solid #262521; padding-top: 12px"><span style="color: #a3a199">Worktree</span><span style="font-family: 'Geist Mono', monospace; font-size: 12.5px">{{newOrchBranch}} dari main</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #a3a199">Login</span><span>Dikelola CLI</span></div>
+<div style="display: flex; justify-content: flex-end; gap: 8px"><button onClick="{{closeNewOrch}}" style="height: 34px; padding: 0 14px; border: 1px solid #33322d; border-radius: 999px; background: transparent; color: #edebe5; font-family: inherit">Batal</button><button onClick="{{createOrch}}" style="height: 34px; padding: 0 16px; border: none; border-radius: 999px; background: #edebe5; color: #121211; font-weight: 500; font-family: inherit">Buat orchestrator</button></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"startPage":{"editor":"enum","options":["home","chat-empty","chat","worker","flow","notif","skills","agents","settings"],"default":"home"},"startPalette":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  static BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+  static SEED = [
+    { k: 'me', t: 'Pecah fitur scraping jadi beberapa task, kirim ke worker' },
+    { k: 'tool', t: 'Task dibuat: T1 agy, T2 opencode, T3 codex' },
+    { k: 'ai', a: 'claude', t: 'Tiga task sudah dibuat dan terlihat di Workflow. T1 dan T2 sudah jalan, T3 menunggu di Ready. Sambil menunggu, saya cek test yang ada.' },
+    { k: 'tool', t: 'Bash: pytest tests/ -q' }
+  ];
+  static SEED2 = [
+    { k: 'me', t: 'Bikin fitur export laporan penjualan ke PDF' },
+    { k: 'tool', t: 'Task dibuat: T4 gemini, T5 agy' },
+    { k: 'ai', a: 'agy', t: 'T5 (endpoint export) sudah selesai. T4 (template PDF) siap kamu review di Workflow.' }
+  ];
+  static ORCHS = [
+    { id: 'O1', agent: 'claude', feature: 'Fitur scraping', branch: 'pandora/or1-scraping', age: '1j' },
+    { id: 'O2', agent: 'agy', feature: 'Export laporan PDF', branch: 'pandora/or2-export', age: '3j' }
+  ];
+  static AGENT_NAME = { claude: 'Claude Code', agy: 'Antigravity', opencode: 'OpenCode', codex: 'Codex', gemini: 'Gemini CLI' };
+
+  hash(x, y) {
+    const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  }
+
+  noise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = this.hash(xi, yi), b = this.hash(xi + 1, yi), c = this.hash(xi, yi + 1), d = this.hash(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+
+  drawField(el) {
+    const r = el.getBoundingClientRect(), w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+    el.width = w; el.height = h;
+    const ctx = el.getContext('2d'), g = 6, B = Component.BAYER;
+    for (let y = 0; y < h; y += g) {
+      for (let x = 0; x < w; x += g) {
+        const n = 0.55 * this.noise(x / 210, y / 210) + 0.3 * this.noise(x / 70 + 7, y / 70 + 3) + 0.15 * this.hash(x, y);
+        const dens = Math.min(1, Math.max(0, (n - 0.5) / 0.3));
+        if (dens <= (B[(y / g) % 4][(x / g) % 4] + 0.5) / 16) continue;
+        ctx.fillStyle = 'rgba(237,235,229,' + (0.2 + 0.34 * dens).toFixed(3) + ')';
+        ctx.fillRect(x, y, 1.6, 1.6);
+      }
+    }
+  }
+
+  drawTitle(el, lines, center) {
+    if (!el) return;
+    const paint = () => {
+      const w = el.width, h = el.height, off = document.createElement('canvas');
+      off.width = w; off.height = h;
+      const o = off.getContext('2d'), size = Math.floor((h / lines.length) * 0.84);
+      o.font = '700 ' + size + 'px Geist, system-ui, sans-serif';
+      o.letterSpacing = '-' + Math.round(size * 0.06) + 'px';
+      o.textAlign = center ? 'center' : 'left';
+      o.textBaseline = 'middle';
+      o.fillStyle = '#fff';
+      lines.forEach((t, i) => o.fillText(t, center ? w / 2 : 0, ((i + 0.5) * h) / lines.length));
+      const data = o.getImageData(0, 0, w, h).data, ctx = el.getContext('2d'), px = 3;
+      ctx.clearRect(0, 0, w, h);
+      for (let y = 0; y < h - 1; y += px) {
+        for (let x = 0; x < w - 1; x += px) {
+          const a = data[((y + 1) * w + x + 1) * 4 + 3] / 255;
+          if (a < 0.3) continue;
+          ctx.fillStyle = 'rgba(237,235,229,' + (a < 0.7 ? 0.55 : 0.85 + 0.15 * this.hash(x, y)).toFixed(3) + ')';
+          ctx.fillRect(x, y, 2.6, 2.6);
+        }
+      }
+    };
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(paint);
+  }
+
+  state = {
+    page: null, sideMini: false, palOpen: null, palQuery: '', palIdx: 0, palFilter: 'all', sel: 'T1', tabs: null, active: null, showTerm: false, chats: {}, perm: null, orch: 'O1', orchs: Component.ORCHS, nextOrch: 3, newOrch: false, newAgent: 'claude', agentMenu: false, switchTo: null, flowOrch: 'all', folded: {}, draft: '', error: '', model: 'Opus 5.5 Med', rightTab: 'files', restarted: false, attachments: [], nextTask: 6, notifSeg: 'all',
+    bypass: {}, toggles: { webgl: true, batch: true, convert: true, sensitive: true, telemetry: false, nvidia: false }, segs: { renderer: 'Otomatis', quit: 'Tanya', theme: 'Gelap' },
+    skills: { 'code-god': { claude: 1, agy: 1, opencode: 1 }, impeccable: { claude: 1 }, 'obsidian-library': { claude: 1, agy: 1 }, orchestration: { claude: 1, agy: 1, opencode: 1, codex: 1 }, 'security-review': { claude: 1, codex: 1 } },
+    workers: [
+      { id: 'T1', orch: 'O1', agent: 'agy', title: 'Parser halaman produk', s: 'ongoing', age: '12m', shown: 2, log: ['$ agy --mode auto', 'Membaca app/scraper.py', 'Menulis app/parser.py', 'Menjalankan pytest tests/test_parser.py', '4 passed'] },
+      { id: 'T2', orch: 'O1', agent: 'opencode', title: 'Test scraper', s: 'ongoing', needs: true, age: '59m', shown: 3, log: ['$ opencode run', 'Membaca tests/', 'Pertanyaan: pakai fixture HTML lokal atau fetch live?'] },
+      { id: 'T3', orch: 'O1', agent: 'codex', title: 'Dokumentasi API', s: 'ready', age: '', shown: 0, log: ['$ codex', 'Membaca docs/', 'Menulis docs/api.md', 'Selesai'] },
+      { id: 'T4', orch: 'O2', agent: 'gemini', title: 'Template PDF laporan', s: 'review', age: '1j', shown: 3, log: ['$ gemini', 'Menulis web/report.html', 'worker_done: succeeded'] },
+      { id: 'T5', orch: 'O2', agent: 'agy', title: 'Endpoint export PDF', s: 'done', age: '2j', shown: 3, log: ['$ agy', 'Menulis app/export.py', 'worker_done: succeeded'] }
+    ]
+  };
+
+  fieldRef = (el) => {
+    if (this.fieldObs) this.fieldObs.disconnect();
+    this.fieldObs = null;
+    if (!el) return;
+    if (typeof ResizeObserver === 'undefined') { this.drawField(el); return; }
+    this.fieldObs = new ResizeObserver(() => this.drawField(el));
+    this.fieldObs.observe(el);
+  };
+  homeTitleRef = (el) => this.drawTitle(el, ['Selamat datang kembali'], false);
+  emptyTitleRef = (el) => this.drawTitle(el, ['Mulai dari', 'tugas besar'], true);
+
+  onDocKey = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); this.setState({ palOpen: true, palQuery: '', palIdx: 0 }); }
+    if (e.key === 'Escape' && (this.state.newOrch || this.state.agentMenu)) this.setState({ newOrch: false, agentMenu: false });
+  };
+  termKey = (e) => { if (e.key === 'Enter' && this.state.draft.trim()) this.send(); };
+  palInputRef = (el) => { if (el) el.focus(); };
+
+  componentDidMount() {
+    this.timer = setInterval(() => this.tick(), 1100);
+    document.addEventListener('keydown', this.onDocKey);
+  }
+  componentWillUnmount() {
+    clearInterval(this.timer);
+    document.removeEventListener('keydown', this.onDocKey);
+    if (this.fieldObs) this.fieldObs.disconnect();
+  }
+
+  palData() {
+    const st = this.state, q = st.palQuery.trim().toLowerCase();
+    const hit = (r) => !q || (r.label + ' ' + r.ws + ' ' + (r.branch || '')).toLowerCase().includes(q);
+    const live = st.workers.filter((w) => w.s !== 'ready');
+    const dotOf = (w) => (w.needs ? '#e2c98f' : { ongoing: '#a8c0e0', review: '#c3b4e6', done: '#a7d3a1' }[w.s]);
+    const chats = st.orchs.map((o) => ({ mark: o.id, label: 'Orchestrator ' + o.id + ' · ' + o.agent, age: o.age, ws: o.feature, dot: '#a8c0e0', id: o.id }))
+      .concat(live.map((w) => ({ mark: '>_', label: 'Terminal ' + w.id, age: w.age, ws: w.title, dot: dotOf(w), id: w.id })))
+      .map((r, i) => ({ ...r, key: 'Ctrl ' + (i + 1) }));
+    const ws = st.orchs.map((o) => ({ label: o.feature, age: o.age, ws: o.id + ' · ' + o.agent, branch: o.branch, dot: '#a8c0e0', id: o.id }))
+      .concat(live.map((w) => ({ label: w.title, age: w.age, ws: w.agent, branch: 'pandora/' + w.id.toLowerCase(), dot: dotOf(w), id: w.id })))
+      .concat([{ label: 'main', age: '2j', ws: '', branch: 'main', dot: '#858379', id: st.orch, primary: true }]);
+    return { chats: st.palFilter === 'ws' ? [] : chats.filter(hit), ws: st.palFilter === 'chat' ? [] : ws.filter(hit) };
+  }
+
+  palGo(r) { this.setState({ palOpen: false }); this.openTab(r.id); }
+
+  palKey = (e) => {
+    const d = this.palData(), all = d.chats.concat(d.ws), n = all.length, i = this.state.palIdx;
+    if (e.key === 'Escape') { this.setState({ palOpen: false }); return; }
+    if (e.key === 'Tab') { e.preventDefault(); this.palCycle(); return; }
+    if (!n) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); this.setState({ palIdx: (i + 1) % n }); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); this.setState({ palIdx: (i - 1 + n) % n }); }
+    if (e.key === 'Enter') this.palGo(all[Math.min(i, n - 1)]);
+  };
+
+  palCycle = () => {
+    const order = ['all', 'chat', 'ws'];
+    this.setState({ palFilter: order[(order.indexOf(this.state.palFilter) + 1) % 3], palIdx: 0 });
+  };
+
+  palVals() {
+    const st = this.state, d = this.palData(), open = st.palOpen == null ? !!this.props.startPalette : st.palOpen;
+    const row = (r, i) => {
+      const on = i === st.palIdx;
+      return { ...r, bg: on ? '#262521' : 'transparent', border: on ? '#3f3d37' : 'transparent', open: () => this.palGo(r), hover: () => { if (st.palIdx !== i) this.setState({ palIdx: i }); } };
+    };
+    return {
+      palOpen: open,
+      openPal: () => this.setState({ palOpen: true, palQuery: '', palIdx: 0 }),
+      closePal: () => this.setState({ palOpen: false }),
+      palInputRef: this.palInputRef,
+      palQuery: st.palQuery,
+      palInput: (e) => this.setState({ palQuery: e.target.value, palIdx: 0 }),
+      palKey: this.palKey,
+      palCycle: this.palCycle,
+      palFilterLabel: { all: 'Filter: semua', chat: 'Filter: chat', ws: 'Filter: workspace' }[st.palFilter],
+      palChats: d.chats.map(row),
+      palWs: d.ws.map((r, i) => row(r, i + d.chats.length)),
+      palHasChat: d.chats.length > 0,
+      palHasWs: d.ws.length > 0,
+      palEmpty: !d.chats.length && !d.ws.length
+    };
+  }
+
+  start() { return this.props.startPage || 'home'; }
+  page() { return this.state.page || this.start(); }
+  liveCount(id) { return this.state.workers.filter((w) => w.orch === id && w.s !== 'ready' && w.s !== 'done').length; }
+
+  orchNow() { return this.state.orchs.find((o) => o.id === this.state.orch) || this.state.orchs[0]; }
+
+  chatList(id = this.state.orch) {
+    const c = this.state.chats[id];
+    if (c) return c;
+    if (id === 'O2') return Component.SEED2;
+    return id === 'O1' && this.start() === 'chat' ? Component.SEED : [];
+  }
+
+  addChat(id, items, extra) {
+    this.setState({ chats: { ...this.state.chats, [id]: [...this.chatList(id), ...items] }, ...extra });
+  }
+
+  switchAgent(to) {
+    const o = this.orchNow(), from = o.agent;
+    const orchs = this.state.orchs.map((x) => (x.id === o.id ? { ...x, agent: to } : x));
+    const base = { orchs, switchTo: null, agentMenu: false };
+    if (!this.chatList().length) { this.setState(base); return; }
+    this.addChat(o.id, [
+      { k: 'tool', t: from + ' menulis .pandora/handoff.md (tujuan, task, status)' },
+      { k: 'tool', t: 'Terminal baru: ' + to + ' · chat ' + from + ' disimpan sebagai riwayat' },
+      { k: 'ai', a: to, t: 'Handoff dari ' + Component.AGENT_NAME[from] + ' sudah saya baca. Saya lanjutkan task ' + o.id + ' yang masih jalan di Workflow.' }
+    ], { ...base, perm: false });
+  }
+
+  createOrch() {
+    const st = this.state, id = 'O' + st.nextOrch;
+    const o = { id, agent: st.newAgent, feature: 'Fitur baru', branch: 'pandora/or' + st.nextOrch, age: '0m' };
+    this.setState({ orchs: [...st.orchs, o], nextOrch: st.nextOrch + 1, newOrch: false, tabs: [...this.tabsNow(), id], active: id, page: 'chat', orch: id, showTerm: false });
+  }
+
+  tick() {
+    let changed = false;
+    const workers = this.state.workers.map((w) => {
+      if (w.s !== 'ongoing' || w.needs) return w;
+      changed = true;
+      if (w.shown < w.log.length) return { ...w, shown: w.shown + 1 };
+      return { ...w, s: 'review', log: [...w.log, 'worker_done: succeeded'], shown: w.log.length + 1 };
+    });
+    if (changed) this.setState({ workers });
+  }
+
+  update(id, fn) { this.setState({ workers: this.state.workers.map((w) => (w.id === id ? fn(w) : w)) }); }
+  tabsNow() { return this.state.tabs || (this.start() === 'worker' ? ['O1', 'T1'] : ['O1']); }
+
+  focusState(id, tabs) {
+    const isOrch = id[0] === 'O';
+    return { tabs, active: id, page: isOrch ? 'chat' : 'worker', sel: isOrch ? this.state.sel : id, orch: isOrch ? id : this.state.orch, agentMenu: false, switchTo: null };
+  }
+
+  openTab(id) {
+    const cur = this.tabsNow();
+    this.setState(this.focusState(id, cur.includes(id) ? cur : [...cur, id]));
+  }
+
+  closeTab(id) {
+    const tabs = this.tabsNow().filter((t) => t !== id);
+    if (!tabs.length) tabs.push(this.state.orch);
+    this.setState(this.focusState(tabs[tabs.length - 1], tabs));
+  }
+
+  send(textIn) {
+    const st = this.state;
+    const text = (textIn || st.draft).trim();
+    if (!text && !st.attachments.length) { this.setState({ error: 'Tulis pesan atau lampirkan file dulu' }); return; }
+    const full = [text, st.attachments.map((a) => '@.pandora/lampiran/' + a.split(' ')[0]).join(' ')].filter(Boolean).join(' ');
+    this.setState({ draft: '', attachments: [], error: '' });
+    if (this.page() === 'worker') {
+      this.update(st.sel, (w) => ({ ...w, needs: false, s: 'ongoing', log: [...w.log, '> ' + full], shown: w.log.length + 1 }));
+      return;
+    }
+    const id = st.orch, a = this.orchNow().agent;
+    this.addChat(id, [{ k: 'me', t: full }], { page: 'chat' });
+    setTimeout(() => this.addChat(id, [{ k: 'tool', t: 'Read app/scraper.py' }]), 500);
+    setTimeout(() => this.addChat(id, [{ k: 'ai', a, t: 'Saya pecah jadi task dan kirim ke worker. Progresnya bisa dilihat di Workflow.' }, { k: 'tool', t: 'Bash: pytest tests/ -q' }], { perm: id }), 1300);
+  }
+
+  toggleRow(key, label, desc) {
+    const on = !!this.state.toggles[key];
+    return { label, desc, isToggle: true, pressed: on ? 'true' : 'false', track: on ? '#edebe5' : '#33322d', knob: on ? '#121211' : '#a3a199', knobLeft: on ? '19px' : '3px', toggle: () => this.setState({ toggles: { ...this.state.toggles, [key]: !on } }) };
+  }
+
+  segRow(key, label, desc, opts) {
+    const cur = this.state.segs[key];
+    return { label, desc, isSeg: true, options: opts.map((o) => ({ label: o, bg: o === cur ? '#edebe5' : 'transparent', color: o === cur ? '#121211' : '#a3a199', pick: () => this.setState({ segs: { ...this.state.segs, [key]: o } }) })) };
+  }
+
+  sideItems(isChat, isWorker, dotOf, badgeOf) {
+    const st = this.state, out = [];
+    st.orchs.forEach((o) => {
+      const shut = !!st.folded[o.id], kids = st.workers.filter((w) => w.orch === o.id && w.s !== 'ready');
+      const toggle = () => this.setState({ folded: { ...this.state.folded, [o.id]: !shut } });
+      out.push({ id: o.id, isOrch: true, toggle, expanded: String(!shut), rot: shut ? '-90deg' : '0deg', toggleLabel: (shut ? 'Buka ' : 'Tutup ') + 'terminal ' + o.id, title: o.feature, agent: o.id + ' · ' + o.agent + (shut && kids.length ? ' · ' + kids.length + ' terminal' : ' · orchestrator'), age: o.age, dot: '#a8c0e0', pad: '32px', b: null, on: isChat && st.orch === o.id });
+      if (!shut) kids.forEach((w) => out.push({ id: w.id, title: w.title, agent: w.id + ' · ' + w.agent, age: w.age, dot: dotOf(w), pad: '44px', b: badgeOf(w), on: isWorker && st.sel === w.id, done: w.s === 'done' }));
+    });
+    return out.map((x) => ({ isOrch: false, ...x, short: x.id, hasBadge: !!x.b, badge: x.b ? x.b[0] : '', badgeBg: x.b ? x.b[1] : '', badgeColor: x.b ? x.b[2] : '', titleColor: x.done ? '#858379' : '#edebe5', bg: x.on ? '#1f1f1d' : 'transparent', open: () => this.openTab(x.id) }));
+  }
+
+  orchVals(chat) {
+    const st = this.state, o = this.orchNow(), N = Component.AGENT_NAME;
+    return {
+      orchId: o.id,
+      orchBranch: o.branch,
+      orchAgentName: N[o.agent],
+      agentMenu: st.agentMenu,
+      agentMenuExpanded: String(st.agentMenu),
+      toggleAgentMenu: () => this.setState({ agentMenu: !st.agentMenu }),
+      agentChoices: Object.keys(N).filter((id) => id !== o.agent).map((id) => ({ label: N[id], pick: () => (chat.length ? this.setState({ switchTo: id, agentMenu: false }) : this.switchAgent(id)) })),
+      switching: !!st.switchTo,
+      switchFrom: N[o.agent],
+      switchToName: st.switchTo ? N[st.switchTo] : '',
+      confirmSwitch: () => this.switchAgent(st.switchTo),
+      cancelSwitch: () => this.setState({ switchTo: null }),
+      newOrchOpen: st.newOrch,
+      openNewOrch: () => this.setState({ newOrch: true, newAgent: 'claude' }),
+      closeNewOrch: () => this.setState({ newOrch: false }),
+      newOrchBranch: 'pandora/or' + st.nextOrch,
+      newAgents: Object.keys(N).map((id) => ({ label: N[id], pressed: String(id === st.newAgent), bg: id === st.newAgent ? '#edebe5' : 'transparent', color: id === st.newAgent ? '#121211' : '#a3a199', pick: () => this.setState({ newAgent: id }) })),
+      createOrch: () => this.createOrch()
+    };
+  }
+
+  renderVals() {
+    const st = this.state, page = this.page();
+    const COL = { ready: ['Ready', '#858379'], ongoing: ['On going', '#a8c0e0'], review: ['Review', '#c3b4e6'], done: ['Done', '#a7d3a1'] };
+    const dotOf = (w) => (w.needs ? '#e2c98f' : COL[w.s][1]);
+    const labelOf = (w) => (w.needs ? 'Needs you' : COL[w.s][0]);
+    const sel = st.workers.find((w) => w.id === st.sel) || st.workers[0];
+    const chat = this.chatList();
+    const isChat = page === 'chat' || page === 'chat-empty';
+    const isWorker = page === 'worker';
+    const permOrch = st.perm == null ? (this.start() === 'chat' ? 'O1' : false) : st.perm;
+    const perm = isChat && permOrch === st.orch;
+    const workPage = isChat || isWorker;
+    const railKey = workPage ? 'chat' : page;
+    const keys = ['home', 'chat', 'flow', 'notif', 'skills', 'agents', 'settings'];
+    const rb = {}, rc = {}, go = {};
+    keys.forEach((k) => { rb[k] = railKey === k ? '#1f1f1d' : 'transparent'; rc[k] = railKey === k ? '#edebe5' : '#858379'; go[k] = () => this.setState({ page: k }); });
+    const active = st.active || (page === 'worker' ? st.sel : st.orch);
+    const actionsOf = (w) => {
+      if (w.s === 'ready') return [{ label: 'Mulai', run: () => this.update(w.id, (x) => ({ ...x, s: 'ongoing', shown: 1, age: '0m' })) }];
+      if (w.s === 'review') return [
+        { label: 'Setujui', run: () => this.update(w.id, (x) => ({ ...x, s: 'done' })) },
+        { label: 'Revisi', run: () => this.update(w.id, (x) => ({ ...x, s: 'ongoing', log: [...x.log, '> revisi dari orchestrator'], shown: x.log.length + 1 })) }
+      ];
+      return [];
+    };
+    const badgeOf = (w) => (w.needs ? ['Needs you', '#2a2519', '#e2c98f'] : w.s === 'review' ? ['Review', '#24212e', '#c3b4e6'] : null);
+    const counts = { ongoing: 0, review: 0, needs: 0 };
+    st.workers.forEach((w) => { if (w.needs) counts.needs += 1; else if (counts[w.s] != null) counts[w.s] += 1; });
+    const word = st.draft.split(' ').pop();
+    const menuSrc = word.startsWith('@') ? ['app/scraper.py', 'app/parser.py', 'tests/test_scraper.py', 'docs/api.md'].filter((f) => f.includes(word.slice(1))).map((f) => '@' + f) : word.startsWith('/') ? ['/model', '/compact', '/review', '/clear'].filter((c) => c.startsWith(word)) : [];
+    const samples = ['screenshot-1347.png', 'laporan-penjualan.xlsx → .csv', 'spek-api.pdf', 'brief.docx → .md'];
+    const alertItems = st.workers.filter((w) => w.needs || w.s === 'review').map((w) => ({ dot: dotOf(w), title: w.id + ' · ' + w.agent + (w.needs ? ' butuh jawaban' : ' selesai, siap review'), meta: w.age + ' lalu', action: w.needs ? 'Balas' : 'Review', hasAction: true, run: w.needs ? () => this.openTab(w.id) : () => this.setState({ page: 'flow' }) }));
+    const infoItems = [
+      { dot: '#a7d3a1', title: st.restarted ? 'Core di-restart dengan env segar' : 'Core jalan dengan env segar', meta: '09:12', action: '', hasAction: false, run: null },
+      { dot: '#858379', title: 'Versi baru claude terdeteksi di PATH', meta: 'kemarin', action: 'Lihat', hasAction: true, run: () => this.setState({ page: 'agents' }) }
+    ];
+    const AGENTS = [['claude', 'Claude Code', 'C', 'aturan v1'], ['agy', 'Antigravity', 'A', 'aturan v1'], ['opencode', 'OpenCode', 'O', 'aturan v1'], ['codex', 'Codex', 'X', 'aturan v1'], ['gemini', 'Gemini CLI', 'G', 'aturan v1, less tested']];
+    const SKILL_DESC = { 'code-god': 'Standar kode: ukuran file, struktur, review', impeccable: 'Critique dan polish UI', 'obsidian-library': 'Cari catatan di vault', orchestration: 'Pecah tugas ke worker', 'security-review': 'Review keamanan kode' };
+    return {
+      ...this.palVals(),
+      ...this.orchVals(chat),
+      rb, rc, go,
+      showField: isChat && !st.showTerm,
+      hasAlert: counts.needs + counts.review > 0,
+      sideFull: (page === 'home' || workPage) && !st.sideMini,
+      sideMini: (page === 'home' || workPage) && st.sideMini,
+      toggleSide: () => this.setState({ sideMini: !st.sideMini }),
+      showTabs: workPage,
+      showRight: workPage,
+      isHome: page === 'home', isChat, isWorker, isFlow: page === 'flow', isNotif: page === 'notif', isSkills: page === 'skills', isAgents: page === 'agents', isSettings: page === 'settings',
+      fieldRef: this.fieldRef, homeTitleRef: this.homeTitleRef, emptyTitleRef: this.emptyTitleRef,
+      homeLead: counts.ongoing + ' worker jalan, ' + counts.needs + ' menunggu jawabanmu, ' + counts.review + ' siap review.',
+      homeRows: st.orchs.map((o) => ({ title: 'Scraping-webapp · ' + o.feature, meta: o.id + ' · ' + o.agent + ' · ' + this.liveCount(o.id) + ' terminal · ' + o.age, dot: '#a8c0e0', open: () => this.openTab(o.id) })).concat([{ title: 'Tender System', meta: 'tidak ada worker', dot: '#858379', open: () => this.setState({ page: 'chat' }) }]),
+      alerts: alertItems,
+      workspaces: this.sideItems(isChat, isWorker, dotOf, badgeOf),
+      tabs: this.tabsNow().map((id) => {
+        const on = active === id;
+        const w = st.workers.find((x) => x.id === id) || st.orchs.find((x) => x.id === id);
+        return { label: id + ' · ' + (w ? w.agent : ''), bg: on ? '#1f1f1d' : 'transparent', color: on ? '#edebe5' : '#a3a199', pick: () => this.openTab(id), close: () => this.closeTab(id) };
+      }),
+      newTab: () => this.setState({ newOrch: true }),
+      toggleTerm: () => this.setState({ showTerm: !st.showTerm }),
+      termLabel: st.showTerm ? 'Tampilan chat' : 'Lihat terminal',
+      showEmpty: isChat && !chat.length && !st.showTerm,
+      chatBubbles: isChat && chat.length > 0 && !st.showTerm,
+      chatTerm: isChat && st.showTerm,
+      chat: chat.map((m) => ({ text: m.t, isMe: m.k === 'me', isTool: m.k === 'tool', isAi: m.k === 'ai', by: (m.a || 'claude') + (m.a === 'claude' ? ' · ' + st.model : '') })),
+      termText: '$ ' + this.orchNow().agent + '\n' + (chat.length ? chat.map((m) => (m.k === 'me' ? '> ' + m.t : m.k === 'tool' ? '  ⎿ ' + m.t : '● ' + m.t)).join('\n') + (perm ? '\n\n  Do you want to proceed?\n  ❯ 1. Yes\n    2. No' : '') : ''),
+      perm,
+      permWho: Component.AGENT_NAME[this.orchNow().agent],
+      allow: () => this.addChat(st.orch, [{ k: 'tool', t: 'Bash selesai: 12 passed' }, { k: 'ai', a: this.orchNow().agent, t: 'Semua test lulus. T2 menunggu jawabanmu soal fixture.' }], { perm: false }),
+      deny: () => this.addChat(st.orch, [{ k: 'ai', a: this.orchNow().agent, t: 'Oke, test tidak dijalankan.' }], { perm: false }),
+      suggestions: ['Pecah fitur scraping jadi task untuk worker', 'Review perubahan hari ini dan tulis ringkasan', 'Cari penyebab test yang gagal di tests/'].map((label) => ({ label, use: () => this.send(label) })),
+      selTitle: sel.id + ' · ' + sel.title,
+      selMeta: sel.agent + ' · ' + labelOf(sel) + ' · terminal live',
+      selNeeds: !!sel.needs,
+      selLog: sel.log.slice(0, sel.shown).join('\n') + (sel.s === 'ongoing' && !sel.needs ? '\n▍' : ''),
+      flowSeg: [['all', 'Semua']].concat(st.orchs.map((o) => [o.id, o.id + ' · ' + o.agent])).map(([k, label]) => ({ label, pressed: String(st.flowOrch === k), bg: st.flowOrch === k ? '#edebe5' : 'transparent', color: st.flowOrch === k ? '#121211' : '#a3a199', pick: () => this.setState({ flowOrch: k }) })),
+      newTask: () => this.setState({ nextTask: st.nextTask + 1, workers: [...st.workers, { id: 'T' + st.nextTask, orch: st.flowOrch === 'all' ? st.orch : st.flowOrch, agent: 'claude', title: 'Task baru dari orchestrator', s: 'ready', age: '', shown: 0, log: ['$ claude', 'Membaca konteks task', 'Mengerjakan', 'Selesai'] }] }),
+      columns: Object.keys(COL).map((s) => {
+        const list = st.workers.filter((w) => w.s === s && (st.flowOrch === 'all' || w.orch === st.flowOrch));
+        return { name: COL[s][0], dot: COL[s][1], count: String(list.length), cards: list.map((w) => ({ id: w.id, agent: w.agent, orch: w.orch, title: w.title, dot: dotOf(w), needs: !!w.needs, last: w.shown ? w.log[w.shown - 1] : 'Belum dimulai', open: () => this.openTab(w.id), actions: actionsOf(w) })) };
+      }),
+      notifSeg: [['all', 'Semua'], ['action', 'Butuh aksi']].map(([k, label]) => ({ label, bg: st.notifSeg === k ? '#edebe5' : 'transparent', color: st.notifSeg === k ? '#121211' : '#a3a199', pick: () => this.setState({ notifSeg: k }) })),
+      notifs: st.notifSeg === 'action' ? alertItems : alertItems.concat(infoItems),
+      skills: Object.keys(st.skills).map((name) => ({
+        name, desc: SKILL_DESC[name],
+        chips: AGENTS.map(([id]) => {
+          const on = !!st.skills[name][id];
+          return { label: (on ? '✓ ' : '') + id, pressed: on ? 'true' : 'false', bg: on ? '#1f1f1d' : 'transparent', color: on ? '#edebe5' : '#858379', borderStyle: on ? 'solid' : 'dashed', toggle: () => this.setState({ skills: { ...st.skills, [name]: { ...st.skills[name], [id]: on ? 0 : 1 } } }) };
+        }),
+        all: () => this.setState({ skills: { ...st.skills, [name]: { claude: 1, agy: 1, opencode: 1, codex: 1, gemini: 1 } } })
+      })),
+      agents: AGENTS.map(([id, name, mark, detect]) => {
+        const on = !!st.bypass[id];
+        return { name, bin: id, mark, detect, bypass: on, pressed: on ? 'true' : 'false', track: on ? '#e2c98f' : '#33322d', knob: on ? '#121211' : '#a3a199', knobLeft: on ? '19px' : '3px', toggle: () => this.setState({ bypass: { ...st.bypass, [id]: !on } }) };
+      }),
+      settings: [
+        { title: 'Tampilan', rows: [this.segRow('theme', 'Tema', 'Mode terang belum tersedia', ['Gelap'])] },
+        { title: 'Terminal', rows: [this.segRow('renderer', 'Renderer', 'Otomatis: WebGL di Windows dan macOS, DOM di Linux', ['Otomatis', 'WebGL', 'DOM']), this.toggleRow('batch', 'Kirim output per frame', 'Batch sekitar 16 ms, menghemat memori webview'), this.toggleRow('nvidia', 'Workaround NVIDIA dan Wayland', 'Hanya Linux, aktifkan kalau layar kosong')] },
+        { title: 'Lampiran', rows: [this.toggleRow('convert', 'Konversi docx dan xlsx', 'Dibuat salinan md dan csv secara lokal'), this.toggleRow('sensitive', 'Peringatan file sensitif', 'Mis. .env atau credentials')] },
+        { title: 'Core', rows: [{ label: 'Restart core', desc: 'Simpan layout, jalankan ulang dengan env segar', isButton: true, button: st.restarted ? 'Sudah di-restart' : 'Restart', run: () => this.setState({ restarted: true }) }, this.segRow('quit', 'Saat keluar dari app', 'Hentikan core juga?', ['Tanya', 'Ya', 'Tidak'])] },
+        { title: 'Privasi', rows: [this.toggleRow('telemetry', 'Telemetri', 'Mati secara default. Opt-in saja.')] }
+      ],
+      showComposer: isChat && !st.showTerm,
+      termKey: this.termKey,
+      termHint: sel.needs ? 'Ketik jawaban lalu Enter' : 'Ketik ke terminal lalu Enter',
+      showMenu: menuSrc.length > 0,
+      menu: menuSrc.map((label) => ({ label, pick: () => { const parts = st.draft.split(' '); parts[parts.length - 1] = label + ' '; this.setState({ draft: parts.join(' ') }); } })),
+      draft: st.draft,
+      onInput: (e) => this.setState({ draft: e.target.value, error: '' }),
+      placeholder: 'Tanya apa saja, @ untuk file, / untuk perintah',
+      hasAttach: st.attachments.length > 0,
+      attachments: st.attachments.map((a, i) => ({ label: a, remove: () => this.setState({ attachments: st.attachments.filter((_, j) => j !== i) }) })),
+      addAttach: () => this.setState({ attachments: [...st.attachments, samples[st.attachments.length % samples.length]] }),
+      agentLabel: this.orchNow().agent,
+      model: st.model,
+      modelLabel: this.orchNow().agent === 'claude' ? st.model + ' ▾' : 'model diatur di CLI',
+      cycleModel: () => { if (this.orchNow().agent !== 'claude') return; const ms = ['Opus 5.5 Med', 'Opus 5.5 High', 'Sonnet 5.5 Med', 'Haiku 5.5 Low']; this.setState({ model: ms[(ms.indexOf(st.model) + 1) % ms.length] }); },
+      send: () => this.send(),
+      error: st.error,
+      rightTabs: [['files', 'Files'], ['changes', 'Perubahan'], ['tasks', 'Task']].map(([k, label]) => ({ label, bg: st.rightTab === k ? '#edebe5' : 'transparent', color: st.rightTab === k ? '#121211' : '#a3a199', pick: () => this.setState({ rightTab: k }) })),
+      tabFiles: st.rightTab === 'files', tabChanges: st.rightTab === 'changes', tabTasks: st.rightTab === 'tasks',
+      files: ['app/', 'deploy/', 'docs/', 'migrations/', 'tests/', 'web/', '.pandora/'].map((label) => ({ label, color: '#edebe5' })).concat(['.gitignore', 'AGENTS.md', 'DESIGN.md', 'pyproject.toml', 'README.md', 'uv.lock'].map((label) => ({ label, color: '#a3a199' }))),
+      changes: [{ file: 'app/parser.py', add: '+84', del: '−3' }, { file: 'web/style.css', add: '+12', del: '−20' }, { file: 'tests/test_parser.py', add: '+41', del: '' }],
+      taskList: st.workers.map((w) => ({ label: w.id + ' ' + w.title, dot: dotOf(w), status: labelOf(w) })),
+      restart: () => this.setState({ restarted: true }),
+      restartLabel: st.restarted ? 'core di-restart, env segar' : 'restart core',
+      summary: counts.ongoing + ' jalan · ' + counts.needs + ' needs you · ' + counts.review + ' review'
+    };
+  }
+}
+</script>
+</body>
+</html>
