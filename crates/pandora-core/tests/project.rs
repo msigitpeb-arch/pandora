@@ -155,3 +155,27 @@ fn remove_project_rejected_while_orchestrator_exists() {
     svc.remove_project(project.id).unwrap();
     assert!(svc.list_projects().unwrap().is_empty());
 }
+
+#[test]
+fn worktree_files_and_diff_reflect_worktree_changes() {
+    let ws = TempWorkspace::new("wt-files-diff");
+    let store = Store::open_in_memory().unwrap();
+    let svc = ProjectService::new(&store, &ws.data_dir);
+    let project = svc.add_project(&ws.repo).unwrap();
+    let o1 = svc
+        .create_orchestrator(project.id, "claude", "Diff Test", None)
+        .unwrap();
+    let wt = PathBuf::from(o1.worktree_path.as_ref().unwrap());
+    std::fs::write(wt.join("README.md"), "init\nline2\n").unwrap();
+    std::fs::write(wt.join("new.txt"), "added\n").unwrap();
+
+    let files = svc.worktree_files(o1.id).unwrap();
+    assert!(files.contains(&"README.md".to_owned()));
+    assert!(files.contains(&"new.txt".to_owned()));
+
+    let diff = svc.worktree_diff(o1.id).unwrap();
+    assert!(diff
+        .iter()
+        .any(|d| d.file == "README.md" && d.add == 1 && !d.untracked));
+    assert!(diff.iter().any(|d| d.file == "new.txt" && d.untracked));
+}

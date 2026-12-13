@@ -197,6 +197,16 @@ impl<'a> ProjectService<'a> {
         Ok(PathBuf::from(wt))
     }
 
+    pub fn worktree_files(&self, orchestrator_id: i64) -> Result<Vec<String>, CoreError> {
+        let wt = self.worktree_of(orchestrator_id)?;
+        repo::list_files(&wt, 500)
+    }
+
+    pub fn worktree_diff(&self, orchestrator_id: i64) -> Result<Vec<repo::DiffEntry>, CoreError> {
+        let wt = self.worktree_of(orchestrator_id)?;
+        repo::diff_summary(&wt)
+    }
+
     fn require_project(&self, id: i64) -> Result<Project, CoreError> {
         self.store
             .get_project(id)?
