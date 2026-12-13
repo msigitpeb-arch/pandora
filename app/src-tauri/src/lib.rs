@@ -1,6 +1,25 @@
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
+
+mod commands;
+mod core_launch;
+mod ipc;
+
+use ipc::CoreBridge;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+    let app = tauri::Builder::default()
+        .manage(CoreBridge::default())
+        .invoke_handler(tauri::generate_handler![
+            commands::core_connect,
+            commands::core_call,
+            commands::core_restart
+        ])
+        .run(tauri::generate_context!());
+    if let Err(err) = app {
+        eprintln!("pandora-app error: {err}");
+    }
 }
