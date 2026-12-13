@@ -97,8 +97,21 @@ Badge memakai tint gelap dari warnanya sendiri, tidak pernah isi penuh.
 - **Kanban:** kolom latar `--side`, border `--line`, radius 16px. Kartu latar `--raised`, radius 14px, padding 12px. Baris terakhir output dalam mono `--faint`.
 - **Tab segmen:** pill. Yang terpilih dibalik: latar `--text`, teks `--bg`.
 - **Terminal:** latar `--side`, border `--line`, radius 10px, teks `--text-body`.
-- **Keadaan kosong:** judul pendek, satu kalimat, lalu 2–4 chip saran tinggi 44px. Latar boleh memakai seni titik (grid 13px, titik 1.3px, cahaya oranye hangat mengikuti kursor).
+- **Keadaan kosong:** seni dithering, judul pendek, satu kalimat, lalu 2–4 chip saran tinggi 44px.
 - **Popover:** 280px, radius 14px, latar `--raised`, bayangan popover.
+
+## 6a. Seni dithering
+
+Satu-satunya tempat warna oranye. Dipakai hanya di dua tempat: hero Beranda (cakrawala/planet terbit di kanan) dan keadaan kosong orchestrator (bola). Tidak di halaman kerja lain.
+
+- Digambar di `<canvas>` dengan `image-rendering: pixelated`, bukan gambar.
+- Bentuk dasar: bola dengan cahaya dari kiri atas plus halo yang memudar.
+- Kuantisasi 4 tingkat dengan matriks Bayer 4×4 (ordered dithering).
+- Piksel 3px dengan celah 1px, jadi terlihat sebagai grid titik.
+- Palet bertingkat dari gelap ke terang: `rgba(255,77,94,.45)`, `rgba(255,107,44,.85)`, `#ffa94d`, `#ffd166`. Latar tetap `--bg`.
+- Beberapa titik acak di halo sebagai "bintang".
+- Statis. Kalau dianimasikan, hanya pelan dan berhenti saat `prefers-reduced-motion`.
+- Teks tidak pernah ditaruh di atas bagian terang seni.
 
 ## 7. Aksesibilitas
 
