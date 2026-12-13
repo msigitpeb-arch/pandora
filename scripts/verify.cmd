@@ -16,6 +16,9 @@ if errorlevel 1 exit /b %errorlevel%
 call pnpm -C app check
 if errorlevel 1 exit /b %errorlevel%
 
+call pnpm -C app test
+if errorlevel 1 exit /b %errorlevel%
+
 call pnpm -C app lint
 if errorlevel 1 exit /b %errorlevel%
 
