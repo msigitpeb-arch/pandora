@@ -8,7 +8,7 @@ Agent berikutnya mulai dari sini.
 
 - **Fase 0 selesai.** Menunggu dua hal dari user sebelum fase 1:
   1. Keputusan lanjut Tauri berdasarkan `docs/spike/0.2-terminal.md`.
-  2. Cara agy menjalankan perintah shell di mode headless (allow-rule wrapper atau tetap orchestrator yang menjalankan tooling). Tanpa ini agy tidak bisa mengerjakan satu fase penuh sendiri.
+  2. (Selesai 2026-12-13) agy menjalankan perintah shell lewat daftar persis di `scripts/agy/settings.json`; lihat AGY.md "Perintah shell".
 - **Branch:** `fase/0-fondasi` (belum di-merge ke `main`, menunggu user).
 - **Tiket berikutnya:** 1.1 Protokol IPC, di branch `fase/1-backend`.
 
@@ -58,13 +58,14 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tanggal, tiket, keputusan, alasan.
 
 - 2026-12-13, 0.1: `pandora-app` crate-type `rlib` saja (cdylib gagal link di gnullvm). Mobile belum target.
-- 2026-12-13, 0.1: agy headless tidak bisa menjalankan perintah shell; orchestrator yang menjalankan tooling. Mode jalan penuh agy untuk fase 1–3 menunggu keputusan user.
+- 2026-12-13, 0.1: agy headless tidak bisa menjalankan perintah shell; orchestrator yang menjalankan tooling. Diperbaiki kemudian: aturan izin agy harus persis sama dengan baris perintah (lihat AGY.md "Perintah shell").
 - 2026-12-13, plan: dibuat. Fase 0 fondasi, fase 1 backend, fase 2 UI, fase 3 integrasi dan rilis.
 
 ## Log
 
 Terbaru di atas. Satu baris per sesi kerja: tanggal, agent, tiket, apa yang selesai, di mana berhenti.
 
+- 2026-12-13, Claude Code, izin shell agy diperbaiki: aturan agy harus sama persis dengan baris perintah dan satu penolakan menghentikan run headless. Tambah scripts/agy/settings.json dan scripts/commit.cmd.
 - 2026-12-13, Claude Code + agy, 0.2 selesai: spike 10 pane, total 995 MB di menit 10 (app+webview ~500 MB), installer 2 MB. Menunggu keputusan user.
 - 2026-12-13, Claude Code + agy, 0.1 selesai: kerangka workspace, app Tauri, verify.cmd, CI. 3 ronde revisi (fmt/ikon/esbuild, link cdylib).
 - 2026-12-13, Claude Code + agy, 0.1: branch `fase/0-fondasi` dibuat, AGY.md ditulis, 0.1 diserahkan ke agy.

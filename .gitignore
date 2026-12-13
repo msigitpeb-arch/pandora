@@ -20,3 +20,4 @@ Thumbs.db
 app/build/
 app/.svelte-kit/
 app/src-tauri/gen/schemas/
+.agy-commit-msg
