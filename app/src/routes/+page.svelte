@@ -7,6 +7,7 @@
   import Sidebar from '$lib/components/Sidebar.svelte';
   import SidebarMini from '$lib/components/SidebarMini.svelte';
   import StatusBar from '$lib/components/StatusBar.svelte';
+  import WorkflowView from '$lib/components/WorkflowView.svelte';
   import WorkspaceMain from '$lib/components/WorkspaceMain.svelte';
   import { chatStore } from '$lib/stores/chat.svelte';
   import { coreStore } from '$lib/stores/core.svelte';
@@ -106,6 +107,8 @@
     <main class="center" aria-label={activeMeta.title}>
       {#if workPage}
         <WorkspaceMain onOpenNewOrch={() => (newOrchOpen = true)} />
+      {:else if coreStore.page === 'flow'}
+        <WorkflowView />
       {:else}
         <div class="empty-page">
           <h1>{activeMeta.title}</h1>
