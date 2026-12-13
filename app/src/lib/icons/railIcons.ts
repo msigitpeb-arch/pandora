@@ -1,11 +1,13 @@
 import type { PageId } from '$lib/stores/coreLogic';
 
+export type RailId = Exclude<PageId, 'worker'>;
+
 export interface IconDef {
   paths: string[];
   circle?: { cx: number; cy: number; r: number };
 }
 
-export const RAIL_ICONS: Record<PageId, IconDef> = {
+export const RAIL_ICONS: Record<RailId, IconDef> = {
   home: {
     paths: ['M3 11l9-8 9 8v10H3z', 'M9 21v-6h6v6']
   },

@@ -7,6 +7,7 @@
   import '@fontsource/geist-mono/500.css';
   import '$lib/styles/tokens.css';
   import '$lib/styles/base.css';
+  import '$lib/styles/dialog.css';
 
   let { children } = $props();
 </script>

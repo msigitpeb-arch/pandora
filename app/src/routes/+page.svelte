@@ -1,14 +1,20 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import AddProjectDialog from '$lib/components/AddProjectDialog.svelte';
+  import NewOrchDialog from '$lib/components/NewOrchDialog.svelte';
   import RailNav from '$lib/components/RailNav.svelte';
   import RightPanel from '$lib/components/RightPanel.svelte';
+  import Sidebar from '$lib/components/Sidebar.svelte';
+  import SidebarMini from '$lib/components/SidebarMini.svelte';
   import StatusBar from '$lib/components/StatusBar.svelte';
   import { coreStore } from '$lib/stores/core.svelte';
   import type { PageId } from '$lib/stores/coreLogic';
+  import { buildSidebarRows, type SidebarRow } from '$lib/stores/sidebarLogic';
 
   const pageMeta: Record<PageId, { title: string; subtitle: string }> = {
     home: { title: 'Beranda', subtitle: 'Ringkasan workspace dan perhatian akan hadir di sini.' },
     chat: { title: 'Workspace', subtitle: 'Pilih atau mulai orchestrator untuk memulai.' },
+    worker: { title: 'Worker', subtitle: 'Terminal worker akan tampil di sini.' },
     flow: { title: 'Workflow', subtitle: 'Board task per project akan hadir di sini.' },
     notif: { title: 'Notifikasi', subtitle: 'Peringatan dan permintaan izin akan hadir di sini.' },
     skills: { title: 'Skills', subtitle: 'Pengelolaan skill lokal tiap agent akan hadir di sini.' },
@@ -16,12 +22,43 @@
     settings: { title: 'Pengaturan', subtitle: 'Preferensi terminal, lampiran, dan core.' }
   };
 
+  let newOrchOpen = $state(false);
+  let addProjectOpen = $state(false);
+  let searchHint = $state('');
+
   const activeMeta = $derived(pageMeta[coreStore.page]);
-  const activeProjectName = $derived(coreStore.model.projects[0]?.name ?? null);
+  const workPage = $derived(coreStore.page === 'chat' || coreStore.page === 'worker');
+  const showSidebar = $derived(coreStore.page === 'home' || workPage);
+  const sidebarRows = $derived(
+    buildSidebarRows(coreStore.model, coreStore.activeProject?.id ?? null, coreStore.folded, {
+      page: coreStore.page,
+      orchId: coreStore.activeOrchId,
+      workerId: coreStore.activeWorkerId
+    })
+  );
+
+  function handleOpenRow(row: SidebarRow) {
+    if (row.kind === 'orch') coreStore.openOrchestrator(row.id);
+    else coreStore.openWorker(row.id);
+  }
+
+  function handleSearchTrigger() {
+    searchHint = 'Panel "Lompat ke" (Ctrl K) akan hadir di tiket 2.8.';
+  }
 
   onMount(() => {
     void coreStore.init();
-    return () => coreStore.destroy();
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        handleSearchTrigger();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      coreStore.destroy();
+    };
   });
 </script>
 
@@ -33,18 +70,45 @@
       onSelect={(next) => coreStore.setPage(next)}
     />
 
+    {#if showSidebar && coreStore.sideMini}
+      <SidebarMini
+        rows={sidebarRows.mini}
+        canCreateOrch={Boolean(coreStore.activeProject)}
+        onExpand={() => coreStore.toggleSidebar()}
+        onOpenSearch={handleSearchTrigger}
+        onOpenNewOrch={() => (newOrchOpen = true)}
+        onOpenRow={handleOpenRow}
+      />
+    {:else if showSidebar}
+      <Sidebar
+        projects={coreStore.model.projects}
+        activeProject={coreStore.activeProject}
+        rows={sidebarRows.full}
+        onCollapse={() => coreStore.toggleSidebar()}
+        onOpenSearch={handleSearchTrigger}
+        onOpenAddProject={() => (addProjectOpen = true)}
+        onSelectProject={(id) => coreStore.selectProject(id)}
+        onOpenNewOrch={() => (newOrchOpen = true)}
+        onToggleFold={(id) => coreStore.toggleFoldOrch(id)}
+        onOpenRow={handleOpenRow}
+      />
+    {/if}
+
     <main class="center" aria-label={activeMeta.title}>
       <div class="empty-page">
         <h1>{activeMeta.title}</h1>
         <p class="subtitle">{activeMeta.subtitle}</p>
+        {#if searchHint}
+          <p class="hint" role="status">{searchHint}</p>
+        {/if}
         {#if coreStore.model.error}
           <p class="error" role="status">{coreStore.model.error}</p>
         {/if}
       </div>
     </main>
 
-    {#if coreStore.page === 'chat'}
-      <RightPanel projectName={activeProjectName} />
+    {#if workPage}
+      <RightPanel projectName={coreStore.activeProject?.name ?? null} />
     {/if}
   </div>
 
@@ -57,6 +121,21 @@
     onRestart={() => void coreStore.restartCore()}
     onReconnect={() => void coreStore.connectAndSync()}
   />
+
+  <NewOrchDialog
+    open={newOrchOpen}
+    project={coreStore.activeProject}
+    orchestrators={coreStore.model.orchestrators}
+    agents={coreStore.model.agents}
+    onClose={() => (newOrchOpen = false)}
+    onCreate={(projectId, agent, title) => coreStore.createOrchestrator(projectId, agent, title)}
+  />
+
+  <AddProjectDialog
+    open={addProjectOpen}
+    onClose={() => (addProjectOpen = false)}
+    onAdd={(path, name) => coreStore.addProject(path, name)}
+  />
 </div>
 
 <style>
@@ -67,13 +146,11 @@
     background: var(--bg);
     color: var(--text);
   }
-
   .workspace-row {
     flex: 1;
     min-height: 0;
     display: flex;
   }
-
   .center {
     flex: 1;
     min-width: 0;
@@ -82,7 +159,6 @@
     flex-direction: column;
     overflow: auto;
   }
-
   .empty-page {
     max-width: var(--col-read-max);
     padding: 36px 24px;
@@ -90,19 +166,22 @@
     flex-direction: column;
     gap: var(--space-2);
   }
-
   h1 {
     margin: 0;
     font-size: 28px;
     font-weight: 600;
     letter-spacing: -0.025em;
   }
-
   .subtitle {
     margin: 0;
     color: var(--muted);
   }
-
+  .hint {
+    margin: var(--space-2) 0 0;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
   .error {
     margin: var(--space-2) 0 0;
     color: var(--red);

@@ -1,6 +1,7 @@
 import type { CoreEvent, CoreStatus } from '$lib/ipc/client';
 
-export type PageId = 'home' | 'chat' | 'flow' | 'notif' | 'skills' | 'agents' | 'settings';
+export type PageId =
+  'home' | 'chat' | 'worker' | 'flow' | 'notif' | 'skills' | 'agents' | 'settings';
 
 export type ConnectionState = 'connecting' | 'connected' | 'restarting' | 'disconnected';
 
@@ -67,6 +68,16 @@ export interface AgentInfo {
   matches: boolean;
 }
 
+export interface WorkerRecord {
+  id: number;
+  orchestrator_id: number;
+  task_id: number | null;
+  agent: string;
+  pane_id: number | null;
+  status: string;
+  created_at: number;
+}
+
 export interface CoreModel {
   connection: ConnectionState;
   status: CoreStatus | null;
@@ -76,6 +87,7 @@ export interface CoreModel {
   projects: ProjectInfo[];
   orchestrators: Orchestrator[];
   tasks: TaskItem[];
+  workers: WorkerRecord[];
   panes: PaneInfo[];
   paneStates: Record<number, string>;
   notifications: NotificationItem[];
@@ -92,6 +104,7 @@ export function createInitialCoreModel(): CoreModel {
     projects: [],
     orchestrators: [],
     tasks: [],
+    workers: [],
     panes: [],
     paneStates: {},
     notifications: [],

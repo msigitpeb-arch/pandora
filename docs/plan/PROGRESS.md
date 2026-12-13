@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **2.2 Sidebar** (`doing`).
+- **Tiket aktif:** belum ada. Berikutnya: **2.3 Terminal dan tab**.
 - **Branch:** `fase/2-ui` (dibuat dari `fase/1-backend`).
-- **Langkah berikutnya:** Tambah IPC `worker.list` di `pandora-core`, lalu bangun komponen Sidebar, mode kecil 56px, persistensi layout, dan dialog Orchestrator baru.
+- **Langkah berikutnya:** Salin `TICKET_TEMPLATE.md` ke `tickets/2.3.md`, status `doing`, kerjakan 2.3 (xterm.js WebGL/DOM fallback, batch output/input/resize, bar tab, halaman worker strip 36px).
 - **Catatan fase 1:** Fase 1 selesai di `fase/1-backend` (`0434da8`, 159 test). Belum di-merge ke `main`.
 
 ## Status tiket
@@ -35,7 +35,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 1.14 | Skills | done | a48ee2c | 2026-12-13 |
 | 1.15 | Event dan notifikasi | done | (commit ini) | 2026-12-13 |
 | 2.1 | Shell app dan koneksi core | done | (commit ini) | 2026-12-13 |
-| 2.2 | Sidebar | doing | | 2026-12-13 |
+| 2.2 | Sidebar | done | (commit ini) | 2026-12-13 |
 | 2.3 | Terminal dan tab | todo | | |
 | 2.4 | Chat orchestrator | todo | | |
 | 2.5 | Composer | todo | | |
@@ -58,11 +58,13 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 - 2026-12-13, 0.1: `pandora-app` crate-type `rlib` saja (cdylib gagal link di gnullvm). Mobile belum target.
 - 2026-12-13, 0.1: agy headless tidak bisa menjalankan perintah shell; orchestrator yang menjalankan tooling. Diperbaiki kemudian: aturan izin agy harus persis sama dengan baris perintah (lihat AGY.md "Perintah shell").
+- 2026-12-13, 2.2: Tambah IPC `worker.list { orchestrator_id }` di `pandora-core` agar UI menampilkan daftar worker per orchestrator.
 - 2026-12-13, 2.1: Font lokal via `@fontsource/geist` dan `@fontsource/geist-mono`, Vitest ditambahkan ke `verify.cmd`, client IPC Tauri memakai `CoreBridge` tunggal di atas `pandora-proto`.
 - 2026-12-13, plan: dibuat. Fase 0 fondasi, fase 1 backend, fase 2 UI, fase 3 integrasi dan rilis.
 
 ## Log
 
+- 2026-12-13, Antigravity, 2.2 selesai: IPC `worker.list`, `Sidebar`/`SidebarMini` (persistensi `layout`), `NewOrchDialog`, `AddProjectDialog`, 6 test Vitest, verify OK.
 - 2026-12-13, Antigravity, 2.1 selesai: token DESIGN.md, font lokal Geist & Geist Mono, client IPC Tauri (`core_launch`, `ipc`, `commands`), layout shell (`RailNav`, `RightPanel`, `StatusBar`), store Svelte + Vitest, verify OK.
 - 2026-12-13, Claude Code + agy, 1.15 selesai: topik event, subscribe dengan filter, notifikasi tersimpan, core_started. Fase 1 selesai (159 test, verify OK). Belum push/merge.
 - 2026-12-13, Claude Code + agy, 1.12 selesai: CLI pandora untuk user dan agent (--json, exit code jelas, tanpa bypass), diuji terhadap core sungguhan di folder temp.
