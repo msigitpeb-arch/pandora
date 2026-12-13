@@ -67,6 +67,7 @@ dialog.pandora-modal::backdrop {
 }
 
 .pandora-field input,
+.pandora-field select,
 .pandora-field textarea {
   background: var(--bg);
   border: 1px solid var(--line-strong);

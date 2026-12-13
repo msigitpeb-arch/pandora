@@ -58,7 +58,7 @@
 
 <dialog
   bind:this={dialogEl}
-  class="pandora-dialog"
+  class="pandora-modal"
   closedby="any"
   aria-labelledby="new-task-title"
   onclose={onClose}
@@ -66,46 +66,46 @@
     if (e.target === dialogEl) onClose();
   }}
 >
-  <form class="dialog-panel" onsubmit={submit}>
-    <header class="dialog-head">
+  <form class="pandora-form" onsubmit={submit}>
+    <div class="pandora-modal-head">
       <h2 id="new-task-title">Task baru</h2>
-      <button type="button" class="dialog-close" aria-label="Tutup" onclick={onClose}>×</button>
-    </header>
-    <div class="dialog-body">
-      <label class="dialog-field">
-        <span>Orchestrator</span>
-        <select bind:value={orchId}>
-          {#each orchestrators as orch (orch.id)}
-            <option value={orch.id}>O{orch.number} · {orch.agent}</option>
-          {/each}
-        </select>
-      </label>
-      <label class="dialog-field">
-        <span>Judul task</span>
-        <input bind:value={title} required placeholder="Contoh: Tambah endpoint /api/orders" />
-      </label>
-      <label class="dialog-field">
-        <span>Spesifikasi</span>
-        <textarea bind:value={spec} rows="3" placeholder="Rincian atau kriteria selesai"></textarea>
-      </label>
-      <label class="dialog-field">
-        <span>Agent worker (opsional)</span>
-        <select bind:value={agent}>
-          <option value="">Ikuti orchestrator</option>
-          {#each agents as a (a.id)}
-            <option value={a.id}>{a.name} ({a.id})</option>
-          {/each}
-        </select>
-      </label>
-      {#if error}
-        <p class="dialog-error" role="status">{error}</p>
-      {/if}
+      <button type="button" class="pandora-modal-close" aria-label="Tutup" onclick={onClose}>
+        ×
+      </button>
     </div>
-    <footer class="dialog-foot">
-      <button type="button" class="btn-secondary" onclick={onClose}>Batal</button>
-      <button type="submit" class="btn-primary" disabled={busy || !orchId || !title.trim()}>
+    <label class="pandora-field">
+      <span class="pandora-label">Orchestrator</span>
+      <select bind:value={orchId}>
+        {#each orchestrators as orch (orch.id)}
+          <option value={orch.id}>O{orch.number} · {orch.agent}</option>
+        {/each}
+      </select>
+    </label>
+    <label class="pandora-field">
+      <span class="pandora-label">Judul task</span>
+      <input bind:value={title} required placeholder="Contoh: Tambah endpoint /api/orders" />
+    </label>
+    <label class="pandora-field">
+      <span class="pandora-label">Spesifikasi</span>
+      <textarea bind:value={spec} rows="3" placeholder="Rincian atau kriteria selesai"></textarea>
+    </label>
+    <label class="pandora-field">
+      <span class="pandora-label">Agent worker (opsional)</span>
+      <select bind:value={agent}>
+        <option value="">Ikuti orchestrator</option>
+        {#each agents as a (a.id)}
+          <option value={a.id}>{a.name} ({a.id})</option>
+        {/each}
+      </select>
+    </label>
+    {#if error}
+      <p class="pandora-err" role="status">{error}</p>
+    {/if}
+    <div class="pandora-modal-actions">
+      <button type="button" class="pandora-btn-sec" onclick={onClose}>Batal</button>
+      <button type="submit" class="pandora-btn-pri" disabled={busy || !orchId || !title.trim()}>
         {busy ? 'Menyimpan...' : 'Buat task'}
       </button>
-    </footer>
+    </div>
   </form>
 </dialog>

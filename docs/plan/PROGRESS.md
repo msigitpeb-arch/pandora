@@ -6,9 +6,10 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **2.10 Skills, Agent, Pengaturan** (`doing`).
-- **Branch:** `fase/2-ui` (dibuat dari `fase/1-backend`).
-- **Langkah berikutnya:** Bangun `settingsLogic.ts` + test, `SkillsView.svelte`, `AgentsView.svelte`, dan `SettingsView.svelte` lalu hubungkan ke `+page.svelte`.
+- **Tiket aktif:** **Fase 2 selesai (2.1–2.10 `done`)**. Berikutnya: **3.1 Alur end to end** (`todo`).
+- **Branch:** `fase/2-ui` (dibuat dari `fase/1-backend`). Belum di-merge ke `main`.
+- **Langkah berikutnya:** Mulai Fase 3 (3.1 Alur end to end): uji integrasi desktop `pandora-app` + `pandora-core` + agent sungguhan (`claude`, `agy`, `opencode`), dan susun `docs/uji/e2e.md`.
+- **Catatan fase 2:** Semua view 2.1–2.10 selesai, 25 test Vitest + `svelte-check` 0 error + Rust workspace test `verify: OK`. Cek visual semua halaman dilakukan di browser Vite dev (`1440x900`); alur live bersama `pandora-core` + CLI agent asli (chat stream, PTY live, handoff live, lampiran docx/sensitif, dispatch worker, skill konflik, notifikasi OS terblur, restart core live) belum diuji desktop end-to-end (masuk 3.1).
 - **Catatan fase 1:** Fase 1 selesai di `fase/1-backend` (`0434da8`, 159 test). Belum di-merge ke `main`.
 
 ## Status tiket
@@ -43,7 +44,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 2.7 | Beranda dan Notifikasi | done | (commit ini) | 2026-12-14 |
 | 2.8 | Panel "Lompat ke" | done | (commit ini) | 2026-12-14 |
 | 2.9 | Panel kanan | done | (commit ini) | 2026-12-14 |
-| 2.10 | Skills, Agent, Pengaturan | doing | | 2026-12-14 |
+| 2.10 | Skills, Agent, Pengaturan | done | (commit ini) | 2026-12-14 |
 | 3.1 | Alur end to end | todo | | |
 | 3.2 | Agent gelombang 2 | todo | | |
 | 3.3 | Resume dan pemulihan | todo | | |
@@ -65,6 +66,8 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-14, Antigravity, Fase 2 selesai (2.1–2.10 done): Shell Tauri + IPC `CoreBridge`, Sidebar + mini, Terminal xterm WebGL/DOM + Tab, Chat dither/thread/izin, Composer `@`/`/`/lampiran/handoff, Kanban Workflow, Beranda + Notifikasi (+ OS blur), Panel "Lompat ke" `Ctrl K`, Panel kanan (`Files`/`Perubahan`/`Task`), Skills/Agent/Pengaturan (`verify: OK`, 25 test Vitest + test Rust). Belum diuji live: alur interaktif lengkap bersama `pandora-core` + agent CLI sungguhan (dilanjutkan di 3.1) dan tangkapan layar HWND native Tauri (terkendala sesi desktop terisolasi; dicek visual di browser preview `1440x900`, startup Tauri + spawn `pandora-core` terverifikasi di 2.1).
+- 2026-12-14, Antigravity, 2.10 selesai: `SkillsView` + `SkillCard`, `AgentsView` (PATH, Dikelola CLI, bypass amber), `SettingsView` + `SettingSegments` + `SettingSwitch` + `RestartCoreDialog`, `settingsLogic.ts` (25 test Vitest), verify OK.
 - 2026-12-14, Antigravity, 2.9 selesai: `RightPanel` + `RightPanelBody` (`Files`, `Perubahan`, `Task` dengan `worktree.files`/`worktree.diff`), `rightPanelLogic.ts` (23 test Vitest), verify OK.
 - 2026-12-14, Antigravity, 2.8 selesai: `JumpPalette` + `JumpPaletteRow` (`Ctrl K` & Cari sidebar, filter `Tab`, `↑↓`/`Enter`/`Esc`), `paletteLogic.ts` (21 test Vitest), verify OK.
 - 2026-12-14, Antigravity, 2.7 selesai: `HomeView` (`DitherTitle`) + `HomeLists`, `NotifView` (`Semua`/`Butuh aksi`), `homeLogic.ts` + `notifyOsIfBlurred` (19 test Vitest), reset `:where(button)` di `base.css`, verify OK.
