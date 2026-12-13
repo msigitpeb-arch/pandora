@@ -90,13 +90,13 @@ Badge memakai tint gelap dari warnanya sendiri, tidak pernah isi penuh.
 
 - **Tombol:** tinggi 32–36px, pill. Utama: isi `--accent`, teks `--accent-ink`, hover putih. Sekunder: transparan dengan border `--line-strong`. Ghost: tanpa border, hover `--hover`. Bahaya: teks `--red`, border tint merah.
 - **Input:** latar `--bg`, border `--line-strong`, radius 10px, padding 10×14.
-- **Composer:** lebar `min(760px, 100% - 32px)`, radius 20px, latar `--raised`. Tombol alat 32px. Tombol kirim lingkaran 34px off-white dengan panah gelap. Di bawahnya baris meta mono: agent, worktree, repo.
+- **Composer:** hanya di tampilan chat orchestrator. Lebar `min(760px, 100% - 32px)`, radius 20px, latar `--raised`. Tombol alat 32px, tombol agent (`Claude Code ▾`) untuk ganti agent orchestrator. Tombol kirim lingkaran 34px off-white dengan panah gelap. Di bawahnya baris meta mono: id orchestrator · agent, worktree.
 - **Thread chat:** kolom 720px, jarak antarpesan 22–28px. Jawaban agent teks polos tanpa gelembung. Kartu tool: mono 12px, border `--line`, radius 8px. Aksi pesan (salin, ulang) 32px, muncul saat hover.
 - **Bar izin:** latar `--amber-bg`, border `--amber-line`, teks `--amber`. Tombol Izinkan: isi amber, teks `--accent-ink`. Tolak: sekunder.
 - **Kartu workspace (sidebar):** radius 12px, padding 10px. Baris 1: judul, badge status, umur (mono). Baris 2: tanda agent dan nama agent (mono 11.5px).
 - **Kanban:** kolom latar `--side`, border `--line`, radius 16px. Kartu latar `--raised`, radius 14px, padding 12px. Baris terakhir output dalam mono `--faint`.
 - **Tab segmen:** pill. Yang terpilih dibalik: latar `--text`, teks `--bg`.
-- **Terminal:** latar `--side`, border `--line`, radius 10px, teks `--text-body`.
+- **Terminal:** polos seperti terminal asli. Mengisi seluruh area tengah tanpa kartu, border, atau radius, latar `--bg`, mono 13px, teks `--text-body`. Input langsung di baris prompt `>` di bawahnya (Enter kirim), tanpa composer. Di atasnya hanya strip 36px berisi nama, agent, status, dan pill Needs you bila perlu.
 - **Keadaan kosong:** judul dithering di atas medan titik, satu kalimat, lalu 2–4 chip saran tinggi 44px.
 - **Popover:** 280px, radius 14px, latar `--raised`, bayangan popover.
 
@@ -104,17 +104,17 @@ Badge memakai tint gelap dari warnanya sendiri, tidak pernah isi penuh.
 
 Diambil dari tampilan MIRA v2. Monokrom: titik off-white di atas `--bg`, tanpa oranye.
 
-- **Medan titik:** `<canvas>` di belakang area tengah (semua halaman), `pointer-events: none`. Konten di atasnya (`z-index` lebih tinggi). Bar tab memakai `rgba(10,10,9,.86)` supaya titik tidak mengganggu.
+- **Medan titik:** hanya di tampilan chat orchestrator (kosong maupun berisi). Tidak pernah di terminal (worker atau tampilan terminal orchestrator) dan tidak di halaman lain. `<canvas>` di belakang area tengah, `pointer-events: none`. Konten di atasnya (`z-index` lebih tinggi). Bar tab memakai `rgba(10,10,9,.86)` supaya titik tidak mengganggu.
   - Grid 6px, titik 1.6px, warna `rgba(237,235,229,.2–.54)`.
   - Kepadatan dari value noise dua skala (≈210px dan ≈70px) plus sedikit acak, lalu matriks Bayer 4×4. Hasilnya gumpalan titik dengan area kosong di antaranya.
   - Digambar ulang saat ukuran berubah (`ResizeObserver`), statis selain itu.
-- **Judul dithering:** hanya untuk judul besar di Beranda dan keadaan kosong orchestrator. Teks Geist 700 dengan tracking rapat digambar ke canvas lalu disampel per 3px jadi titik 2.6px. Selalu ada `<h1>` asli yang tersembunyi secara visual untuk pembaca layar.
+- **Judul dithering:** hanya untuk judul besar di Beranda dan keadaan kosong orchestrator (Beranda tanpa medan titik). Teks Geist 700 dengan tracking rapat digambar ke canvas lalu disampel per 3px jadi titik 2.6px. Selalu ada `<h1>` asli yang tersembunyi secara visual untuk pembaca layar.
 - Kartu, terminal, dan panel tetap punya latar padat, jadi teks isi tidak pernah di atas titik.
 
 ## 6b. Sidebar bisa diperkecil
 
 - Lebar penuh 280px, mode kecil 56px. Tombol ikon panel (`aria-label` "Perkecil sidebar" / "Lebarkan sidebar") di samping kotak cari dan di atas mode kecil.
-- Mode kecil menampilkan tiap workspace sebagai tombol 38px berisi kode pendek (`Or`, `T1`, …) dengan titik status di pojok, nama lengkap di `title` dan `aria-label`.
+- Mode kecil menampilkan tiap workspace sebagai tombol 38px berisi kode pendek (`O1`, `T1`, …) dengan titik status di pojok, nama lengkap di `title` dan `aria-label`.
 
 ## 6c. Panel "Lompat ke" (Ctrl K)
 
@@ -127,6 +127,16 @@ Perilakunya mengikuti search di Orca (dari pengamatan tampilan, bukan kode), gay
 - Baris terpilih: latar `#262521` dan border `#3f3d37`. Hover memindah pilihan.
 - Keyboard: ↑↓ pindah, Enter buka, Esc tutup, Tab ganti filter. Petunjuknya tampil di footer modal dengan `kbd` mono.
 - Hasil kosong: satu kalimat "Tidak ada chat atau workspace yang cocok dengan …".
+
+## 6d. Beberapa orchestrator per project
+
+- Satu project bisa punya beberapa orchestrator (`O1`, `O2`, …), masing-masing dengan agent sendiri (mis. O1 Claude Code untuk fitur scraping, O2 Antigravity untuk export PDF).
+- Tiap orchestrator dapat git worktree dan branch sendiri (`pandora/or1-…`). Worker-nya bekerja di worktree itu. Merge ke main selalu keputusan user.
+- **Sidebar:** dikelompokkan per orchestrator. Baris orchestrator (judul fitur, `O1 · claude · orchestrator`), lalu worker-nya menjorok 24px. Tombol dashed "+ Orchestrator baru" di bawah daftar; di sidebar kecil berupa tombol `+` 36px.
+- **Orchestrator baru:** dialog 540px (gaya sama dengan panel Lompat ke): pilihan agent sebagai pill, worktree yang akan dibuat, "Login: Dikelola CLI". Tombol `+` di bar tab juga membuka dialog ini.
+- **Ganti agent:** tombol agent di composer membuka popover berisi agent lain. Kalau chat masih kosong, langsung ganti. Kalau sudah ada isi, tampil kartu konfirmasi (latar `--raised`, bukan amber): agent lama menulis `.pandora/handoff.md`, agent baru dimulai di terminal baru di worktree yang sama dan membacanya, chat lama disimpan sebagai riwayat, worker tidak dihentikan. Semua lewat CLI resmi, tanpa token.
+- **Workflow:** satu board per project. Kartu memberi label orchestrator (`O1`) di pojok kanan baris agent. Segmen filter "Semua / O1 · claude / O2 · agy" di samping tombol Task baru.
+- Label pesan agent di chat memakai agent yang menulisnya, jadi riwayat sebelum dan sesudah ganti agent tetap jelas.
 
 ## 7. Aksesibilitas
 
