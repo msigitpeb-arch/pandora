@@ -13,6 +13,7 @@ use super::manager::ManagerInner;
 #[cfg(windows)]
 use super::manager::PaneEntry;
 use super::pane::PaneStatus;
+use crate::store::Store;
 use crate::CoreError;
 
 pub const BATCH_DELAY: Duration = Duration::from_millis(16);
@@ -26,6 +27,7 @@ pub(super) fn spawn_io_tasks(
     child: Box<dyn Child + Send + Sync>,
     inner: &Arc<Mutex<ManagerInner>>,
     events: &broadcast::Sender<Event>,
+    store: Option<Arc<Store>>,
 ) -> Result<(), CoreError> {
     let (tx, rx) = mpsc::channel(PIPE_CHANNEL_CAP);
     std::thread::Builder::new()
@@ -39,7 +41,7 @@ pub(super) fn spawn_io_tasks(
     let wait_events = events.clone();
     std::thread::Builder::new()
         .name(format!("pty-wait-{id}"))
-        .spawn(move || wait_child(id, child, wait_inner, wait_events))
+        .spawn(move || wait_child(id, child, wait_inner, wait_events, store))
         .map_err(|e| CoreError::Pty(e.to_string()))?;
     Ok(())
 }
@@ -138,6 +140,7 @@ fn wait_child(
     mut child: Box<dyn Child + Send + Sync>,
     inner: Arc<Mutex<ManagerInner>>,
     events: broadcast::Sender<Event>,
+    store: Option<Arc<Store>>,
 ) {
     let code = match child.wait() {
         Ok(status) => Some(status.exit_code() as i32),
@@ -149,6 +152,11 @@ fn wait_child(
     if let Ok(mut guard) = inner.lock() {
         if let Some(pane) = guard.panes.get_mut(&id) {
             pane.info.status = PaneStatus::Exited { code };
+        }
+    }
+    if let Some(store) = &store {
+        if let Err(err) = store.pane_set_exited(id, code) {
+            tracing::warn!(pane_id = id, error = %err, "failed to persist pane exit");
         }
     }
     let _ = events.send(Event::new("pane_exited", json!({ "id": id, "code": code })));

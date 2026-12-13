@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
 use base64::engine::general_purpose::STANDARD;
@@ -11,6 +11,7 @@ use tokio::sync::{broadcast, mpsc};
 use tokio::task::JoinHandle;
 
 use crate::pty::{PtyManager, SpawnSpec};
+use crate::store::Store;
 use crate::CoreError;
 
 #[derive(Deserialize)]
@@ -43,6 +44,7 @@ struct ResizeParams {
 
 pub async fn dispatch(
     pty: &PtyManager,
+    store: &Store,
     req: &Request,
     out_tx: &mpsc::Sender<Message>,
     attached: &mut HashMap<u64, JoinHandle<()>>,
@@ -53,7 +55,7 @@ pub async fn dispatch(
         "pane.resize" => Some(send_resp(out_tx, handle_resize(pty, req)).await),
         "pane.kill" => Some(send_resp(out_tx, handle_kill(pty, req)).await),
         "pane.remove" => Some(send_resp(out_tx, handle_remove(pty, req)).await),
-        "pane.list" => Some(send_resp(out_tx, handle_list(pty, req)).await),
+        "pane.list" => Some(send_resp(out_tx, handle_list(pty, store, req)).await),
         "pane.attach" => Some(handle_attach(pty, req, out_tx, attached).await),
         "pane.detach" => Some(send_resp(out_tx, handle_detach(req, attached)).await),
         _ => None,
@@ -137,11 +139,19 @@ fn handle_remove(pty: &PtyManager, req: &Request) -> Response {
     }
 }
 
-fn handle_list(pty: &PtyManager, req: &Request) -> Response {
-    match pty
-        .list()
-        .and_then(|panes| serde_json::to_value(panes).map_err(|e| CoreError::Pty(e.to_string())))
-    {
+fn handle_list(pty: &PtyManager, store: &Store, req: &Request) -> Response {
+    let result = (|| -> Result<serde_json::Value, CoreError> {
+        let mut panes = pty.list()?;
+        let live_ids: HashSet<u64> = panes.iter().map(|p| p.id).collect();
+        for record in store.list_panes()? {
+            if !live_ids.contains(&record.id) {
+                panes.push(record.to_pane_info());
+            }
+        }
+        panes.sort_by_key(|p| p.id);
+        serde_json::to_value(panes).map_err(|e| CoreError::Pty(e.to_string()))
+    })();
+    match result {
         Ok(val) => Response::ok(req.id, val),
         Err(err) => map_core_error(req.id, err),
     }

@@ -1,0 +1,22 @@
+use rusqlite::Connection;
+
+use crate::CoreError;
+
+const MIGRATIONS: &[(i64, &str)] = &[(1, include_str!("migrations/0001_init.sql"))];
+
+pub fn migration_count() -> i64 {
+    MIGRATIONS.len() as i64
+}
+
+pub fn run(conn: &mut Connection) -> Result<(), CoreError> {
+    let current: i64 = conn.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    for &(version, sql) in MIGRATIONS {
+        if version > current {
+            let tx = conn.transaction()?;
+            tx.execute_batch(sql)?;
+            tx.pragma_update(None, "user_version", version)?;
+            tx.commit()?;
+        }
+    }
+    Ok(())
+}

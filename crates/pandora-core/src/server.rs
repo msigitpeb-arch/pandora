@@ -11,7 +11,8 @@ use tokio::sync::{broadcast, mpsc, watch};
 use tokio::task::JoinHandle;
 
 use crate::pty::PtyManager;
-use crate::{rpc_pane, CoreError};
+use crate::store::Store;
+use crate::{rpc_kv, rpc_pane, CoreError};
 
 const OUTBOUND_QUEUE_CAP: usize = 256;
 
@@ -27,6 +28,7 @@ pub struct CoreState {
     events: broadcast::Sender<Event>,
     shutdown: watch::Sender<Option<Exit>>,
     pty: PtyManager,
+    store: Arc<Store>,
 }
 
 impl CoreState {
@@ -34,6 +36,7 @@ impl CoreState {
         events: broadcast::Sender<Event>,
         shutdown: watch::Sender<Option<Exit>>,
         pty: PtyManager,
+        store: Arc<Store>,
     ) -> Self {
         Self {
             started_at: SystemTime::now(),
@@ -41,6 +44,7 @@ impl CoreState {
             events,
             shutdown,
             pty,
+            store,
         }
     }
 }
@@ -167,7 +171,12 @@ async fn dispatch_request(
     req: &Request,
     attached: &mut HashMap<u64, JoinHandle<()>>,
 ) -> bool {
-    if let Some(keep_going) = rpc_pane::dispatch(&state.pty, req, out_tx, attached).await {
+    if let Some(keep_going) =
+        rpc_pane::dispatch(&state.pty, &state.store, req, out_tx, attached).await
+    {
+        return keep_going;
+    }
+    if let Some(keep_going) = rpc_kv::dispatch(&state.store, req, out_tx).await {
         return keep_going;
     }
     let (resp, exit) = handle(state, req);
@@ -222,7 +231,8 @@ mod tests {
         let (events, _) = broadcast::channel(8);
         let (shutdown, _) = watch::channel(None);
         let pty = PtyManager::new(events.clone());
-        CoreState::new(events, shutdown, pty)
+        let store = Arc::new(Store::open_in_memory().unwrap());
+        CoreState::new(events, shutdown, pty, store)
     }
 
     #[test]

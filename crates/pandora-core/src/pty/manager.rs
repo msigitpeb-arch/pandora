@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -10,6 +10,7 @@ use tokio::sync::broadcast;
 use super::io::spawn_io_tasks;
 use super::pane::{PaneInfo, PaneStatus};
 use super::ring::{default_capacity, RingBuffer};
+use crate::store::Store;
 use crate::CoreError;
 
 const OUTPUT_BROADCAST_CAP: usize = 256;
@@ -44,6 +45,7 @@ pub(super) struct ManagerInner {
 pub struct PtyManager {
     inner: Arc<Mutex<ManagerInner>>,
     events: broadcast::Sender<Event>,
+    store: Option<Arc<Store>>,
 }
 
 impl PtyManager {
@@ -54,53 +56,71 @@ impl PtyManager {
                 panes: BTreeMap::new(),
             })),
             events,
+            store: None,
         }
+    }
+
+    pub fn with_store(
+        events: broadcast::Sender<Event>,
+        store: Arc<Store>,
+    ) -> Result<Self, CoreError> {
+        let next_id = store.max_pane_id()?.saturating_add(1).max(1);
+        Ok(Self {
+            inner: Arc::new(Mutex::new(ManagerInner {
+                next_id,
+                panes: BTreeMap::new(),
+            })),
+            events,
+            store: Some(store),
+        })
     }
 
     pub fn spawn(&self, spec: SpawnSpec) -> Result<u64, CoreError> {
         if spec.cols == 0 || spec.rows == 0 {
             return Err(CoreError::Pty("cols and rows must be > 0".into()));
         }
-        let cmd = build_command(&spec)?;
         let pair = native_pty_system()
             .openpty(pty_size(spec.cols, spec.rows))
             .map_err(|e| CoreError::Pty(e.to_string()))?;
         let child = pair
             .slave
-            .spawn_command(cmd)
+            .spawn_command(build_command(&spec)?)
             .map_err(|e| CoreError::Pty(e.to_string()))?;
         drop(pair.slave);
-
-        let reader = pair
-            .master
-            .try_clone_reader()
-            .map_err(|e| CoreError::Pty(e.to_string()))?;
-        let writer = pair
-            .master
-            .take_writer()
-            .map_err(|e| CoreError::Pty(e.to_string()))?;
+        let (reader, writer) = master_io(&*pair.master)?;
         let killer = child.clone_killer();
-        let (output_tx, _) = broadcast::channel(OUTPUT_BROADCAST_CAP);
-
-        let id = self.insert_pane(spec, pair.master, writer, killer, output_tx)?;
-        spawn_io_tasks(id, reader, child, &self.inner, &self.events)?;
+        let id = self.register_pane(spec, pair.master, writer, killer)?;
+        spawn_io_tasks(
+            id,
+            reader,
+            child,
+            &self.inner,
+            &self.events,
+            self.store.clone(),
+        )?;
         Ok(id)
     }
 
-    fn insert_pane(
+    fn register_pane(
         &self,
         spec: SpawnSpec,
         master: Box<dyn MasterPty + Send>,
         writer: Box<dyn Write + Send>,
         killer: Box<dyn ChildKiller + Send + Sync>,
-        output_tx: broadcast::Sender<Vec<u8>>,
     ) -> Result<u64, CoreError> {
-        let mut guard = self.lock_inner()?;
-        let id = guard.next_id;
-        guard.next_id += 1;
-        let entry = build_pane_entry(id, spec, master, writer, killer, output_tx);
-        guard.panes.insert(id, entry);
-        Ok(id)
+        let info = {
+            let mut guard = self.lock_inner()?;
+            let id = guard.next_id;
+            guard.next_id += 1;
+            let entry = build_pane_entry(id, spec, master, writer, killer);
+            let info = entry.info.clone();
+            guard.panes.insert(id, entry);
+            info
+        };
+        if let Some(store) = &self.store {
+            store.pane_upsert(&info)?;
+        }
+        Ok(info.id)
     }
 
     pub fn write(&self, id: u64, data: &[u8]) -> Result<(), CoreError> {
@@ -118,13 +138,19 @@ impl PtyManager {
         if cols == 0 || rows == 0 {
             return Err(CoreError::Pty("cols and rows must be > 0".into()));
         }
-        let mut guard = self.lock_inner()?;
-        let pane = guard.panes.get_mut(&id).ok_or(CoreError::NoSuchPane(id))?;
-        pane.master
-            .resize(pty_size(cols, rows))
-            .map_err(|e| CoreError::Pty(e.to_string()))?;
-        pane.info.cols = cols;
-        pane.info.rows = rows;
+        let info = {
+            let mut guard = self.lock_inner()?;
+            let pane = guard.panes.get_mut(&id).ok_or(CoreError::NoSuchPane(id))?;
+            pane.master
+                .resize(pty_size(cols, rows))
+                .map_err(|e| CoreError::Pty(e.to_string()))?;
+            pane.info.cols = cols;
+            pane.info.rows = rows;
+            pane.info.clone()
+        };
+        if let Some(store) = &self.store {
+            store.pane_upsert(&info)?;
+        }
         Ok(())
     }
 
@@ -145,12 +171,25 @@ impl PtyManager {
     }
 
     pub fn remove(&self, id: u64) -> Result<(), CoreError> {
-        let mut guard = self.lock_inner()?;
-        let mut pane = guard.panes.remove(&id).ok_or(CoreError::NoSuchPane(id))?;
-        if matches!(pane.info.status, PaneStatus::Running) {
-            let _ = pane.killer.kill();
+        let removed = {
+            let mut guard = self.lock_inner()?;
+            guard.panes.remove(&id)
+        };
+        if let Some(mut pane) = removed {
+            if matches!(pane.info.status, PaneStatus::Running) {
+                let _ = pane.killer.kill();
+            }
+            if let Some(store) = &self.store {
+                store.pane_delete(id)?;
+            }
+            return Ok(());
         }
-        Ok(())
+        if let Some(store) = &self.store {
+            if store.pane_delete(id)? {
+                return Ok(());
+            }
+        }
+        Err(CoreError::NoSuchPane(id))
     }
 
     pub fn list(&self) -> Result<Vec<PaneInfo>, CoreError> {
@@ -179,6 +218,18 @@ impl PtyManager {
             .lock()
             .map_err(|_| CoreError::Pty("pty manager lock poisoned".into()))
     }
+}
+
+type MasterIo = (Box<dyn Read + Send>, Box<dyn Write + Send>);
+
+fn master_io(master: &dyn MasterPty) -> Result<MasterIo, CoreError> {
+    let reader = master
+        .try_clone_reader()
+        .map_err(|e| CoreError::Pty(e.to_string()))?;
+    let writer = master
+        .take_writer()
+        .map_err(|e| CoreError::Pty(e.to_string()))?;
+    Ok((reader, writer))
 }
 
 fn pty_size(cols: u16, rows: u16) -> PtySize {
@@ -210,8 +261,8 @@ fn build_pane_entry(
     master: Box<dyn MasterPty + Send>,
     writer: Box<dyn Write + Send>,
     killer: Box<dyn ChildKiller + Send + Sync>,
-    output_tx: broadcast::Sender<Vec<u8>>,
 ) -> PaneEntry {
+    let (output_tx, _) = broadcast::channel(OUTPUT_BROADCAST_CAP);
     PaneEntry {
         info: PaneInfo {
             id,
