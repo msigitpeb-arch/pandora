@@ -7,7 +7,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 use crate::server::{CoreState, Exit};
-use crate::{rpc_agent, rpc_attach, rpc_kv, rpc_pane, rpc_project, rpc_skills};
+use crate::{rpc_agent, rpc_attach, rpc_hook, rpc_kv, rpc_pane, rpc_project, rpc_skills};
 
 pub async fn dispatch(
     state: &CoreState,
@@ -32,6 +32,7 @@ pub async fn dispatch(
 #[derive(Clone, Copy)]
 enum Route {
     Agent,
+    Hook,
     Pane,
     Project,
     Attachment,
@@ -41,6 +42,7 @@ enum Route {
 
 const ROUTES: &[(&str, Route)] = &[
     ("agent", Route::Agent),
+    ("hook", Route::Hook),
     ("pane", Route::Pane),
     ("project", Route::Project),
     ("orch", Route::Project),
@@ -70,6 +72,7 @@ async fn dispatch_prefixed(
             )
             .await
         }
+        Route::Hook => rpc_hook::dispatch(&state.status, &state.data_dir, req, out_tx).await,
         Route::Pane => rpc_pane::dispatch(&state.pty, &state.store, req, out_tx, attached).await,
         Route::Project => rpc_project::dispatch(&state.store, &state.data_dir, req, out_tx).await,
         Route::Attachment => rpc_attach::dispatch(&state.store, &state.data_dir, req, out_tx).await,

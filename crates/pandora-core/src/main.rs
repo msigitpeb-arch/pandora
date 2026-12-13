@@ -9,12 +9,19 @@ use pandora_core::{cli, log, paths, run, CoreError, Exit};
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let opts = match cli::parse_args() {
-        Ok(Some(opts)) => opts,
+    let cmd = match cli::parse_args() {
+        Ok(Some(cmd)) => cmd,
         Ok(None) => return ExitCode::SUCCESS,
         Err(cli::UsageError) => {
-            eprintln!("usage: pandora-core [--after-restart | --version]");
+            eprintln!("usage: pandora-core [--after-restart | --version | hook-relay <agent>]");
             return ExitCode::from(2);
+        }
+    };
+    let opts = match cmd {
+        cli::CliCommand::Run(opts) => opts,
+        cli::CliCommand::HookRelay { agent } => {
+            pandora_core::hook::relay::run(&agent).await;
+            return ExitCode::SUCCESS;
         }
     };
     let _guard = match paths::data_dir().and_then(|dir| log::init(&dir)) {

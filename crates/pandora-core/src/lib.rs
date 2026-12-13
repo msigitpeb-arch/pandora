@@ -16,6 +16,7 @@ pub mod agents;
 pub mod attach;
 pub mod cli;
 pub mod env;
+pub mod hook;
 pub mod lock;
 pub mod log;
 pub mod paths;
@@ -23,6 +24,7 @@ pub mod project;
 pub mod pty;
 pub mod rpc_agent;
 pub mod rpc_attach;
+pub mod rpc_hook;
 pub mod rpc_kv;
 pub mod rpc_pane;
 pub mod rpc_project;
@@ -64,7 +66,7 @@ impl From<rusqlite::Error> for CoreError {
     }
 }
 
-#[derive(Debug, Default, Clone, Copy)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct RunOptions {
     pub after_restart: bool,
 }

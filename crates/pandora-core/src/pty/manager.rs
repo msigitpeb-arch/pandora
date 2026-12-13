@@ -76,7 +76,19 @@ impl PtyManager {
         })
     }
 
+    pub fn allocate_id(&self) -> Result<u64, CoreError> {
+        let mut guard = self.lock_inner()?;
+        let id = guard.next_id;
+        guard.next_id += 1;
+        Ok(id)
+    }
+
     pub fn spawn(&self, spec: SpawnSpec) -> Result<u64, CoreError> {
+        let id = self.allocate_id()?;
+        self.spawn_with_id(id, spec)
+    }
+
+    pub fn spawn_with_id(&self, id: u64, spec: SpawnSpec) -> Result<u64, CoreError> {
         if spec.cols == 0 || spec.rows == 0 {
             return Err(CoreError::Pty("cols and rows must be > 0".into()));
         }
@@ -90,7 +102,7 @@ impl PtyManager {
         drop(pair.slave);
         let (reader, writer) = master_io(&*pair.master)?;
         let killer = child.clone_killer();
-        let id = self.register_pane(spec, pair.master, writer, killer)?;
+        self.register_pane(id, spec, pair.master, writer, killer)?;
         spawn_io_tasks(
             id,
             reader,
@@ -104,15 +116,14 @@ impl PtyManager {
 
     fn register_pane(
         &self,
+        id: u64,
         spec: SpawnSpec,
         master: Box<dyn MasterPty + Send>,
         writer: Box<dyn Write + Send>,
         killer: Box<dyn ChildKiller + Send + Sync>,
-    ) -> Result<u64, CoreError> {
+    ) -> Result<(), CoreError> {
         let info = {
             let mut guard = self.lock_inner()?;
-            let id = guard.next_id;
-            guard.next_id += 1;
             let entry = build_pane_entry(id, spec, master, writer, killer);
             let info = entry.info.clone();
             guard.panes.insert(id, entry);
@@ -121,7 +132,7 @@ impl PtyManager {
         if let Some(store) = &self.store {
             store.pane_upsert(&info)?;
         }
-        Ok(info.id)
+        Ok(())
     }
 
     pub fn write(&self, id: u64, data: &[u8]) -> Result<(), CoreError> {

@@ -120,7 +120,7 @@ async fn handle_start(
         Ok(s) => s,
         Err(resp) => return resp,
     };
-    match pty.spawn(spawn_spec) {
+    match spawn_agent_pane(pty, spawn_spec) {
         Ok(pane_id) => {
             if let Some(rules) = rules {
                 status.track_pane(pane_id, agent_id, rules);
@@ -129,6 +129,14 @@ async fn handle_start(
         }
         Err(err) => map_core_error(req.id, err),
     }
+}
+
+fn spawn_agent_pane(pty: &PtyManager, mut spawn_spec: SpawnSpec) -> Result<u64, CoreError> {
+    let pane_id = pty.allocate_id()?;
+    spawn_spec
+        .env_overrides
+        .insert("PANDORA_PANE_ID".into(), pane_id.to_string());
+    pty.spawn_with_id(pane_id, spawn_spec)
 }
 
 fn handle_status(status: &StatusTracker, req: &Request) -> Response {
