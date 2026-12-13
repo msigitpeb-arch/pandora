@@ -75,6 +75,7 @@ const ROUTES: &[(&str, Route)] = &[
     ("project", Route::Project),
     ("orch", Route::Orch),
     ("task", Route::Orch),
+    ("worker", Route::Orch),
     ("inbox", Route::Orch),
     ("attachment", Route::Attachment),
     ("skill", Route::Skill),

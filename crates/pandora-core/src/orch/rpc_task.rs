@@ -57,6 +57,7 @@ pub(super) async fn dispatch(state: &CoreState, req: &Request) -> Option<Respons
         "task.list" => handle_task_list(state, req),
         "task.set_status" => handle_task_set_status(state, req),
         "task.dispatch" => handle_task_dispatch(state, req).await,
+        "worker.list" => handle_worker_list(state, req),
         "inbox.post" => handle_inbox_post(state, req),
         "inbox.list" => handle_inbox_list(state, req),
         "inbox.mark_read" => handle_inbox_mark_read(state, req),
@@ -89,6 +90,14 @@ fn handle_task_list(state: &CoreState, req: &Request) -> Response {
         Err(resp) => return resp,
     };
     to_json_resp(req.id, tasks::list_tasks(&state.store, p.orchestrator_id))
+}
+
+fn handle_worker_list(state: &CoreState, req: &Request) -> Response {
+    let p: ListTasksParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    to_json_resp(req.id, tasks::list_workers(&state.store, p.orchestrator_id))
 }
 
 fn handle_task_set_status(state: &CoreState, req: &Request) -> Response {
