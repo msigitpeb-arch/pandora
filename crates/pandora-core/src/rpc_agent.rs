@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::time::SystemTime;
 
 use pandora_proto::{ErrorBody, ErrorCode, Message, Request, Response};
 use serde::de::DeserializeOwned;
@@ -8,7 +9,8 @@ use serde_json::json;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
-use crate::agents::{build_args, detect, AgentSpec, LaunchOptions, Registry};
+use crate::agents::{build_args, detect, AgentSpec, ChatMode, LaunchOptions, Registry};
+use crate::chat::ChatService;
 use crate::pty::{PtyManager, SpawnSpec};
 use crate::rpc_pane::resolve_spawn_cwd;
 use crate::status::StatusTracker;
@@ -56,13 +58,14 @@ pub async fn dispatch(
     registry: &Registry,
     pty: &PtyManager,
     status: &StatusTracker,
+    chat: &ChatService,
     store: &Store,
     req: &Request,
     out_tx: &mpsc::Sender<Message>,
 ) -> Option<bool> {
     let resp = match req.method.as_str() {
         "agent.list" => handle_list(registry, req.id).await,
-        "agent.start" => handle_start(registry, pty, status, store, req).await,
+        "agent.start" => handle_start(registry, pty, status, chat, store, req).await,
         "agent.status" => handle_status(status, req),
         _ => return None,
     };
@@ -107,6 +110,7 @@ async fn handle_start(
     registry: &Registry,
     pty: &PtyManager,
     status: &StatusTracker,
+    chat: &ChatService,
     store: &Store,
     req: &Request,
 ) -> Response {
@@ -116,14 +120,23 @@ async fn handle_start(
     };
     let agent_id = params.agent.clone();
     let rules = registry.status_rules(&agent_id).cloned();
+    let chat_mode = registry
+        .get(&agent_id)
+        .map(|s| s.chat)
+        .unwrap_or(ChatMode::Terminal);
     let spawn_spec = match build_spawn_spec(registry, store, params, req.id).await {
         Ok(s) => s,
         Err(resp) => return resp,
     };
+    let cwd = spawn_spec.cwd.clone();
+    let started_after = SystemTime::now();
     match spawn_agent_pane(pty, spawn_spec) {
         Ok(pane_id) => {
             if let Some(rules) = rules {
                 status.track_pane(pane_id, agent_id, rules);
+            }
+            if chat_mode == ChatMode::Transcript {
+                chat.track_pane(pane_id, cwd, started_after);
             }
             Response::ok(req.id, json!({ "pane_id": pane_id }))
         }

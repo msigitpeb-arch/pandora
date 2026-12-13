@@ -11,6 +11,7 @@ use tokio::sync::{broadcast, mpsc, watch};
 use tokio::task::JoinHandle;
 
 use crate::agents::Registry;
+use crate::chat::ChatService;
 use crate::pty::PtyManager;
 use crate::rpc_router;
 use crate::status::StatusTracker;
@@ -34,6 +35,7 @@ pub struct CoreState {
     pub(crate) shutdown: watch::Sender<Option<Exit>>,
     pub(crate) pty: PtyManager,
     pub(crate) status: StatusTracker,
+    pub(crate) chat: ChatService,
     pub(crate) store: Arc<Store>,
     pub(crate) registry: Arc<Registry>,
     pub(crate) data_dir: PathBuf,
@@ -49,6 +51,7 @@ impl CoreState {
         data_dir: PathBuf,
     ) -> Self {
         let status = StatusTracker::new(pty.clone(), events.clone());
+        let chat = ChatService::new(pty.clone(), status.clone(), events.clone());
         Self {
             started_at: SystemTime::now(),
             pid: std::process::id(),
@@ -56,6 +59,7 @@ impl CoreState {
             shutdown,
             pty,
             status,
+            chat,
             store,
             registry,
             data_dir,

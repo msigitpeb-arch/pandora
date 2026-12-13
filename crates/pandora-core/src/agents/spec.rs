@@ -1,7 +1,15 @@
 use regex::Regex;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::CoreError;
+
+#[derive(Debug, Default, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ChatMode {
+    Transcript,
+    #[default]
+    Terminal,
+}
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -23,6 +31,8 @@ pub struct AgentSpec {
     pub bypass: Option<BypassSpec>,
     pub resume: Option<ResumeSpec>,
     pub skills: Option<SkillsSpec>,
+    #[serde(default)]
+    pub chat: ChatMode,
     #[serde(default)]
     pub status: StatusSpec,
 }

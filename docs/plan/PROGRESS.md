@@ -6,7 +6,7 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Fase 1 berjalan** (mode e2g: Claude orchestrator, agy menulis kode). Tiket aktif: 1.9 Transcript.
+- **Fase 1 berjalan** (mode e2g: Claude orchestrator, agy menulis kode). Tiket aktif: 1.10 Mesin orkestrasi.
 - **Branch:** `fase/1-backend`, dibuat dari `fase/0-fondasi` karena fase 0 belum di-merge ke `main`.
 - **Urutan tiket:** 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.13, 1.14, 1.8, 1.9, 1.10, 1.11, 1.12, 1.15.
 
@@ -25,9 +25,9 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 1.5 | Project dan worktree | done | dbeebc0 | 2026-12-13 |
 | 1.6 | Registry agent | done | fe9b798 | 2026-12-13 |
 | 1.7 | Deteksi status agent | done | 9d7b652 | 2026-12-13 |
-| 1.8 | Hook status Claude (opt-in) | done | (commit ini) | 2026-12-13 |
-| 1.9 | Transcript chat orchestrator | doing | | |
-| 1.10 | Mesin orkestrasi | todo | | |
+| 1.8 | Hook status Claude (opt-in) | done | 992d6be | 2026-12-13 |
+| 1.9 | Transcript chat orchestrator | done | (commit ini) | 2026-12-13 |
+| 1.10 | Mesin orkestrasi | doing | | |
 | 1.11 | Beberapa orchestrator dan handoff | todo | | |
 | 1.12 | pandora-cli | todo | | |
 | 1.13 | Lampiran | done | 52ab450 | 2026-12-13 |
@@ -61,6 +61,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-13, Claude Code + agy, 1.9 selesai: transcript Claude jadi pesan chat (event chat_appended, chat.history), agent lain mode terminal. Uji live claude asli OK.
 - 2026-12-13, Claude Code + agy, 1.8 selesai: hook resmi Claude opt-in (pratinjau + token), relay hanya kirim session id + event ke pipe lokal, uninstall byte-identik. Belum diuji dengan claude asli (butuh izin user memasang hook).
 - 2026-12-13, Claude Code + agy, 1.14 selesai: skill dari folder sumber dipasang/dilepas per agent, hash mencegah menimpa skill yang diubah user, konflik dilaporkan.
 - 2026-12-13, Claude Code + agy, 1.13 selesai: lampiran ke .pandora/lampiran (nama aman, exclude git), docx/xlsx dikonversi lokal dengan batas zip bomb, file sensitif ditolak kecuali diizinkan.

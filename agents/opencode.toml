@@ -5,6 +5,7 @@ version_args = ["--version"]
 version_pattern = "^opencode v"
 default_args = []
 verified = true
+chat = "terminal"
 notes = "TUI interaktif tidak punya flag model/effort; hanya opencode run; path [skills] belum terverifikasi"
 
 [bypass]
