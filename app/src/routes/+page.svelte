@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import AddProjectDialog from '$lib/components/AddProjectDialog.svelte';
+  import HomeView from '$lib/components/HomeView.svelte';
   import NewOrchDialog from '$lib/components/NewOrchDialog.svelte';
+  import NotifView from '$lib/components/NotifView.svelte';
   import RailNav from '$lib/components/RailNav.svelte';
   import RightPanel from '$lib/components/RightPanel.svelte';
   import Sidebar from '$lib/components/Sidebar.svelte';
@@ -107,8 +109,15 @@
     <main class="center" aria-label={activeMeta.title}>
       {#if workPage}
         <WorkspaceMain onOpenNewOrch={() => (newOrchOpen = true)} />
+      {:else if coreStore.page === 'home'}
+        <HomeView
+          onOpenNewOrch={() => (newOrchOpen = true)}
+          onOpenAddProject={() => (addProjectOpen = true)}
+        />
       {:else if coreStore.page === 'flow'}
         <WorkflowView />
+      {:else if coreStore.page === 'notif'}
+        <NotifView />
       {:else}
         <div class="empty-page">
           <h1>{activeMeta.title}</h1>

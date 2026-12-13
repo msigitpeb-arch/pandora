@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **2.7 Beranda dan Notifikasi** (`todo`).
+- **Tiket aktif:** **2.8 Panel "Lompat ke"** (`todo`).
 - **Branch:** `fase/2-ui` (dibuat dari `fase/1-backend`).
-- **Langkah berikutnya:** Mulai tiket 2.7 Beranda dan Notifikasi: `homeLogic.ts` + test, `HomeView.svelte`, `NotifView.svelte`, serta notifikasi OS saat app tidak fokus.
+- **Langkah berikutnya:** Mulai tiket 2.8 Panel "Lompat ke" (Ctrl K): `paletteLogic.ts` + test dan `JumpPalette.svelte`, hubungkan `Ctrl K` & tombol `Cari` sidebar di `+page.svelte`.
 - **Catatan fase 1:** Fase 1 selesai di `fase/1-backend` (`0434da8`, 159 test). Belum di-merge ke `main`.
 
 ## Status tiket
@@ -40,7 +40,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 2.4 | Chat orchestrator | done | (commit ini) | 2026-12-14 |
 | 2.5 | Composer | done | (commit ini) | 2026-12-14 |
 | 2.6 | Workflow (kanban) | done | (commit ini) | 2026-12-14 |
-| 2.7 | Beranda dan Notifikasi | todo | | |
+| 2.7 | Beranda dan Notifikasi | done | (commit ini) | 2026-12-14 |
 | 2.8 | Panel "Lompat ke" | todo | | |
 | 2.9 | Panel kanan | todo | | |
 | 2.10 | Skills, Agent, Pengaturan | todo | | |
@@ -65,6 +65,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-14, Antigravity, 2.7 selesai: `HomeView` (`DitherTitle`) + `HomeLists`, `NotifView` (`Semua`/`Butuh aksi`), `homeLogic.ts` + `notifyOsIfBlurred` (19 test Vitest), reset `:where(button)` di `base.css`, verify OK.
 - 2026-12-14, Antigravity, 2.6 selesai: `WorkflowView`, `WorkflowColumn` (4 kolom + `Needs you`), `NewTaskDialog`, `workflowLogic.ts` (17 test Vitest), `createTask`/`dispatchTask`/`setTaskStatus`, verify OK.
 - 2026-12-14, Antigravity, 2.5 selesai: `Composer` + `ComposerPopovers` (`@`/`/`, ganti agent) + `ComposerToolbar` + `AttachDialog` (`allow_sensitive`) + `HandoffCard`, `composerLogic.ts` (15 test Vitest), verify OK.
 - 2026-12-14, Antigravity, 2.4 selesai: `DotField` + `DitherTitle` (`dither.ts`), `ChatEmpty`, `ChatThread` (bubble/tool/agent + salin/ulang), `ChatView` + bar izin, `chat.svelte.ts`, `WorkspaceMain`, 13 test Vitest, verify OK.

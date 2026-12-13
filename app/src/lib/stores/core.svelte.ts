@@ -23,6 +23,7 @@ import {
   type WorkerRecord
 } from './coreLogic';
 import { closeTabInList, openTabInList, type TabRef } from './tabLogic';
+import { notifyOsIfBlurred } from './homeLogic';
 
 interface SidebarLayout {
   sideMini?: boolean;
@@ -297,6 +298,18 @@ class CoreStore {
     await this.refreshSnapshot();
   }
 
+  async markNotificationsRead(ids: number[]) {
+    if (ids.length === 0) return;
+    this.model = {
+      ...this.model,
+      notifications: this.model.notifications.map((n) =>
+        ids.includes(n.id) ? { ...n, read: true } : n
+      )
+    };
+    if (!hasTauriRuntime()) return;
+    await coreCall('notification.mark_read', { ids });
+  }
+
   async restartCore() {
     this.model = { ...this.model, connection: 'restarting', error: '' };
     try {
@@ -321,6 +334,10 @@ class CoreStore {
 
   private handleEvent(ev: CoreEvent) {
     this.model = applyCoreEvent(this.model, ev);
+    if (ev.topic === 'notification') {
+      const item = ev.data as unknown as NotificationItem;
+      if (item && typeof item.title === 'string') void notifyOsIfBlurred(item);
+    }
     if (
       ev.topic === 'task_changed' ||
       ev.topic === 'core_started' ||
