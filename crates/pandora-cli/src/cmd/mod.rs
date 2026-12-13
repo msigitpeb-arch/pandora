@@ -15,7 +15,9 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
         | TopCmd::Project { .. }
         | TopCmd::Orch { .. }
         | TopCmd::Agent { .. }
-        | TopCmd::Pane { .. } => user::run(cli.command, json).await,
+        | TopCmd::Pane { .. }
+        | TopCmd::Events { .. }
+        | TopCmd::Notifications { .. } => user::run(cli.command, json).await,
         TopCmd::Task { .. }
         | TopCmd::Worker { .. }
         | TopCmd::Inbox { .. }

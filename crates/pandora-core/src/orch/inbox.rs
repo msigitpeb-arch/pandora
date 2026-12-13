@@ -5,6 +5,7 @@ use tokio::sync::broadcast;
 use super::task_state::{can_transition, TaskState};
 use super::tasks::emit_task_changed;
 use super::wake::WakeCoordinator;
+use crate::events::topics;
 use crate::store::work::MessageRecord;
 use crate::store::Store;
 use crate::CoreError;
@@ -28,7 +29,7 @@ pub fn post_message(
     let msg = store.insert_message(worker.orchestrator_id, Some(worker.id), kind, &body)?;
     apply_kind_effects(store, events, worker.id, worker.task_id, kind)?;
     let _ = events.send(Event::new(
-        "inbox_message",
+        topics::INBOX_MESSAGE,
         json!({
             "orchestrator_id": worker.orchestrator_id,
             "message": msg,

@@ -10,6 +10,7 @@ use tokio::sync::broadcast;
 use super::prompt::{self, DEFAULT_IDLE_WAIT};
 use super::task_state::{validate_transition, TaskState};
 use crate::agents::LaunchOptions;
+use crate::events::topics;
 use crate::rpc_agent::{start_agent_pane, AgentStartConfig};
 use crate::server::CoreState;
 use crate::store::work::{Task, Worker};
@@ -242,7 +243,7 @@ fn format_task_prompt(title: &str, spec: &str) -> String {
 
 pub(crate) fn emit_task_changed(events: &broadcast::Sender<Event>, task: &Task) {
     let _ = events.send(Event::new(
-        "task_changed",
+        topics::TASK_CHANGED,
         json!({
             "task_id": task.id,
             "orchestrator_id": task.orchestrator_id,

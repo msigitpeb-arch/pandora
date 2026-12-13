@@ -17,6 +17,7 @@ pub mod attach;
 pub mod chat;
 pub mod cli;
 pub mod env;
+pub mod events;
 pub mod hook;
 pub mod lock;
 pub mod log;
@@ -27,6 +28,7 @@ pub mod pty;
 pub mod rpc_agent;
 pub mod rpc_attach;
 pub mod rpc_chat;
+pub mod rpc_events;
 pub mod rpc_hook;
 pub mod rpc_kv;
 pub mod rpc_pane;
@@ -85,15 +87,30 @@ pub async fn run(opts: RunOptions) -> Result<Exit, CoreError> {
     let (events_tx, _) = broadcast::channel(64);
     let (shutdown_tx, shutdown_rx) = tokio_watch::channel(None);
     let pty = pty::PtyManager::with_store(events_tx.clone(), Arc::clone(&store))?;
-    let state = build_state(&data_dir, &events_tx, &shutdown_tx, &pty, store)?;
+    let state = build_state(
+        &data_dir,
+        &events_tx,
+        &shutdown_tx,
+        &pty,
+        Arc::clone(&store),
+        opts.after_restart,
+    )?;
 
+    let notifier = events::notify::spawn(store, events_tx.clone(), shutdown_rx.clone());
+    let _ = events_tx.send(pandora_proto::Event::new(
+        events::topics::CORE_STARTED,
+        serde_json::json!({
+            "at": state.started_unix(),
+            "after_restart": opts.after_restart,
+        }),
+    ));
     let watcher = tokio::spawn(watch::run(initial_env, events_tx, shutdown_rx.clone()));
     let ctrl_c = spawn_ctrl_c(shutdown_tx.clone());
 
     tracing::info!(pid = std::process::id(), "pandora-core started");
     let result = server::serve(listener, state, shutdown_rx).await;
     let _ = pty.kill_all();
-    stop_tasks(shutdown_tx, ctrl_c, watcher).await;
+    stop_tasks(shutdown_tx, ctrl_c, watcher, notifier).await;
     result
 }
 
@@ -103,16 +120,20 @@ fn build_state(
     shutdown_tx: &tokio_watch::Sender<Option<Exit>>,
     pty: &pty::PtyManager,
     store: Arc<store::Store>,
+    after_restart: bool,
 ) -> Result<Arc<server::CoreState>, CoreError> {
     let registry = Arc::new(agents::Registry::load(data_dir)?);
-    Ok(Arc::new(server::CoreState::new(
-        events_tx.clone(),
-        shutdown_tx.clone(),
-        pty.clone(),
-        store,
-        registry,
-        data_dir.to_path_buf(),
-    )))
+    Ok(Arc::new(
+        server::CoreState::new(
+            events_tx.clone(),
+            shutdown_tx.clone(),
+            pty.clone(),
+            store,
+            registry,
+            data_dir.to_path_buf(),
+        )
+        .with_after_restart(after_restart),
+    ))
 }
 
 async fn acquire_lock(
@@ -141,8 +162,10 @@ async fn stop_tasks(
     shutdown_tx: tokio_watch::Sender<Option<Exit>>,
     ctrl_c: JoinHandle<()>,
     watcher: JoinHandle<()>,
+    notifier: JoinHandle<()>,
 ) {
     let _ = shutdown_tx.send(Some(Exit::Shutdown));
     ctrl_c.abort();
     let _ = watcher.await;
+    let _ = notifier.await;
 }

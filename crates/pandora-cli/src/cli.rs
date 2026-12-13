@@ -48,6 +48,26 @@ pub enum TopCmd {
         #[command(subcommand)]
         cmd: HandoffCmd,
     },
+    Events {
+        #[arg(long = "topic")]
+        topics: Vec<String>,
+        #[arg(long)]
+        orch: Option<i64>,
+    },
+    Notifications {
+        #[arg(long)]
+        all: bool,
+        #[command(subcommand)]
+        cmd: Option<NotificationsCmd>,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum NotificationsCmd {
+    Read {
+        #[arg(required = true)]
+        ids: Vec<i64>,
+    },
 }
 
 #[derive(Debug, Subcommand)]

@@ -7,6 +7,7 @@ use tokio::sync::{broadcast, watch};
 use tokio::time::MissedTickBehavior;
 
 use crate::env;
+use crate::events::topics;
 use crate::server::Exit;
 use crate::CoreError;
 
@@ -80,7 +81,7 @@ fn poll_once<F>(
                 let keys = env::changed_keys(current_env, &next_env);
                 if !keys.is_empty() {
                     tracing::info!(changed_count = keys.len(), "system environment changed");
-                    let _ = events.send(Event::new("env_changed", json!({ "keys": keys })));
+                    let _ = events.send(Event::new(topics::ENV_CHANGED, json!({ "keys": keys })));
                 }
                 *current_fp = next_fp;
                 *current_env = next_env;
