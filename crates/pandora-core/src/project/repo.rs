@@ -23,6 +23,59 @@ pub fn is_dirty(root: &Path) -> Result<bool, CoreError> {
     Ok(!git(root, &["status", "--porcelain"])?.is_empty())
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct DiffEntry {
+    pub file: String,
+    pub add: u64,
+    pub del: u64,
+    pub untracked: bool,
+}
+
+pub fn list_files(root: &Path, limit: usize) -> Result<Vec<String>, CoreError> {
+    let out = git(
+        root,
+        &["ls-files", "--cached", "--others", "--exclude-standard"],
+    )?;
+    Ok(out
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .take(limit)
+        .map(str::to_owned)
+        .collect())
+}
+
+pub fn diff_summary(root: &Path) -> Result<Vec<DiffEntry>, CoreError> {
+    let numstat = git(root, &["diff", "--numstat", "HEAD"])?;
+    let mut entries: Vec<DiffEntry> = numstat.lines().filter_map(parse_numstat_line).collect();
+    let untracked = git(root, &["ls-files", "--others", "--exclude-standard"])?;
+    for file in untracked.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        entries.push(DiffEntry {
+            file: file.to_owned(),
+            add: 0,
+            del: 0,
+            untracked: true,
+        });
+    }
+    Ok(entries)
+}
+
+fn parse_numstat_line(line: &str) -> Option<DiffEntry> {
+    let mut parts = line.splitn(3, '\t');
+    let add = parts.next()?.parse::<u64>().unwrap_or(0);
+    let del = parts.next()?.parse::<u64>().unwrap_or(0);
+    let file = parts.next()?.trim();
+    if file.is_empty() {
+        return None;
+    }
+    Some(DiffEntry {
+        file: file.to_owned(),
+        add,
+        del,
+        untracked: false,
+    })
+}
+
 pub fn default_branch(root: &Path) -> Result<String, CoreError> {
     if let Ok(sym) = git(
         root,

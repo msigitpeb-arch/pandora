@@ -42,6 +42,11 @@ struct RemoveOrchParams {
     force: bool,
 }
 
+#[derive(Deserialize)]
+struct OrchIdParams {
+    orchestrator_id: i64,
+}
+
 pub async fn dispatch(
     store: &Arc<Store>,
     data_dir: &Path,
@@ -55,6 +60,8 @@ pub async fn dispatch(
         "orch.create" => handle_orch_create(store, data_dir, req).await,
         "orch.list" => handle_orch_list(store, data_dir, req).await,
         "orch.remove" => handle_orch_remove(store, data_dir, req).await,
+        "worktree.files" => handle_worktree_files(store, data_dir, req).await,
+        "worktree.diff" => handle_worktree_diff(store, data_dir, req).await,
         _ => return None,
     };
     Some(out_tx.send(Message::Response(resp)).await.is_ok())
@@ -147,6 +154,30 @@ async fn handle_orch_remove(store: &Arc<Store>, data_dir: &Path, req: &Request) 
     run_service(store, data_dir, req.id, move |svc| {
         svc.remove_orchestrator(params.id, params.force)?;
         Ok(json!({ "ok": true }))
+    })
+    .await
+}
+
+async fn handle_worktree_files(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
+    let params: OrchIdParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    run_service(store, data_dir, req.id, move |svc| {
+        let files = svc.worktree_files(params.orchestrator_id)?;
+        serde_json::to_value(files).map_err(|e| CoreError::Invalid(e.to_string()))
+    })
+    .await
+}
+
+async fn handle_worktree_diff(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
+    let params: OrchIdParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    run_service(store, data_dir, req.id, move |svc| {
+        let entries = svc.worktree_diff(params.orchestrator_id)?;
+        serde_json::to_value(entries).map_err(|e| CoreError::Invalid(e.to_string()))
     })
     .await
 }
