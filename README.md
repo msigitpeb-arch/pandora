@@ -24,4 +24,18 @@ App hanya menjalankan CLI resmi yang sudah kamu login-kan sendiri. App tidak men
 
 ## Status
 
-Tahap persiapan. Belum ada kode. Rencana end to end per tiket ada di [docs/plan/PLAN.md](docs/plan/PLAN.md), dan posisi kerja terakhir di [docs/plan/PROGRESS.md](docs/plan/PROGRESS.md).
+Fase 0 (fondasi): kerangka workspace Rust + app Tauri v2/SvelteKit sudah ada, belum ada fitur. Rencana end to end per tiket ada di [docs/plan/PLAN.md](docs/plan/PLAN.md), dan posisi kerja terakhir di [docs/plan/PROGRESS.md](docs/plan/PROGRESS.md).
+
+## Pengembangan
+
+Prasyarat:
+- Rust stable (`rustfmt`, `clippy`)
+- Node.js
+- pnpm
+- WebView2 (Windows)
+
+Perintah:
+- Pasang dependency frontend: `pnpm -C app install`
+- Jalankan app mode development: `pnpm -C app tauri dev`
+- Jalankan verifikasi lengkap: `scripts\verify.cmd`
+- Build binary debug: `pnpm -C app tauri build --debug`

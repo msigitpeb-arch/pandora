@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **0.1 Kerangka repo dan CI** (doing). Detail di `tickets/0.1.md`.
+- **Tiket aktif:** **0.2 Spike 10 pane terminal** (doing). Detail di `tickets/0.2.md`.
 - **Branch:** `fase/0-fondasi`.
-- **Langkah berikutnya:** lihat "Titik jeda" di `tickets/0.1.md`.
+- **Langkah berikutnya:** lihat "Titik jeda" di `tickets/0.2.md`.
 - **Yang perlu diketahui:** fase 0 dikerjakan mode e2g (Claude orchestrator, agy menulis kode). Fase 1–3 memakai `docs/plan/AGY.md`.
 
 ## Status tiket
@@ -17,8 +17,8 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 
 | Tiket | Judul | Status | Commit terakhir | Tanggal |
 |---|---|---|---|---|
-| 0.1 | Kerangka repo dan CI | doing | | |
-| 0.2 | Spike 10 pane terminal | todo | | |
+| 0.1 | Kerangka repo dan CI | done | lihat log | 2026-12-13 |
+| 0.2 | Spike 10 pane terminal | doing | | |
 | 1.1 | Protokol IPC | todo | | |
 | 1.2 | Siklus hidup core | todo | | |
 | 1.3 | PTY manager | todo | | |
@@ -56,12 +56,15 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 
 Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tanggal, tiket, keputusan, alasan.
 
+- 2026-12-13, 0.1: `pandora-app` crate-type `rlib` saja (cdylib gagal link di gnullvm). Mobile belum target.
+- 2026-12-13, 0.1: agy headless tidak bisa menjalankan perintah shell; orchestrator yang menjalankan tooling. Mode jalan penuh agy untuk fase 1–3 menunggu keputusan user.
 - 2026-12-13, plan: dibuat. Fase 0 fondasi, fase 1 backend, fase 2 UI, fase 3 integrasi dan rilis.
 
 ## Log
 
 Terbaru di atas. Satu baris per sesi kerja: tanggal, agent, tiket, apa yang selesai, di mana berhenti.
 
+- 2026-12-13, Claude Code + agy, 0.1 selesai: kerangka workspace, app Tauri, verify.cmd, CI. 3 ronde revisi (fmt/ikon/esbuild, link cdylib).
 - 2026-12-13, Claude Code + agy, 0.1: branch `fase/0-fondasi` dibuat, AGY.md ditulis, 0.1 diserahkan ke agy.
 
 - 2026-12-13, Claude Code, plan: PLAN.md, PROGRESS.md, template tiket, dan aturan jeda ditulis. Belum ada tiket dimulai.
