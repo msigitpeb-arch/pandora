@@ -6,7 +6,7 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Fase 1 berjalan** (mode e2g: Claude orchestrator, agy menulis kode). Tiket aktif: 1.11 Beberapa orchestrator dan handoff.
+- **Fase 1 berjalan** (mode e2g: Claude orchestrator, agy menulis kode). Tiket aktif: 1.12 pandora-cli.
 - **Branch:** `fase/1-backend`, dibuat dari `fase/0-fondasi` karena fase 0 belum di-merge ke `main`.
 - **Urutan tiket:** 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.13, 1.14, 1.8, 1.9, 1.10, 1.11, 1.12, 1.15.
 
@@ -27,9 +27,9 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 1.7 | Deteksi status agent | done | 9d7b652 | 2026-12-13 |
 | 1.8 | Hook status Claude (opt-in) | done | 992d6be | 2026-12-13 |
 | 1.9 | Transcript chat orchestrator | done | 75bb2f7 | 2026-12-13 |
-| 1.10 | Mesin orkestrasi | done | (commit ini) | 2026-12-13 |
-| 1.11 | Beberapa orchestrator dan handoff | doing | | |
-| 1.12 | pandora-cli | todo | | |
+| 1.10 | Mesin orkestrasi | done | 49a2722 | 2026-12-13 |
+| 1.11 | Beberapa orchestrator dan handoff | done | (commit ini) | 2026-12-13 |
+| 1.12 | pandora-cli | doing | | |
 | 1.13 | Lampiran | done | 52ab450 | 2026-12-13 |
 | 1.14 | Skills | done | a48ee2c | 2026-12-13 |
 | 1.15 | Event dan notifikasi | todo | | |
@@ -61,6 +61,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-13, Claude Code + agy, 1.11 selesai: beberapa orchestrator per project, ganti agent lewat .pandora/handoff.md (timeout/batal aman, chat kosong langsung), worker tidak dihentikan, arsip chat.
 - 2026-12-13, Claude Code + agy, 1.10 selesai: task + status, dispatch worker di worktree, inbox worker (tidak diketik ke terminal), orchestrator dibangunkan satu prompt pendek. Diuji dengan agent palsu.
 - 2026-12-13, Claude Code + agy, 1.9 selesai: transcript Claude jadi pesan chat (event chat_appended, chat.history), agent lain mode terminal. Uji live claude asli OK.
 - 2026-12-13, Claude Code + agy, 1.8 selesai: hook resmi Claude opt-in (pratinjau + token), relay hanya kirim session id + event ke pipe lokal, uninstall byte-identik. Belum diuji dengan claude asli (butuh izin user memasang hook).

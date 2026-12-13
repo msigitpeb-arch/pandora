@@ -71,6 +71,7 @@ pub(super) fn build_pane_entry(
         master,
         writer,
         killer,
+        input_seen: false,
         #[cfg(windows)]
         dsr_answered: false,
     }

@@ -1,3 +1,4 @@
+pub mod chat_archive;
 pub mod kv;
 pub mod migrate;
 pub mod orchestrator;

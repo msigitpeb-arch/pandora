@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use super::convert::{docx_to_markdown, xlsx_to_csv};
 use super::name::{safe_name, unique_path};
 use super::sensitive::is_sensitive;
-use crate::project::git::git;
+use crate::project::git_exclude::ensure_pandora_excluded;
 use crate::CoreError;
 
 const MAX_FILE_BYTES: u64 = 50 * 1024 * 1024;
@@ -30,7 +30,7 @@ pub fn add_attachment(
     validate_source(src)?;
     let head = read_head(src)?;
     let sensitive = check_sensitivity(src, &head, allow_sensitive)?;
-    ensure_git_exclude(worktree)?;
+    ensure_pandora_excluded(worktree)?;
 
     let dest_dir = worktree.join(".pandora").join("lampiran");
     std::fs::create_dir_all(&dest_dir)?;
@@ -91,32 +91,6 @@ fn check_sensitivity(
         Some(reason) => Ok(Some(reason.to_owned())),
         None => Ok(None),
     }
-}
-
-fn ensure_git_exclude(worktree: &Path) -> Result<(), CoreError> {
-    let raw = git(worktree, &["rev-parse", "--git-path", "info/exclude"])?;
-    let exclude_path = if Path::new(&raw).is_absolute() {
-        PathBuf::from(raw)
-    } else {
-        worktree.join(raw)
-    };
-    if let Some(parent) = exclude_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let mut content = if exclude_path.exists() {
-        std::fs::read_to_string(&exclude_path)?
-    } else {
-        String::new()
-    };
-    if content.lines().any(|line| line.trim() == ".pandora/") {
-        return Ok(());
-    }
-    if !content.is_empty() && !content.ends_with('\n') {
-        content.push('\n');
-    }
-    content.push_str(".pandora/\n");
-    std::fs::write(&exclude_path, content)?;
-    Ok(())
 }
 
 fn convert_if_supported(
