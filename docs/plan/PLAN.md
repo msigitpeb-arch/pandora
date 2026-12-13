@@ -13,7 +13,8 @@ Acuan wajib:
 2. Sebelum mulai, baca bagian "Titik lanjut" di PROGRESS.md. Di sana tertulis tiket aktif dan langkah berikutnya.
 3. Mulai tiket = salin [TICKET_TEMPLATE.md](TICKET_TEMPLATE.md) ke `tickets/<id>.md`, lalu isi.
 4. Plan boleh dijeda di mana saja, termasuk di tengah tiket. Aturan jeda ada di [AGENTS.md bagian 5](../../AGENTS.md).
-5. Kalau spek tiket ternyata salah atau kurang, jangan diam-diam menyimpang. Tulis di "Catatan" tiket, ubah PLAN.md dalam commit terpisah, dan sebut di log PROGRESS.md.
+5. Fase 1–3 bisa dijalankan agy satu fase penuh tanpa interupsi. Aturannya di [AGY.md](AGY.md).
+6. Kalau spek tiket ternyata salah atau kurang, jangan diam-diam menyimpang. Tulis di "Catatan" tiket, ubah PLAN.md dalam commit terpisah, dan sebut di log PROGRESS.md.
 
 ## Arsitektur singkat
 
@@ -58,8 +59,9 @@ design/mockup          acuan UI
   - [ ] Workspace Cargo dengan crate `pandora-proto`, `pandora-core`, `pandora-cli` (masing-masing hello world).
   - [ ] `app/` dari template Tauri v2 + SvelteKit (`adapter-static`, SSR mati, fallback `index.html`), pnpm.
   - [ ] Lint dan format: `cargo fmt`, `cargo clippy -D warnings`, `svelte-check`, `prettier`.
+  - [ ] `scripts/verify.cmd` (tanpa argumen) menjalankan verifikasi standar AGY.md dan keluar dengan kode gagal kalau ada yang merah.
   - [ ] GitHub Action build + test di tiga OS (belum dijalankan sebelum remote dihubungkan user).
-- **Selesai kalau:** `cargo build --workspace`, `cargo test --workspace`, `pnpm -C app check`, `pnpm -C app tauri build --debug` lulus lokal.
+- **Selesai kalau:** `scripts\verify.cmd` hijau dan `pnpm -C app tauri build --debug` lulus lokal.
 - **Butuh:** -
 
 ### 0.2 Spike 10 pane terminal (go/no-go stack)
