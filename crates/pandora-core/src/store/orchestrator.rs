@@ -114,6 +114,15 @@ impl Store {
         Ok(changed > 0)
     }
 
+    pub fn set_orchestrator_agent(&self, id: i64, agent: &str) -> Result<bool, CoreError> {
+        let conn = self.lock()?;
+        let changed = conn.execute(
+            "UPDATE orchestrator SET agent = ?2 WHERE id = ?1",
+            (id, agent),
+        )?;
+        Ok(changed > 0)
+    }
+
     pub fn get_orchestrator_pane(&self, id: i64) -> Result<Option<i64>, CoreError> {
         let conn = self.lock()?;
         let pane_id: Option<Option<i64>> = conn

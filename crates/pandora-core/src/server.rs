@@ -12,7 +12,7 @@ use tokio::task::JoinHandle;
 
 use crate::agents::Registry;
 use crate::chat::ChatService;
-use crate::orch::WakeCoordinator;
+use crate::orch::{SwitchCoordinator, WakeCoordinator};
 use crate::pty::PtyManager;
 use crate::rpc_router;
 use crate::status::StatusTracker;
@@ -38,6 +38,7 @@ pub struct CoreState {
     pub(crate) status: StatusTracker,
     pub(crate) chat: ChatService,
     pub(crate) wake: WakeCoordinator,
+    pub(crate) handoffs: SwitchCoordinator,
     pub(crate) store: Arc<Store>,
     pub(crate) registry: Arc<Registry>,
     pub(crate) data_dir: PathBuf,
@@ -69,6 +70,7 @@ impl CoreState {
             status,
             chat,
             wake,
+            handoffs: SwitchCoordinator::new(),
             store,
             registry,
             data_dir,

@@ -1,4 +1,5 @@
 pub mod git;
+pub mod git_exclude;
 pub mod repo;
 pub mod service;
 

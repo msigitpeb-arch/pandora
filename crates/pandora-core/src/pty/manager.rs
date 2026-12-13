@@ -33,6 +33,7 @@ pub(super) struct PaneEntry {
     pub(super) master: Box<dyn MasterPty + Send>,
     pub(super) writer: Box<dyn Write + Send>,
     pub(super) killer: Box<dyn ChildKiller + Send + Sync>,
+    pub(super) input_seen: bool,
     #[cfg(windows)]
     pub(super) dsr_answered: bool,
 }
@@ -143,7 +144,11 @@ impl PtyManager {
             .map_err(|e| CoreError::Pty(e.to_string()))?;
         pane.writer
             .flush()
-            .map_err(|e| CoreError::Pty(e.to_string()))
+            .map_err(|e| CoreError::Pty(e.to_string()))?;
+        if !data.is_empty() {
+            pane.input_seen = true;
+        }
+        Ok(())
     }
 
     pub fn resize(&self, id: u64, cols: u16, rows: u16) -> Result<(), CoreError> {
@@ -238,6 +243,12 @@ impl PtyManager {
         let guard = self.lock_inner()?;
         let pane = guard.panes.get(&id).ok_or(CoreError::NoSuchPane(id))?;
         Ok(matches!(pane.info.status, PaneStatus::Exited { .. }))
+    }
+
+    pub fn input_seen(&self, id: u64) -> Result<bool, CoreError> {
+        let guard = self.lock_inner()?;
+        let pane = guard.panes.get(&id).ok_or(CoreError::NoSuchPane(id))?;
+        Ok(pane.input_seen)
     }
 
     pub fn kill_all(&self) -> Result<(), CoreError> {

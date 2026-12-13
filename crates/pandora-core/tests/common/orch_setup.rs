@@ -80,15 +80,33 @@ fn write_fake_agent(data_dir: &Path) {
     let agents_dir = data_dir.join("agents");
     std::fs::create_dir_all(&agents_dir).unwrap();
     let (binary, default_args) = write_fake_script(&agents_dir);
+    write_agent_toml(&agents_dir, "fake", "Fake Agent", binary, &default_args);
+    let (h_bin, h_args) = write_fake_handoff_script(&agents_dir);
+    write_agent_toml(
+        &agents_dir,
+        "fake_handoff",
+        "Fake Handoff Agent",
+        h_bin,
+        &h_args,
+    );
+}
+
+fn write_agent_toml(
+    agents_dir: &Path,
+    id: &str,
+    name: &str,
+    binary: &str,
+    default_args: &[String],
+) {
     let args_toml = default_args
         .iter()
         .map(|a| format!("{:?}", a))
         .collect::<Vec<_>>()
         .join(", ");
     let toml = format!(
-        "id = \"fake\"\nname = \"Fake Agent\"\nbinary = {binary:?}\nversion_pattern = \".*\"\ndefault_args = [{args_toml}]\n\n[status]\nidle = [\"^> ?$\"]\n"
+        "id = {id:?}\nname = {name:?}\nbinary = {binary:?}\nversion_pattern = \".*\"\ndefault_args = [{args_toml}]\n\n[status]\nidle = [\"^> ?$\"]\n"
     );
-    std::fs::write(agents_dir.join("fake.toml"), toml).unwrap();
+    std::fs::write(agents_dir.join(format!("{id}.toml")), toml).unwrap();
 }
 
 #[cfg(windows)]
@@ -116,6 +134,36 @@ fn write_fake_script(agents_dir: &Path) -> (&'static str, Vec<String>) {
     std::fs::write(
         &script,
         "#!/bin/sh\necho 'fake ready'\n[ -n \"$PANDORA_WORKER_ID\" ] && echo \"WORKER_ID=$PANDORA_WORKER_ID\"\nwhile printf '> '; IFS= read -r line; do printf '%s\\n' \"$line\"; done\n",
+    )
+    .unwrap();
+    ("sh", vec![script.to_string_lossy().into_owned()])
+}
+
+#[cfg(windows)]
+fn write_fake_handoff_script(agents_dir: &Path) -> (&'static str, Vec<String>) {
+    let script = agents_dir.join("fake_handoff.cmd");
+    std::fs::write(
+        &script,
+        "@echo off\r\nsetlocal enabledelayedexpansion\r\necho fake_handoff ready\r\nif defined PANDORA_WORKER_ID echo WORKER_ID=%PANDORA_WORKER_ID%\r\n:loop\r\nset \"line=\"\r\nset /p \"line=> \"\r\nif defined line (\r\n  echo !line!\r\n  echo !line! | findstr /i \"handoff\" >nul 2>&1\r\n  if not errorlevel 1 (\r\n    if not exist \".pandora\" mkdir \".pandora\"\r\n    (\r\n      echo # Handoff\r\n      echo Tujuan: lanjutkan pekerjaan\r\n      echo Status: task berjalan\r\n    ) > \".pandora\\handoff.md\"\r\n  )\r\n)\r\ngoto loop\r\n",
+    )
+    .unwrap();
+    (
+        "cmd",
+        vec![
+            "/d".into(),
+            "/q".into(),
+            "/k".into(),
+            script.to_string_lossy().into_owned(),
+        ],
+    )
+}
+
+#[cfg(not(windows))]
+fn write_fake_handoff_script(agents_dir: &Path) -> (&'static str, Vec<String>) {
+    let script = agents_dir.join("fake_handoff.sh");
+    std::fs::write(
+        &script,
+        "#!/bin/sh\necho 'fake_handoff ready'\n[ -n \"$PANDORA_WORKER_ID\" ] && echo \"WORKER_ID=$PANDORA_WORKER_ID\"\nwhile printf '> '; IFS= read -r line; do\n  printf '%s\\n' \"$line\"\n  case \"$line\" in\n    *handoff*)\n      mkdir -p .pandora\n      printf '# Handoff\\nTujuan: lanjutkan pekerjaan\\nStatus: task berjalan\\n' > .pandora/handoff.md\n      ;;\n  esac\ndone\n",
     )
     .unwrap();
     ("sh", vec![script.to_string_lossy().into_owned()])
