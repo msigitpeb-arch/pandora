@@ -131,7 +131,16 @@
     </main>
 
     {#if workPage}
-      <RightPanel projectName={coreStore.activeProject?.name ?? null} />
+      <RightPanel
+        projectName={coreStore.activeProject?.name ?? null}
+        activeOrch={coreStore.activeOrch}
+        tasks={coreStore.model.tasks}
+        workers={coreStore.model.workers}
+        onOpenTask={(t) => {
+          if (t.workerId != null) coreStore.openWorker(t.workerId);
+          else coreStore.setPage('flow');
+        }}
+      />
     {/if}
   </div>
 

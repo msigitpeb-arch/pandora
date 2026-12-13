@@ -1,17 +1,77 @@
 <script lang="ts">
-  interface Props {
-    projectName: string | null;
-  }
+  import { coreCall, hasTauriRuntime } from '$lib/ipc/client';
+  import type { Orchestrator, TaskItem, WorkerRecord } from '$lib/stores/coreLogic';
+  import {
+    buildFileTreeRows,
+    buildOrchTaskRows,
+    visibleTreeRows,
+    type DiffEntry,
+    type PanelTaskRow
+  } from '$lib/stores/rightPanelLogic';
+  import RightPanelBody from './RightPanelBody.svelte';
 
-  let { projectName }: Props = $props();
+  let {
+    projectName,
+    activeOrch,
+    tasks,
+    workers,
+    onOpenTask
+  }: {
+    projectName: string | null;
+    activeOrch: Orchestrator | null;
+    tasks: TaskItem[];
+    workers: WorkerRecord[];
+    onOpenTask: (task: PanelTaskRow) => void;
+  } = $props();
 
   let tab = $state<'files' | 'changes' | 'tasks'>('files');
+  let files = $state<string[]>([]);
+  let diffs = $state<DiffEntry[]>([]);
+  let collapsed = $state<Record<string, boolean>>({});
+  let loading = $state(false);
+  let loadError = $state('');
 
   const tabs: { id: 'files' | 'changes' | 'tasks'; label: string }[] = [
     { id: 'files', label: 'Files' },
     { id: 'changes', label: 'Perubahan' },
     { id: 'tasks', label: 'Task' }
   ];
+
+  const treeRows = $derived(visibleTreeRows(buildFileTreeRows(files), collapsed));
+  const orchTasks = $derived(buildOrchTaskRows(tasks, workers, activeOrch?.id ?? null));
+
+  async function refreshWorktree(orch: Orchestrator | null) {
+    if (!orch || !orch.worktree_path || !hasTauriRuntime()) {
+      files = [];
+      diffs = [];
+      loadError = '';
+      return;
+    }
+    loading = true;
+    loadError = '';
+    try {
+      const [f, d] = await Promise.all([
+        coreCall<string[]>('worktree.files', { orchestrator_id: orch.id }),
+        coreCall<DiffEntry[]>('worktree.diff', { orchestrator_id: orch.id })
+      ]);
+      files = f;
+      diffs = d;
+    } catch (err) {
+      loadError = err instanceof Error ? err.message : String(err);
+    } finally {
+      loading = false;
+    }
+  }
+
+  $effect(() => {
+    const orch = activeOrch;
+    collapsed = {};
+    void refreshWorktree(orch);
+  });
+
+  function toggleDir(path: string) {
+    collapsed = { ...collapsed, [path]: !collapsed[path] };
+  }
 </script>
 
 <aside class="panel" aria-label="Panel project">
@@ -30,18 +90,38 @@
         </button>
       {/each}
     </div>
+    {#if activeOrch && tab !== 'tasks'}
+      <button
+        type="button"
+        class="refresh"
+        aria-label="Muat ulang worktree"
+        disabled={loading}
+        onclick={() => void refreshWorktree(activeOrch)}
+      >
+        ↻
+      </button>
+    {/if}
   </div>
+
   <div class="body">
-    <div class="project-title">{projectName ?? 'Belum ada project'}</div>
-    <p class="empty">
-      {#if tab === 'files'}
-        Daftar file worktree akan tampil di sini.
-      {:else if tab === 'changes'}
-        Perubahan git worktree akan tampil di sini.
-      {:else}
-        Daftar task orchestrator aktif akan tampil di sini.
-      {/if}
-    </p>
+    <div class="project-title">
+      {activeOrch
+        ? `${projectName ?? 'Project'} · O${activeOrch.number}`
+        : (projectName ?? 'Belum ada project')}
+    </div>
+    {#if loadError}
+      <p class="err" role="status">{loadError}</p>
+    {/if}
+    <RightPanelBody
+      {tab}
+      hasOrch={Boolean(activeOrch)}
+      {treeRows}
+      {collapsed}
+      {diffs}
+      {orchTasks}
+      onToggleDir={toggleDir}
+      {onOpenTask}
+    />
   </div>
 </aside>
 
@@ -54,15 +134,14 @@
     display: flex;
     flex-direction: column;
   }
-
   .header {
     height: var(--tabbar-h);
     display: flex;
     align-items: center;
+    gap: 6px;
     padding: 0 10px;
     border-bottom: 1px solid var(--line);
   }
-
   .seg {
     display: flex;
     background: var(--bg);
@@ -70,39 +149,45 @@
     border-radius: var(--radius-pill);
     padding: 3px;
   }
-
   .seg-btn {
     height: 26px;
-    padding: 0 11px;
-    border: none;
+    padding: 0 10px;
     border-radius: var(--radius-pill);
     font-size: 12px;
-    font-family: inherit;
-    background: transparent;
     color: var(--muted);
   }
-
   .seg-btn.active {
     background: var(--text);
     color: var(--accent-ink);
   }
-
+  .refresh {
+    margin-left: auto;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .refresh:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
   .body {
+    flex: 1;
+    overflow: auto;
     padding: var(--space-3) 14px;
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
     font-size: 13px;
   }
-
   .project-title {
     font-weight: 600;
     color: var(--text);
   }
-
-  .empty {
+  .err {
     margin: 0;
-    color: var(--faint);
-    font-size: 12.5px;
+    color: var(--red);
+    font-size: 12px;
   }
 </style>

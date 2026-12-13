@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **2.9 Panel kanan** (`todo`).
+- **Tiket aktif:** **2.10 Skills, Agent, Pengaturan** (`doing`).
 - **Branch:** `fase/2-ui` (dibuat dari `fase/1-backend`).
-- **Langkah berikutnya:** Mulai tiket 2.9 Panel kanan: `rightPanelLogic.ts` + test dan `RightPanel.svelte` (`Files` pohon worktree aktif, `Perubahan` diff git dengan `+`/`−`, `Task` orchestrator aktif).
+- **Langkah berikutnya:** Bangun `settingsLogic.ts` + test, `SkillsView.svelte`, `AgentsView.svelte`, dan `SettingsView.svelte` lalu hubungkan ke `+page.svelte`.
 - **Catatan fase 1:** Fase 1 selesai di `fase/1-backend` (`0434da8`, 159 test). Belum di-merge ke `main`.
 
 ## Status tiket
@@ -42,8 +42,8 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 2.6 | Workflow (kanban) | done | (commit ini) | 2026-12-14 |
 | 2.7 | Beranda dan Notifikasi | done | (commit ini) | 2026-12-14 |
 | 2.8 | Panel "Lompat ke" | done | (commit ini) | 2026-12-14 |
-| 2.9 | Panel kanan | todo | | |
-| 2.10 | Skills, Agent, Pengaturan | todo | | |
+| 2.9 | Panel kanan | done | (commit ini) | 2026-12-14 |
+| 2.10 | Skills, Agent, Pengaturan | doing | | 2026-12-14 |
 | 3.1 | Alur end to end | todo | | |
 | 3.2 | Agent gelombang 2 | todo | | |
 | 3.3 | Resume dan pemulihan | todo | | |
@@ -65,6 +65,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-14, Antigravity, 2.9 selesai: `RightPanel` + `RightPanelBody` (`Files`, `Perubahan`, `Task` dengan `worktree.files`/`worktree.diff`), `rightPanelLogic.ts` (23 test Vitest), verify OK.
 - 2026-12-14, Antigravity, 2.8 selesai: `JumpPalette` + `JumpPaletteRow` (`Ctrl K` & Cari sidebar, filter `Tab`, `↑↓`/`Enter`/`Esc`), `paletteLogic.ts` (21 test Vitest), verify OK.
 - 2026-12-14, Antigravity, 2.7 selesai: `HomeView` (`DitherTitle`) + `HomeLists`, `NotifView` (`Semua`/`Butuh aksi`), `homeLogic.ts` + `notifyOsIfBlurred` (19 test Vitest), reset `:where(button)` di `base.css`, verify OK.
 - 2026-12-14, Antigravity, 2.6 selesai: `WorkflowView`, `WorkflowColumn` (4 kolom + `Needs you`), `NewTaskDialog`, `workflowLogic.ts` (17 test Vitest), `createTask`/`dispatchTask`/`setTaskStatus`, verify OK.
