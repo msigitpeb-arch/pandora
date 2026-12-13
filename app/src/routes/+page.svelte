@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import AddProjectDialog from '$lib/components/AddProjectDialog.svelte';
   import HomeView from '$lib/components/HomeView.svelte';
+  import JumpPalette from '$lib/components/JumpPalette.svelte';
   import NewOrchDialog from '$lib/components/NewOrchDialog.svelte';
   import NotifView from '$lib/components/NotifView.svelte';
   import RailNav from '$lib/components/RailNav.svelte';
@@ -29,7 +30,7 @@
 
   let newOrchOpen = $state(false);
   let addProjectOpen = $state(false);
-  let searchHint = $state('');
+  let paletteOpen = $state(false);
 
   const activeMeta = $derived(pageMeta[coreStore.page]);
   const workPage = $derived(coreStore.page === 'chat' || coreStore.page === 'worker');
@@ -53,7 +54,7 @@
   }
 
   function handleSearchTrigger() {
-    searchHint = 'Panel "Lompat ke" (Ctrl K) akan hadir di tiket 2.8.';
+    paletteOpen = !paletteOpen;
   }
 
   onMount(() => {
@@ -122,9 +123,6 @@
         <div class="empty-page">
           <h1>{activeMeta.title}</h1>
           <p class="subtitle">{activeMeta.subtitle}</p>
-          {#if searchHint}
-            <p class="hint" role="status">{searchHint}</p>
-          {/if}
           {#if coreStore.model.error}
             <p class="error" role="status">{coreStore.model.error}</p>
           {/if}
@@ -161,6 +159,8 @@
     onClose={() => (addProjectOpen = false)}
     onAdd={(path, name) => coreStore.addProject(path, name)}
   />
+
+  <JumpPalette open={paletteOpen} onClose={() => (paletteOpen = false)} />
 </div>
 
 <style>
@@ -201,12 +201,6 @@
   .subtitle {
     margin: 0;
     color: var(--muted);
-  }
-  .hint {
-    margin: var(--space-2) 0 0;
-    color: var(--muted);
-    font-family: var(--font-mono);
-    font-size: 12px;
   }
   .error {
     margin: var(--space-2) 0 0;
