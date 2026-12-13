@@ -87,40 +87,59 @@ async fn handle_orch_create(state: &CoreState, req: &Request) -> Response {
         Ok(p) => p,
         Err(resp) => return resp,
     };
-    let store = Arc::clone(&state.store);
-    let data_dir = state.data_dir.clone();
-    let created = tokio::task::spawn_blocking(move || {
-        ProjectService::new(&store, &data_dir).create_orchestrator(
-            p.project_id,
-            &p.agent,
-            &p.title,
-            p.base.as_deref(),
-        )
-    })
-    .await;
-    let mut orch = match created {
-        Ok(Ok(o)) => o,
-        Ok(Err(err)) => return map_core_error(req.id, err),
-        Err(err) => return invalid_resp(req.id, err.to_string()),
+    let mut orch = match create_orch_record(state, &p).await {
+        Ok(o) => o,
+        Err(err) => return map_core_error(req.id, err),
     };
     if p.start {
-        match start_orchestrator_with(
-            &state.store,
-            &state.registry,
-            &state.pty,
-            &state.status,
-            &state.chat,
-            &state.wake,
-            orch.id,
-            StartOrchOptions::default(),
-        )
-        .await
-        {
+        match start_orchestrator_from_state(state, orch.id, StartOrchOptions::default()).await {
             Ok(pane_id) => orch.pane_id = Some(pane_id as i64),
             Err(err) => return map_core_error(req.id, err),
         }
     }
     to_json_resp(req.id, Ok(orch))
+}
+
+async fn create_orch_record(
+    state: &CoreState,
+    p: &CreateOrchParams,
+) -> Result<crate::store::orchestrator::Orchestrator, CoreError> {
+    let store = Arc::clone(&state.store);
+    let data_dir = state.data_dir.clone();
+    let (project_id, agent, title, base) = (
+        p.project_id,
+        p.agent.clone(),
+        p.title.clone(),
+        p.base.clone(),
+    );
+    tokio::task::spawn_blocking(move || {
+        ProjectService::new(&store, &data_dir).create_orchestrator(
+            project_id,
+            &agent,
+            &title,
+            base.as_deref(),
+        )
+    })
+    .await
+    .map_err(|e| CoreError::Invalid(e.to_string()))?
+}
+
+async fn start_orchestrator_from_state(
+    state: &CoreState,
+    orchestrator_id: i64,
+    opts: StartOrchOptions,
+) -> Result<u64, CoreError> {
+    start_orchestrator_with(
+        &state.store,
+        &state.registry,
+        &state.pty,
+        &state.status,
+        &state.chat,
+        &state.wake,
+        orchestrator_id,
+        opts,
+    )
+    .await
 }
 
 async fn handle_orch_start(state: &CoreState, req: &Request) -> Response {
@@ -140,18 +159,7 @@ async fn handle_orch_start(state: &CoreState, req: &Request) -> Response {
         cols,
         rows,
     };
-    match start_orchestrator_with(
-        &state.store,
-        &state.registry,
-        &state.pty,
-        &state.status,
-        &state.chat,
-        &state.wake,
-        params.orchestrator_id,
-        opts,
-    )
-    .await
-    {
+    match start_orchestrator_from_state(state, params.orchestrator_id, opts).await {
         Ok(pane_id) => Response::ok(req.id, json!({ "pane_id": pane_id })),
         Err(err) => map_core_error(req.id, err),
     }
@@ -168,34 +176,45 @@ pub(crate) async fn start_orchestrator_with(
     orchestrator_id: i64,
     opts: StartOrchOptions,
 ) -> Result<u64, CoreError> {
+    let cfg = build_orch_start_config(store, pty, orchestrator_id, opts)?;
+    let pane_id = start_agent_pane(registry, pty, status, chat, cfg).await?;
+    store.set_orchestrator_pane(orchestrator_id, Some(pane_id as i64))?;
+    wake.register_pane(orchestrator_id, pane_id);
+    Ok(pane_id)
+}
+
+fn build_orch_start_config(
+    store: &Store,
+    pty: &PtyManager,
+    orchestrator_id: i64,
+    opts: StartOrchOptions,
+) -> Result<AgentStartConfig, CoreError> {
     let orch = store
         .get_orchestrator(orchestrator_id)?
         .ok_or_else(|| CoreError::Invalid(format!("no such orchestrator: {orchestrator_id}")))?;
-    if let Some(pid) = orch.pane_id.and_then(|id| u64::try_from(id).ok()) {
-        if !pty.is_exited(pid).unwrap_or(true) {
-            return Err(CoreError::Invalid("orchestrator already running".into()));
-        }
+    let running = orch
+        .pane_id
+        .and_then(|id| u64::try_from(id).ok())
+        .is_some_and(|pid| !pty.is_exited(pid).unwrap_or(true));
+    if running {
+        return Err(CoreError::Invalid("orchestrator already running".into()));
     }
     let cwd = orch
         .worktree_path
         .map(PathBuf::from)
         .ok_or_else(|| CoreError::Invalid("orchestrator has no worktree".into()))?;
     let (cols, rows, launch_opts) = opts.normalized();
-    let mut env_overrides = BTreeMap::new();
-    env_overrides.insert("PANDORA_ORCH_ID".into(), orch.id.to_string());
-    env_overrides.insert("PANDORA_ROLE".into(), "orchestrator".into());
-    let cfg = AgentStartConfig {
+    Ok(AgentStartConfig {
         agent: orch.agent,
         cwd,
         opts: launch_opts,
         cols,
         rows,
-        env_overrides,
-    };
-    let pane_id = start_agent_pane(registry, pty, status, chat, cfg).await?;
-    store.set_orchestrator_pane(orch.id, Some(pane_id as i64))?;
-    wake.register_pane(orch.id, pane_id);
-    Ok(pane_id)
+        env_overrides: BTreeMap::from([
+            ("PANDORA_ORCH_ID".into(), orch.id.to_string()),
+            ("PANDORA_ROLE".into(), "orchestrator".into()),
+        ]),
+    })
 }
 
 pub(super) fn parse_params<T: DeserializeOwned>(req: &Request) -> Result<T, Response> {

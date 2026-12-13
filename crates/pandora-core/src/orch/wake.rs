@@ -221,7 +221,8 @@ fn try_wake(
     if !policy.should_wake(unread, true) {
         return;
     }
-    let text = format!("Pandora: {unread} pesan baru dari worker. Baca dengan: pandora inbox");
+    let text =
+        format!("Pandora: {unread} pesan baru dari worker. Baca dengan: pandora inbox check");
     if prompt::write_prompt_now(pty, pane_id, &text).is_ok() {
         policy.mark_woken();
     }

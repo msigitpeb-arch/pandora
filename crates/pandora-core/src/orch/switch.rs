@@ -67,6 +67,7 @@ struct SwitchJob {
     worktree: PathBuf,
     timeout: Duration,
     cancel_rx: watch::Receiver<bool>,
+    ready_rx: watch::Receiver<bool>,
 }
 
 pub async fn switch_agent(
@@ -98,7 +99,7 @@ pub async fn switch_agent(
         .map(PathBuf::from)
         .ok_or_else(|| CoreError::Invalid("orchestrator has no worktree".into()))?;
     ensure_pandora_excluded(&worktree)?;
-    let cancel_rx = state.handoffs.try_begin(orch.id)?;
+    let (cancel_rx, ready_rx) = state.handoffs.try_begin(orch.id)?;
     let empty = handoff::is_chat_empty(state, &orch);
     let job = SwitchJob {
         ctx: SwitchCtx::from_state(state),
@@ -109,6 +110,7 @@ pub async fn switch_agent(
         worktree,
         timeout: Duration::from_secs(timeout_secs),
         cancel_rx,
+        ready_rx,
     };
     spawn_background_switch(job, empty);
     Ok(SwitchState::Started)
@@ -159,7 +161,14 @@ async fn run_handoff_switch(mut job: SwitchJob) {
         return;
     }
     let handoff_file = job.worktree.join(".pandora").join("handoff.md");
-    match wait_for_stable_handoff(&handoff_file, started_at, job.timeout, &mut job.cancel_rx).await
+    match wait_for_stable_handoff(
+        &handoff_file,
+        started_at,
+        job.timeout,
+        &mut job.cancel_rx,
+        &mut job.ready_rx,
+    )
+    .await
     {
         HandoffWaitOutcome::Ready => {
             let _ = finish_switch(&job, false).await;

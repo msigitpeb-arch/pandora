@@ -17,7 +17,7 @@ use crate::store::Store;
 use crate::CoreError;
 
 const WORKER_HELP: &str =
-    "Laporkan progres atau hasil lewat: pandora msg <status|worker_done|question|escalation> \"<teks>\"";
+    "Laporkan progres atau hasil lewat: pandora worker <status|done|ask|escalate> \"<teks>\"";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct DispatchResult {
@@ -232,7 +232,7 @@ fn worker_env(orch_id: i64, worker_id: i64, task_id: i64) -> BTreeMap<String, St
 }
 
 fn format_task_prompt(title: &str, spec: &str) -> String {
-    let closing = "Kalau selesai, jalankan: pandora msg worker_done \"<ringkasan>\"";
+    let closing = "Kalau selesai, jalankan: pandora worker done \"<ringkasan>\". Jika ada pertanyaan, jalankan: pandora worker ask \"<pertanyaan>\"";
     if spec.trim().is_empty() {
         format!("{title}\n\n{closing}")
     } else {

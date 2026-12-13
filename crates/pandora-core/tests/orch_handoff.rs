@@ -303,5 +303,10 @@ async fn handoff_cancel_and_concurrent_switch_rejected() {
     assert_eq!(failed.data["reason"], "cancelled");
     assert!(!h.state.pty().is_exited(old_pane).unwrap_or(true));
 
+    let no_handoff = h
+        .call("orch.handoff_ready", json!({ "orchestrator_id": orch_id }))
+        .await;
+    assert!(no_handoff.error.is_some());
+
     let _ = h.state.pty().kill_all();
 }

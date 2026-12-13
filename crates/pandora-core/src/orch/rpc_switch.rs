@@ -23,6 +23,7 @@ pub(super) async fn dispatch(state: &CoreState, req: &Request) -> Option<Respons
     let resp = match req.method.as_str() {
         "orch.switch_agent" => handle_orch_switch_agent(state, req).await,
         "orch.switch_cancel" => handle_orch_switch_cancel(state, req),
+        "orch.handoff_ready" => handle_orch_handoff_ready(state, req),
         "orch.history" => handle_orch_history(state, req),
         _ => return None,
     };
@@ -47,6 +48,17 @@ fn handle_orch_switch_cancel(state: &CoreState, req: &Request) -> Response {
         Err(resp) => return resp,
     };
     match state.handoffs.cancel(p.orchestrator_id) {
+        Ok(()) => Response::ok(req.id, json!({ "ok": true })),
+        Err(err) => map_core_error(req.id, err),
+    }
+}
+
+fn handle_orch_handoff_ready(state: &CoreState, req: &Request) -> Response {
+    let p: OrchIdParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    match state.handoffs.mark_ready(p.orchestrator_id) {
         Ok(()) => Response::ok(req.id, json!({ "ok": true })),
         Err(err) => map_core_error(req.id, err),
     }

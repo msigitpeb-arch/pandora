@@ -14,6 +14,7 @@ use crate::CoreError;
 #[derive(Deserialize)]
 struct AddProjectParams {
     path: PathBuf,
+    name: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -83,7 +84,7 @@ async fn handle_add(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Respo
         Err(resp) => return resp,
     };
     run_service(store, data_dir, req.id, move |svc| {
-        let project = svc.add_project(&params.path)?;
+        let project = svc.add_project_with_name(&params.path, params.name.as_deref())?;
         serde_json::to_value(project).map_err(|e| CoreError::Invalid(e.to_string()))
     })
     .await
