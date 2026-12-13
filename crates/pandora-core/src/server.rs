@@ -11,9 +11,10 @@ use serde_json::json;
 use tokio::sync::{broadcast, mpsc, watch};
 use tokio::task::JoinHandle;
 
+use crate::agents::Registry;
 use crate::pty::PtyManager;
 use crate::store::Store;
-use crate::{rpc_kv, rpc_pane, rpc_project, CoreError};
+use crate::{rpc_agent, rpc_kv, rpc_pane, rpc_project, CoreError};
 
 const OUTBOUND_QUEUE_CAP: usize = 256;
 
@@ -30,6 +31,7 @@ pub struct CoreState {
     shutdown: watch::Sender<Option<Exit>>,
     pty: PtyManager,
     store: Arc<Store>,
+    registry: Arc<Registry>,
     data_dir: PathBuf,
 }
 
@@ -39,6 +41,7 @@ impl CoreState {
         shutdown: watch::Sender<Option<Exit>>,
         pty: PtyManager,
         store: Arc<Store>,
+        registry: Arc<Registry>,
         data_dir: PathBuf,
     ) -> Self {
         Self {
@@ -48,6 +51,7 @@ impl CoreState {
             shutdown,
             pty,
             store,
+            registry,
             data_dir,
         }
     }
@@ -176,6 +180,11 @@ async fn dispatch_request(
     attached: &mut HashMap<u64, JoinHandle<()>>,
 ) -> bool {
     if let Some(keep_going) =
+        rpc_agent::dispatch(&state.registry, &state.pty, &state.store, req, out_tx).await
+    {
+        return keep_going;
+    }
+    if let Some(keep_going) =
         rpc_pane::dispatch(&state.pty, &state.store, req, out_tx, attached).await
     {
         return keep_going;
@@ -241,7 +250,8 @@ mod tests {
         let (shutdown, _) = watch::channel(None);
         let pty = PtyManager::new(events.clone());
         let store = Arc::new(Store::open_in_memory().unwrap());
-        CoreState::new(events, shutdown, pty, store, std::env::temp_dir())
+        let registry = Arc::new(Registry::builtin().unwrap());
+        CoreState::new(events, shutdown, pty, store, registry, std::env::temp_dir())
     }
 
     #[test]

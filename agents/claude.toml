@@ -1,0 +1,32 @@
+id = "claude"
+name = "Claude Code"
+binary = "claude"
+version_args = ["--version"]
+version_pattern = "Claude Code"
+default_args = []
+verified = true
+notes = ""
+
+[model]
+flag = "--model"
+
+[effort]
+flag = "--effort"
+values = ["low", "medium", "high", "xhigh", "max"]
+
+[bypass]
+args = ["--dangerously-skip-permissions"]
+
+[resume]
+last = ["--continue"]
+by_id = ["--resume", "{id}"]
+
+[skills]
+user_dir = "~/.claude/skills"
+project_dir = ".claude/skills"
+format = "skill-md"
+
+[status]
+working = []
+blocked = []
+idle = []

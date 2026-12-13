@@ -1,0 +1,27 @@
+id = "codex"
+name = "Codex"
+binary = "codex"
+version_args = ["--version"]
+version_pattern = "codex"
+default_args = []
+verified = false
+notes = "codex tidak terpasang di mesin dev; flag model/effort dari docs, belum dicek"
+
+[model]
+flag = "--model"
+
+[effort]
+args = ["-c", "model_reasoning_effort={value}"]
+values = ["minimal", "low", "medium", "high"]
+
+[bypass]
+args = ["--dangerously-bypass-approvals-and-sandbox"]
+
+[resume]
+last = ["resume", "--last"]
+by_id = ["resume", "{id}"]
+
+[status]
+working = []
+blocked = []
+idle = []

@@ -1,0 +1,27 @@
+id = "agy"
+name = "Antigravity"
+binary = "agy"
+version_args = ["--version"]
+version_pattern = '^\d+\.\d+\.\d+'
+default_args = []
+verified = true
+notes = "path [skills] belum terverifikasi"
+
+[model]
+flag = "--model"
+
+[effort]
+flag = "--effort"
+values = ["none", "low", "medium", "high", "xhigh", "max"]
+
+[bypass]
+args = ["--dangerously-skip-permissions"]
+
+[resume]
+last = ["--continue"]
+by_id = ["--conversation", "{id}"]
+
+[status]
+working = []
+blocked = []
+idle = []
