@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **2.6 Workflow (kanban)** (`todo`).
+- **Tiket aktif:** **2.7 Beranda dan Notifikasi** (`todo`).
 - **Branch:** `fase/2-ui` (dibuat dari `fase/1-backend`).
-- **Langkah berikutnya:** Mulai tiket 2.6 Workflow (kanban): `workflowLogic.ts` + test, `WorkflowView.svelte`, `WorkflowColumn.svelte`, `NewTaskDialog.svelte`, filter orchestrator, dan aksi `Mulai`/`Setujui`/`Revisi`/`Buka`.
+- **Langkah berikutnya:** Mulai tiket 2.7 Beranda dan Notifikasi: `homeLogic.ts` + test, `HomeView.svelte`, `NotifView.svelte`, serta notifikasi OS saat app tidak fokus.
 - **Catatan fase 1:** Fase 1 selesai di `fase/1-backend` (`0434da8`, 159 test). Belum di-merge ke `main`.
 
 ## Status tiket
@@ -39,7 +39,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 2.3 | Terminal dan tab | done | (commit ini) | 2026-12-14 |
 | 2.4 | Chat orchestrator | done | (commit ini) | 2026-12-14 |
 | 2.5 | Composer | done | (commit ini) | 2026-12-14 |
-| 2.6 | Workflow (kanban) | todo | | |
+| 2.6 | Workflow (kanban) | done | (commit ini) | 2026-12-14 |
 | 2.7 | Beranda dan Notifikasi | todo | | |
 | 2.8 | Panel "Lompat ke" | todo | | |
 | 2.9 | Panel kanan | todo | | |
@@ -65,6 +65,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-14, Antigravity, 2.6 selesai: `WorkflowView`, `WorkflowColumn` (4 kolom + `Needs you`), `NewTaskDialog`, `workflowLogic.ts` (17 test Vitest), `createTask`/`dispatchTask`/`setTaskStatus`, verify OK.
 - 2026-12-14, Antigravity, 2.5 selesai: `Composer` + `ComposerPopovers` (`@`/`/`, ganti agent) + `ComposerToolbar` + `AttachDialog` (`allow_sensitive`) + `HandoffCard`, `composerLogic.ts` (15 test Vitest), verify OK.
 - 2026-12-14, Antigravity, 2.4 selesai: `DotField` + `DitherTitle` (`dither.ts`), `ChatEmpty`, `ChatThread` (bubble/tool/agent + salin/ulang), `ChatView` + bar izin, `chat.svelte.ts`, `WorkspaceMain`, 13 test Vitest, verify OK.
 - 2026-12-14, Antigravity, 2.3 selesai: `@xterm/xterm` WebGL/DOM fallback (`renderer.ts`), `XtermPane` batch rAF + attach/detach/resize, `TabBar`, `WorkerView` strip 36px, `OrchTerminalView`, 10 test Vitest, verify OK.

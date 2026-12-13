@@ -276,6 +276,27 @@ class CoreStore {
     await this.refreshSnapshot();
   }
 
+  async createTask(orchestratorId: number, title: string, spec: string, agent: string | null) {
+    const task = await coreCall<TaskItem>('task.create', {
+      orchestrator_id: orchestratorId,
+      title,
+      spec,
+      agent
+    });
+    await this.refreshSnapshot();
+    return task;
+  }
+
+  async dispatchTask(taskId: number, agent: string | null = null) {
+    await coreCall('task.dispatch', { task_id: taskId, agent });
+    await this.refreshSnapshot();
+  }
+
+  async setTaskStatus(taskId: number, status: string) {
+    await coreCall('task.set_status', { task_id: taskId, status });
+    await this.refreshSnapshot();
+  }
+
   async restartCore() {
     this.model = { ...this.model, connection: 'restarting', error: '' };
     try {
