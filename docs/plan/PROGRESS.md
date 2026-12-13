@@ -6,10 +6,10 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** belum ada. Berikutnya: **0.1 Kerangka repo dan CI**.
-- **Branch:** `main` (fase 0 akan memakai `fase/0-fondasi`).
-- **Langkah berikutnya:** buat branch `fase/0-fondasi`, salin `TICKET_TEMPLATE.md` ke `tickets/0.1.md`, kerjakan langkah pertama tiket 0.1.
-- **Yang perlu diketahui:** belum ada kode. Acuan UI di `design/mockup` (v7.2) dan `DESIGN.md`.
+- **Tiket aktif:** **0.1 Kerangka repo dan CI** (doing). Detail di `tickets/0.1.md`.
+- **Branch:** `fase/0-fondasi`.
+- **Langkah berikutnya:** lihat "Titik jeda" di `tickets/0.1.md`.
+- **Yang perlu diketahui:** fase 0 dikerjakan mode e2g (Claude orchestrator, agy menulis kode). Fase 1–3 memakai `docs/plan/AGY.md`.
 
 ## Status tiket
 
@@ -17,7 +17,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 
 | Tiket | Judul | Status | Commit terakhir | Tanggal |
 |---|---|---|---|---|
-| 0.1 | Kerangka repo dan CI | todo | | |
+| 0.1 | Kerangka repo dan CI | doing | | |
 | 0.2 | Spike 10 pane terminal | todo | | |
 | 1.1 | Protokol IPC | todo | | |
 | 1.2 | Siklus hidup core | todo | | |
@@ -61,5 +61,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 ## Log
 
 Terbaru di atas. Satu baris per sesi kerja: tanggal, agent, tiket, apa yang selesai, di mana berhenti.
+
+- 2026-12-13, Claude Code + agy, 0.1: branch `fase/0-fondasi` dibuat, AGY.md ditulis, 0.1 diserahkan ke agy.
 
 - 2026-12-13, Claude Code, plan: PLAN.md, PROGRESS.md, template tiket, dan aturan jeda ditulis. Belum ada tiket dimulai.
