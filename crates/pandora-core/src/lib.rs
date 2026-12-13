@@ -18,8 +18,10 @@ pub mod lock;
 pub mod log;
 pub mod paths;
 pub mod pty;
+pub mod rpc_kv;
 pub mod rpc_pane;
 pub mod server;
+pub mod store;
 pub mod watch;
 
 pub use server::Exit;
@@ -38,6 +40,14 @@ pub enum CoreError {
     Pty(String),
     #[error("no such pane: {0}")]
     NoSuchPane(u64),
+    #[error("store error: {0}")]
+    Store(String),
+}
+
+impl From<rusqlite::Error> for CoreError {
+    fn from(err: rusqlite::Error) -> Self {
+        Self::Store(err.to_string())
+    }
 }
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -47,17 +57,21 @@ pub struct RunOptions {
 
 pub async fn run(opts: RunOptions) -> Result<Exit, CoreError> {
     let data_dir = paths::data_dir()?;
+    let db_path = data_dir.join("pandora.db");
     let _lock = acquire_lock(data_dir, opts.after_restart).await?;
+    let store = Arc::new(store::Store::open(&db_path)?);
+    let _ = store.mark_running_panes_exited()?;
     let initial_env = env::fresh_env()?;
     let listener = listen(&default_endpoint()?).await?;
 
     let (events_tx, _) = broadcast::channel(64);
     let (shutdown_tx, shutdown_rx) = tokio_watch::channel(None);
-    let pty = pty::PtyManager::new(events_tx.clone());
+    let pty = pty::PtyManager::with_store(events_tx.clone(), Arc::clone(&store))?;
     let state = Arc::new(server::CoreState::new(
         events_tx.clone(),
         shutdown_tx.clone(),
         pty.clone(),
+        store,
     ));
 
     let watcher = tokio::spawn(watch::run(initial_env, events_tx, shutdown_rx.clone()));

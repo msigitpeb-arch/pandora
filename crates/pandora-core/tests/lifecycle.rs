@@ -293,3 +293,93 @@ async fn pane_ipc_spawn_attach_list_and_unknown_id() {
     drop(conn);
     assert_eq!(core.wait_exit(Duration::from_secs(5)), Some(0));
 }
+
+async fn connect_after_restart(endpoint: &str, timeout: Duration) -> Connection {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if let Ok(mut c) = connect(endpoint).await {
+            if c.send(&Message::Request(Request::new(900, "ping", json!({}))))
+                .await
+                .is_ok()
+            {
+                if let Ok(Some(Message::Response(r))) = c.recv().await {
+                    if r.result == Some(json!({ "pong": true })) {
+                        return c;
+                    }
+                }
+            }
+        }
+        assert!(Instant::now() < deadline, "restarted core did not respond");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+#[tokio::test]
+async fn restart_persists_layout_and_exited_panes() {
+    let env = TestEnv::new("persist");
+    let mut first = ChildGuard::new(env.spawn_core());
+    let mut conn = connect_retry(&env.endpoint, Duration::from_secs(5)).await;
+
+    let shell = if cfg!(windows) { "cmd.exe" } else { "sh" };
+    let spawn1 = rpc_params(
+        &mut conn,
+        1,
+        "pane.spawn",
+        json!({ "command": shell, "args": [] }),
+    )
+    .await;
+    let old_id = spawn1.result.unwrap()["id"].as_u64().unwrap();
+
+    let layout_data = json!({ "panes": [old_id] });
+    let set_layout = rpc_params(
+        &mut conn,
+        2,
+        "layout.set",
+        json!({ "name": "main", "data": layout_data }),
+    )
+    .await;
+    assert_eq!(set_layout.result, Some(json!({ "ok": true })));
+
+    let set_setting = rpc_params(
+        &mut conn,
+        3,
+        "setting.set",
+        json!({ "key": "theme", "value": "dark" }),
+    )
+    .await;
+    assert_eq!(set_setting.result, Some(json!({ "ok": true })));
+
+    let restart = rpc(&mut conn, 4, "restart").await;
+    assert_eq!(restart.result, Some(json!({ "ok": true })));
+    drop(conn);
+    assert_eq!(first.wait_exit(Duration::from_secs(5)), Some(0));
+
+    let mut conn2 = connect_after_restart(&env.endpoint, Duration::from_secs(10)).await;
+
+    let get_layout = rpc_params(&mut conn2, 5, "layout.get", json!({ "name": "main" })).await;
+    assert_eq!(get_layout.result, Some(json!({ "data": layout_data })));
+
+    let get_setting = rpc_params(&mut conn2, 6, "setting.get", json!({ "key": "theme" })).await;
+    assert_eq!(get_setting.result, Some(json!({ "value": "dark" })));
+
+    let list = rpc(&mut conn2, 7, "pane.list").await.result.unwrap();
+    let panes = list.as_array().unwrap();
+    let old_pane = panes
+        .iter()
+        .find(|p| p["id"].as_u64() == Some(old_id))
+        .expect("old pane missing after restart");
+    assert!(old_pane["status"].get("exited").is_some());
+
+    let spawn2 = rpc_params(
+        &mut conn2,
+        8,
+        "pane.spawn",
+        json!({ "command": shell, "args": [] }),
+    )
+    .await;
+    let new_id = spawn2.result.unwrap()["id"].as_u64().unwrap();
+    assert!(new_id > old_id);
+
+    let shutdown = rpc(&mut conn2, 9, "shutdown").await;
+    assert_eq!(shutdown.result, Some(json!({ "ok": true })));
+}
