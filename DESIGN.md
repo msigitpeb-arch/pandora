@@ -5,7 +5,7 @@ Gaya visual Pandora. Diturunkan dari tampilan MIRA v2 ("switch v2"): hangat, ham
 ## 1. Prinsip
 
 - **Monokrom hangat.** Hampir semua UI memakai abu-abu hangat. Aksen adalah off-white yang sama dengan teks.
-- **Oranye hanya di logo dan seni** (titik latar di keadaan kosong). Tidak pernah di tombol, badge, atau teks.
+- **Oranye hanya di logo.** Tidak pernah di tombol, badge, teks, atau latar.
 - **Warna status redup dan pastel**, selalu bersama label teks. Warna tidak boleh jadi satu-satunya penanda.
 - **Jawaban agent sebagai teks biasa**, pertanyaan user sebagai gelembung.
 - **Tanpa kaca dan blur**, tanpa gradien di UI, bayangan hanya untuk popover dan toast.
@@ -39,7 +39,7 @@ Gaya visual Pandora. Diturunkan dari tampilan MIRA v2 ("switch v2"): hangat, ham
   --diff-add: #a7d3a1;
   --diff-del: #e8a898;
 
-  --brand-orange: #ff6b2c; /* logo dan seni saja */
+  --brand-orange: #ff6b2c; /* logo saja */
 }
 ```
 
@@ -97,21 +97,24 @@ Badge memakai tint gelap dari warnanya sendiri, tidak pernah isi penuh.
 - **Kanban:** kolom latar `--side`, border `--line`, radius 16px. Kartu latar `--raised`, radius 14px, padding 12px. Baris terakhir output dalam mono `--faint`.
 - **Tab segmen:** pill. Yang terpilih dibalik: latar `--text`, teks `--bg`.
 - **Terminal:** latar `--side`, border `--line`, radius 10px, teks `--text-body`.
-- **Keadaan kosong:** seni dithering, judul pendek, satu kalimat, lalu 2–4 chip saran tinggi 44px.
+- **Keadaan kosong:** judul dithering di atas medan titik, satu kalimat, lalu 2–4 chip saran tinggi 44px.
 - **Popover:** 280px, radius 14px, latar `--raised`, bayangan popover.
 
-## 6a. Seni dithering
+## 6a. Latar titik dan judul dithering
 
-Satu-satunya tempat warna oranye. Dipakai hanya di dua tempat: hero Beranda (cakrawala/planet terbit di kanan) dan keadaan kosong orchestrator (bola). Tidak di halaman kerja lain.
+Diambil dari tampilan MIRA v2. Monokrom: titik off-white di atas `--bg`, tanpa oranye.
 
-- Digambar di `<canvas>` dengan `image-rendering: pixelated`, bukan gambar.
-- Bentuk dasar: bola dengan cahaya dari kiri atas plus halo yang memudar.
-- Kuantisasi 4 tingkat dengan matriks Bayer 4×4 (ordered dithering).
-- Piksel 3px dengan celah 1px, jadi terlihat sebagai grid titik.
-- Palet bertingkat dari gelap ke terang: `rgba(255,77,94,.45)`, `rgba(255,107,44,.85)`, `#ffa94d`, `#ffd166`. Latar tetap `--bg`.
-- Beberapa titik acak di halo sebagai "bintang".
-- Statis. Kalau dianimasikan, hanya pelan dan berhenti saat `prefers-reduced-motion`.
-- Teks tidak pernah ditaruh di atas bagian terang seni.
+- **Medan titik:** `<canvas>` di belakang area tengah (semua halaman), `pointer-events: none`. Konten di atasnya (`z-index` lebih tinggi). Bar tab memakai `rgba(10,10,9,.86)` supaya titik tidak mengganggu.
+  - Grid 6px, titik 1.6px, warna `rgba(237,235,229,.2–.54)`.
+  - Kepadatan dari value noise dua skala (≈210px dan ≈70px) plus sedikit acak, lalu matriks Bayer 4×4. Hasilnya gumpalan titik dengan area kosong di antaranya.
+  - Digambar ulang saat ukuran berubah (`ResizeObserver`), statis selain itu.
+- **Judul dithering:** hanya untuk judul besar di Beranda dan keadaan kosong orchestrator. Teks Geist 700 dengan tracking rapat digambar ke canvas lalu disampel per 3px jadi titik 2.6px. Selalu ada `<h1>` asli yang tersembunyi secara visual untuk pembaca layar.
+- Kartu, terminal, dan panel tetap punya latar padat, jadi teks isi tidak pernah di atas titik.
+
+## 6b. Sidebar bisa diperkecil
+
+- Lebar penuh 280px, mode kecil 56px. Tombol ikon panel (`aria-label` "Perkecil sidebar" / "Lebarkan sidebar") di samping kotak cari dan di atas mode kecil.
+- Mode kecil menampilkan tiap workspace sebagai tombol 38px berisi kode pendek (`Or`, `T1`, …) dengan titik status di pojok, nama lengkap di `title` dan `aria-label`.
 
 ## 7. Aksesibilitas
 
