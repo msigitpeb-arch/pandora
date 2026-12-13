@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** belum ada. Berikutnya: **2.2 Sidebar**.
+- **Tiket aktif:** **2.2 Sidebar** (`doing`).
 - **Branch:** `fase/2-ui` (dibuat dari `fase/1-backend`).
-- **Langkah berikutnya:** Salin `TICKET_TEMPLATE.md` ke `tickets/2.2.md`, status `doing`, kerjakan langkah 2.2 (project, branch `main`, grup orchestrator, mode kecil 56px, dialog "Orchestrator baru").
+- **Langkah berikutnya:** Tambah IPC `worker.list` di `pandora-core`, lalu bangun komponen Sidebar, mode kecil 56px, persistensi layout, dan dialog Orchestrator baru.
 - **Catatan fase 1:** Fase 1 selesai di `fase/1-backend` (`0434da8`, 159 test). Belum di-merge ke `main`.
 
 ## Status tiket
@@ -35,7 +35,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 1.14 | Skills | done | a48ee2c | 2026-12-13 |
 | 1.15 | Event dan notifikasi | done | (commit ini) | 2026-12-13 |
 | 2.1 | Shell app dan koneksi core | done | (commit ini) | 2026-12-13 |
-| 2.2 | Sidebar | todo | | |
+| 2.2 | Sidebar | doing | | 2026-12-13 |
 | 2.3 | Terminal dan tab | todo | | |
 | 2.4 | Chat orchestrator | todo | | |
 | 2.5 | Composer | todo | | |
