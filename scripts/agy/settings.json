@@ -7,7 +7,9 @@
       "command(scripts\\verify.cmd)",
       "command(scripts\\commit.cmd)",
       "command(cargo fmt --all)",
-      "command(pnpm -C app install)"
+      "command(pnpm -C app install)",
+      "read_file(D:\\Obsidian Vault\\02 - Projects\\Orca x herdr)",
+      "read_file(C:\\Users\\Veng\\.cargo\\registry\\src)"
     ]
   }
 }

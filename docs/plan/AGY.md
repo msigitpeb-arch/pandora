@@ -41,6 +41,7 @@ agy hanya boleh menjalankan perintah di `scripts/agy/settings.json`. agy mencoco
 - Jangan menjalankan perintah lain, termasuk cek versi. Informasi lain dibaca dari file.
 - Commit: tulis pesan ke `.agy-commit-msg` di root repo, lalu jalankan `scripts\commit.cmd` (stage semua perubahan, commit, hapus file pesan).
 - Dependency baru: tambahkan ke `Cargo.toml` atau `app/package.json`, lalu `pnpm -C app install` atau biarkan `scripts\verify.cmd` yang mengunduh crate.
+- Folder di luar repo yang boleh dibaca: vault proyek dan `~/.cargo/registry/src` (path di `settings.json` milik mesin Veng; sesuaikan di mesin lain). Membaca file lain di luar repo menggagalkan run.
 - Butuh perintah lain secara tetap: tambahkan perintah lengkapnya ke `settings.json` di commit terpisah dan sebutkan di log.
 
 ## Verifikasi standar
