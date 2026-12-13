@@ -1,19 +1,19 @@
 use std::collections::BTreeMap;
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use pandora_proto::Event;
-use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
+use portable_pty::{native_pty_system, ChildKiller, MasterPty};
 use tokio::sync::broadcast;
 
 use super::io::spawn_io_tasks;
 use super::pane::{PaneInfo, PaneStatus};
-use super::ring::{default_capacity, RingBuffer};
+use super::ring::RingBuffer;
+use super::screen::parser_lines;
+use super::spawn::{build_command, build_pane_entry, master_io, pty_size};
 use crate::store::Store;
 use crate::CoreError;
-
-const OUTPUT_BROADCAST_CAP: usize = 256;
 
 #[derive(Debug, Clone)]
 pub struct SpawnSpec {
@@ -28,10 +28,11 @@ pub struct SpawnSpec {
 pub(super) struct PaneEntry {
     pub(super) info: PaneInfo,
     pub(super) scrollback: RingBuffer,
+    pub(super) screen: vt100::Parser,
     pub(super) output_tx: broadcast::Sender<Vec<u8>>,
-    master: Box<dyn MasterPty + Send>,
+    pub(super) master: Box<dyn MasterPty + Send>,
     pub(super) writer: Box<dyn Write + Send>,
-    killer: Box<dyn ChildKiller + Send + Sync>,
+    pub(super) killer: Box<dyn ChildKiller + Send + Sync>,
     #[cfg(windows)]
     pub(super) dsr_answered: bool,
 }
@@ -144,6 +145,7 @@ impl PtyManager {
             pane.master
                 .resize(pty_size(cols, rows))
                 .map_err(|e| CoreError::Pty(e.to_string()))?;
+            pane.screen.set_size(rows, cols);
             pane.info.cols = cols;
             pane.info.rows = rows;
             pane.info.clone()
@@ -203,6 +205,30 @@ impl PtyManager {
         Ok((pane.scrollback.snapshot(), pane.output_tx.subscribe()))
     }
 
+    pub fn screen_lines(&self, id: u64) -> Result<Vec<String>, CoreError> {
+        let guard = self.lock_inner()?;
+        let pane = guard.panes.get(&id).ok_or(CoreError::NoSuchPane(id))?;
+        Ok(parser_lines(&pane.screen))
+    }
+
+    pub fn screen(&self, id: u64) -> Result<(Vec<String>, u16, u16), CoreError> {
+        let guard = self.lock_inner()?;
+        let pane = guard.panes.get(&id).ok_or(CoreError::NoSuchPane(id))?;
+        Ok((parser_lines(&pane.screen), pane.info.cols, pane.info.rows))
+    }
+
+    pub fn subscribe_output(&self, id: u64) -> Result<broadcast::Receiver<Vec<u8>>, CoreError> {
+        let guard = self.lock_inner()?;
+        let pane = guard.panes.get(&id).ok_or(CoreError::NoSuchPane(id))?;
+        Ok(pane.output_tx.subscribe())
+    }
+
+    pub fn is_exited(&self, id: u64) -> Result<bool, CoreError> {
+        let guard = self.lock_inner()?;
+        let pane = guard.panes.get(&id).ok_or(CoreError::NoSuchPane(id))?;
+        Ok(matches!(pane.info.status, PaneStatus::Exited { .. }))
+    }
+
     pub fn kill_all(&self) -> Result<(), CoreError> {
         let mut guard = self.lock_inner()?;
         for pane in guard.panes.values_mut() {
@@ -218,79 +244,4 @@ impl PtyManager {
             .lock()
             .map_err(|_| CoreError::Pty("pty manager lock poisoned".into()))
     }
-}
-
-type MasterIo = (Box<dyn Read + Send>, Box<dyn Write + Send>);
-
-fn master_io(master: &dyn MasterPty) -> Result<MasterIo, CoreError> {
-    let reader = master
-        .try_clone_reader()
-        .map_err(|e| CoreError::Pty(e.to_string()))?;
-    let writer = master
-        .take_writer()
-        .map_err(|e| CoreError::Pty(e.to_string()))?;
-    Ok((reader, writer))
-}
-
-fn pty_size(cols: u16, rows: u16) -> PtySize {
-    PtySize {
-        rows,
-        cols,
-        pixel_width: 0,
-        pixel_height: 0,
-    }
-}
-
-fn build_child_env(
-    overrides: &BTreeMap<String, String>,
-) -> Result<BTreeMap<String, String>, CoreError> {
-    let mut env = crate::env::fresh_env()?;
-    for (key, val) in overrides {
-        #[cfg(windows)]
-        if let Some(prev) = env.keys().find(|k| k.eq_ignore_ascii_case(key)).cloned() {
-            env.remove(&prev);
-        }
-        env.insert(key.clone(), val.clone());
-    }
-    Ok(env)
-}
-
-fn build_pane_entry(
-    id: u64,
-    spec: SpawnSpec,
-    master: Box<dyn MasterPty + Send>,
-    writer: Box<dyn Write + Send>,
-    killer: Box<dyn ChildKiller + Send + Sync>,
-) -> PaneEntry {
-    let (output_tx, _) = broadcast::channel(OUTPUT_BROADCAST_CAP);
-    PaneEntry {
-        info: PaneInfo {
-            id,
-            command: spec.command,
-            args: spec.args,
-            cwd: spec.cwd,
-            cols: spec.cols,
-            rows: spec.rows,
-            status: PaneStatus::Running,
-        },
-        scrollback: RingBuffer::new(default_capacity()),
-        output_tx,
-        master,
-        writer,
-        killer,
-        #[cfg(windows)]
-        dsr_answered: false,
-    }
-}
-
-fn build_command(spec: &SpawnSpec) -> Result<CommandBuilder, CoreError> {
-    let env = build_child_env(&spec.env_overrides)?;
-    let mut cmd = CommandBuilder::new(&spec.command);
-    cmd.args(&spec.args);
-    cmd.cwd(&spec.cwd);
-    cmd.env_clear();
-    for (key, val) in &env {
-        cmd.env(key, val);
-    }
-    Ok(cmd)
 }

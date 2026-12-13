@@ -1,0 +1,32 @@
+
+╭─── Claude Code v2.1.224 ─────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                    │ Tips for getting started                                        │
+│                 Welcome back user!                 │ Ask Claude to create a new app or clone a repository            │
+│                                                    │ ─────────────────────────────────────────────────────────────── │
+│                       ▐▛███▜▌                      │ What's new                                                      │
+│                      ▝▜█████▛▘                     │ Added `sandbox.allowNewRepositories` for macOS: with it on, sa… │
+│                        ▘▘ ▝▝                       │ Added a warning to `claude plugin uninstall` and `/plugin` whe… │
+│  Haiku 4.5 · Claude Pro · user@example.com's    │ Added `OTEL_LOG_SYSTEM_PROMPTS`, which puts custom and appende… │
+│  Organization                                      │ /release-notes for more                                         │
+│ ~\AppData\Local\Temp\claude\s\000000000000\scratc… │                                                                 │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                   auto mode unavailable for this model
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+> 
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  ⏸ manual mode on · ← 1 agent

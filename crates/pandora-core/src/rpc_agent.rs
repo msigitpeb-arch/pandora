@@ -2,13 +2,16 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use pandora_proto::{ErrorBody, ErrorCode, Message, Request, Response};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
 
-use crate::agents::{build_args, detect, LaunchOptions, Registry};
+use crate::agents::{build_args, detect, AgentSpec, LaunchOptions, Registry};
 use crate::pty::{PtyManager, SpawnSpec};
 use crate::rpc_pane::resolve_spawn_cwd;
+use crate::status::StatusTracker;
 use crate::store::Store;
 use crate::CoreError;
 
@@ -25,6 +28,20 @@ struct StartParams {
     rows: Option<u16>,
 }
 
+struct ParsedStartParams {
+    agent: String,
+    orchestrator_id: Option<i64>,
+    cwd: Option<PathBuf>,
+    opts: LaunchOptions,
+    cols: u16,
+    rows: u16,
+}
+
+#[derive(Deserialize)]
+struct StatusParams {
+    pane_id: u64,
+}
+
 #[derive(Serialize)]
 struct AgentListItem {
     id: String,
@@ -38,13 +55,15 @@ struct AgentListItem {
 pub async fn dispatch(
     registry: &Registry,
     pty: &PtyManager,
+    status: &StatusTracker,
     store: &Store,
     req: &Request,
     out_tx: &mpsc::Sender<Message>,
 ) -> Option<bool> {
     let resp = match req.method.as_str() {
         "agent.list" => handle_list(registry, req.id).await,
-        "agent.start" => handle_start(registry, pty, store, req).await,
+        "agent.start" => handle_start(registry, pty, status, store, req).await,
+        "agent.status" => handle_status(status, req),
         _ => return None,
     };
     Some(out_tx.send(Message::Response(resp)).await.is_ok())
@@ -55,21 +74,8 @@ async fn handle_list(registry: &Registry, req_id: u64) -> Response {
         .list()
         .into_iter()
         .cloned()
-        .map(|spec| {
-            tokio::task::spawn_blocking(move || {
-                let det = detect(&spec);
-                AgentListItem {
-                    id: spec.id,
-                    name: spec.name,
-                    verified: spec.verified,
-                    installed: det.installed,
-                    version: det.version,
-                    matches: det.matches,
-                }
-            })
-        })
+        .map(spawn_detect)
         .collect();
-
     let mut items = Vec::with_capacity(handles.len());
     for handle in handles {
         match handle.await {
@@ -83,36 +89,106 @@ async fn handle_list(registry: &Registry, req_id: u64) -> Response {
     }
 }
 
+fn spawn_detect(spec: AgentSpec) -> JoinHandle<AgentListItem> {
+    tokio::task::spawn_blocking(move || {
+        let det = detect(&spec);
+        AgentListItem {
+            id: spec.id,
+            name: spec.name,
+            verified: spec.verified,
+            installed: det.installed,
+            version: det.version,
+            matches: det.matches,
+        }
+    })
+}
+
 async fn handle_start(
     registry: &Registry,
     pty: &PtyManager,
+    status: &StatusTracker,
     store: &Store,
     req: &Request,
 ) -> Response {
-    let params: StartParams = match serde_json::from_value(req.params.clone()) {
+    let params = match parse_start_params(req) {
         Ok(p) => p,
-        Err(err) => {
-            return err_resp(
-                req.id,
-                ErrorCode::InvalidMessage,
-                format!("invalid params: {err}"),
-            )
-        }
+        Err(resp) => return resp,
     };
+    let agent_id = params.agent.clone();
+    let rules = registry.status_rules(&agent_id).cloned();
     let spawn_spec = match build_spawn_spec(registry, store, params, req.id).await {
         Ok(s) => s,
         Err(resp) => return resp,
     };
     match pty.spawn(spawn_spec) {
-        Ok(pane_id) => Response::ok(req.id, json!({ "pane_id": pane_id })),
+        Ok(pane_id) => {
+            if let Some(rules) = rules {
+                status.track_pane(pane_id, agent_id, rules);
+            }
+            Response::ok(req.id, json!({ "pane_id": pane_id }))
+        }
         Err(err) => map_core_error(req.id, err),
     }
+}
+
+fn handle_status(status: &StatusTracker, req: &Request) -> Response {
+    let params: StatusParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    Response::ok(req.id, json!({ "state": status.status(params.pane_id) }))
+}
+
+fn parse_params<T: DeserializeOwned>(req: &Request) -> Result<T, Response> {
+    serde_json::from_value(req.params.clone()).map_err(|err| {
+        err_resp(
+            req.id,
+            ErrorCode::InvalidMessage,
+            format!("invalid params: {err}"),
+        )
+    })
+}
+
+fn parse_start_params(req: &Request) -> Result<ParsedStartParams, Response> {
+    let params: StartParams = parse_params(req)?;
+    let cols = params.cols.unwrap_or(80);
+    let rows = params.rows.unwrap_or(24);
+    if cols == 0 || rows == 0 {
+        return Err(err_resp(
+            req.id,
+            ErrorCode::InvalidMessage,
+            "cols and rows must be > 0",
+        ));
+    }
+    Ok(ParsedStartParams {
+        agent: params.agent,
+        orchestrator_id: params.orchestrator_id,
+        cwd: params.cwd,
+        opts: LaunchOptions {
+            model: params.model,
+            effort: params.effort,
+            bypass: params.bypass,
+            resume: None,
+        },
+        cols,
+        rows,
+    })
+}
+
+fn resolve_agent_cwd(
+    store: &Store,
+    orchestrator_id: Option<i64>,
+    cwd: Option<PathBuf>,
+    req_id: u64,
+) -> Result<PathBuf, Response> {
+    resolve_spawn_cwd(store, orchestrator_id, cwd)
+        .map_err(|m| err_resp(req_id, ErrorCode::InvalidMessage, m))
 }
 
 async fn build_spawn_spec(
     registry: &Registry,
     store: &Store,
-    params: StartParams,
+    params: ParsedStartParams,
     req_id: u64,
 ) -> Result<SpawnSpec, Response> {
     let spec = registry.get(&params.agent).ok_or_else(|| {
@@ -122,32 +198,16 @@ async fn build_spawn_spec(
             format!("unknown agent: {}", params.agent),
         )
     })?;
-    let cols = params.cols.unwrap_or(80);
-    let rows = params.rows.unwrap_or(24);
-    if cols == 0 || rows == 0 {
-        return Err(err_resp(
-            req_id,
-            ErrorCode::InvalidMessage,
-            "cols and rows must be > 0",
-        ));
-    }
-    let opts = LaunchOptions {
-        model: params.model,
-        effort: params.effort,
-        bypass: params.bypass,
-        resume: None,
-    };
-    let args = build_args(spec, &opts)
+    let args = build_args(spec, &params.opts)
         .map_err(|e| err_resp(req_id, ErrorCode::InvalidMessage, e.to_string()))?;
-    let cwd = resolve_spawn_cwd(store, params.orchestrator_id, params.cwd)
-        .map_err(|m| err_resp(req_id, ErrorCode::InvalidMessage, m))?;
+    let cwd = resolve_agent_cwd(store, params.orchestrator_id, params.cwd, req_id)?;
     let bin_path = find_binary(&spec.id, &spec.binary, req_id).await?;
     Ok(SpawnSpec {
         command: bin_path.to_string_lossy().into_owned(),
         args,
         cwd,
-        cols,
-        rows,
+        cols: params.cols,
+        rows: params.rows,
         env_overrides: BTreeMap::new(),
     })
 }

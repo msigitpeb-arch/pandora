@@ -57,6 +57,7 @@ pub async fn dispatch(
         "pane.kill" => Some(send_resp(out_tx, handle_kill(pty, req)).await),
         "pane.remove" => Some(send_resp(out_tx, handle_remove(pty, req)).await),
         "pane.list" => Some(send_resp(out_tx, handle_list(pty, store, req)).await),
+        "pane.screen" => Some(send_resp(out_tx, handle_screen(pty, req)).await),
         "pane.attach" => Some(handle_attach(pty, req, out_tx, attached).await),
         "pane.detach" => Some(send_resp(out_tx, handle_detach(req, attached)).await),
         _ => None,
@@ -174,6 +175,20 @@ fn handle_list(pty: &PtyManager, store: &Store, req: &Request) -> Response {
     })();
     match result {
         Ok(val) => Response::ok(req.id, val),
+        Err(err) => map_core_error(req.id, err),
+    }
+}
+
+fn handle_screen(pty: &PtyManager, req: &Request) -> Response {
+    let params: IdParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    match pty.screen(params.id) {
+        Ok((lines, cols, rows)) => Response::ok(
+            req.id,
+            json!({ "lines": lines, "cols": cols, "rows": rows }),
+        ),
         Err(err) => map_core_error(req.id, err),
     }
 }

@@ -24,7 +24,9 @@ pub mod rpc_agent;
 pub mod rpc_kv;
 pub mod rpc_pane;
 pub mod rpc_project;
+mod rpc_router;
 pub mod server;
+pub mod status;
 pub mod store;
 pub mod watch;
 
@@ -65,9 +67,8 @@ pub struct RunOptions {
 
 pub async fn run(opts: RunOptions) -> Result<Exit, CoreError> {
     let data_dir = paths::data_dir()?;
-    let db_path = data_dir.join("pandora.db");
     let _lock = acquire_lock(data_dir.clone(), opts.after_restart).await?;
-    let store = Arc::new(store::Store::open(&db_path)?);
+    let store = Arc::new(store::Store::open(&data_dir.join("pandora.db"))?);
     let _ = store.mark_running_panes_exited()?;
     let initial_env = env::fresh_env()?;
     let listener = listen(&default_endpoint()?).await?;
@@ -75,15 +76,7 @@ pub async fn run(opts: RunOptions) -> Result<Exit, CoreError> {
     let (events_tx, _) = broadcast::channel(64);
     let (shutdown_tx, shutdown_rx) = tokio_watch::channel(None);
     let pty = pty::PtyManager::with_store(events_tx.clone(), Arc::clone(&store))?;
-    let registry = Arc::new(agents::Registry::load(&data_dir)?);
-    let state = Arc::new(server::CoreState::new(
-        events_tx.clone(),
-        shutdown_tx.clone(),
-        pty.clone(),
-        store,
-        registry,
-        data_dir,
-    ));
+    let state = build_state(&data_dir, &events_tx, &shutdown_tx, &pty, store)?;
 
     let watcher = tokio::spawn(watch::run(initial_env, events_tx, shutdown_rx.clone()));
     let ctrl_c = spawn_ctrl_c(shutdown_tx.clone());
@@ -93,6 +86,24 @@ pub async fn run(opts: RunOptions) -> Result<Exit, CoreError> {
     let _ = pty.kill_all();
     stop_tasks(shutdown_tx, ctrl_c, watcher).await;
     result
+}
+
+fn build_state(
+    data_dir: &std::path::Path,
+    events_tx: &broadcast::Sender<pandora_proto::Event>,
+    shutdown_tx: &tokio_watch::Sender<Option<Exit>>,
+    pty: &pty::PtyManager,
+    store: Arc<store::Store>,
+) -> Result<Arc<server::CoreState>, CoreError> {
+    let registry = Arc::new(agents::Registry::load(data_dir)?);
+    Ok(Arc::new(server::CoreState::new(
+        events_tx.clone(),
+        shutdown_tx.clone(),
+        pty.clone(),
+        store,
+        registry,
+        data_dir.to_path_buf(),
+    )))
 }
 
 async fn acquire_lock(

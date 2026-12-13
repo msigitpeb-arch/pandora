@@ -27,6 +27,17 @@ project_dir = ".claude/skills"
 format = "skill-md"
 
 [status]
-working = []
-blocked = []
-idle = []
+working = [
+    '\w+… \(\d+s',
+    'Running \d+ shell command',
+]
+blocked = [
+    '^\s*Do you want to proceed\?',
+    '^\s*This command requires approval',
+    'Yes, I trust this folder',
+    '^\s*Do you want to (make this edit|create|overwrite)',
+]
+idle = [
+    '^>\s*$',
+    '(manual mode on|auto mode)',
+]

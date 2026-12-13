@@ -291,15 +291,7 @@ mod tests {
         (repo, data)
     }
 
-    #[test]
-    fn create_orchestrator_rolls_back_worktree_and_branch_on_insert_error() {
-        let root = std::env::temp_dir().join(format!("pandora-svc-rb-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let (repo, data) = init_repo(&root);
-        let store = Store::open_in_memory().unwrap();
-        let svc = ProjectService::new(&store, &data);
-        let project = svc.add_project(&repo).unwrap();
-
+    fn inject_orch_insert_failure(store: &Store) {
         store
             .lock()
             .unwrap()
@@ -308,6 +300,17 @@ mod tests {
                  BEGIN SELECT RAISE(ABORT, 'injected insert failure'); END;",
             )
             .unwrap();
+    }
+
+    #[test]
+    fn create_orchestrator_rolls_back_worktree_and_branch_on_insert_error() {
+        let root = std::env::temp_dir().join(format!("pandora-svc-rb-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (repo, data) = init_repo(&root);
+        let store = Store::open_in_memory().unwrap();
+        let svc = ProjectService::new(&store, &data);
+        let project = svc.add_project(&repo).unwrap();
+        inject_orch_insert_failure(&store);
 
         let err = svc
             .create_orchestrator(project.id, "claude", "Rollback Test", None)
@@ -318,11 +321,11 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
-        assert!(!data
+        let wt_dir = data
             .join("worktrees")
             .join("repo-1")
-            .join("or1-rollback-test")
-            .exists());
+            .join("or1-rollback-test");
+        assert!(!wt_dir.exists());
         let _ = std::fs::remove_dir_all(&root);
     }
 }

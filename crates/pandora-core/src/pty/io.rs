@@ -117,6 +117,7 @@ fn flush_batch(id: u64, inner: &Arc<Mutex<ManagerInner>>, batch: &mut Vec<u8>) {
             return;
         }
         pane.scrollback.push(&data);
+        pane.screen.process(&data);
         let _ = pane.output_tx.send(data);
     }
 }

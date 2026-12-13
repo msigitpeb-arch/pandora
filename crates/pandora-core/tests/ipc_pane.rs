@@ -49,8 +49,20 @@ async fn pane_ipc_spawn_attach_list_and_unknown_id() {
     assert_pane_listed(&mut conn, 2, pane_id).await;
     attach_and_wait_hello(&mut conn, 3, pane_id).await;
 
-    let missing = rpc_params(&mut conn, 4, "pane.kill", json!({ "id": 999_999 })).await;
+    let screen = rpc_params(&mut conn, 4, "pane.screen", json!({ "id": pane_id })).await;
+    let screen_val = screen.result.unwrap();
+    let lines = screen_val["lines"].as_array().unwrap();
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.as_str().is_some_and(|s| s.contains("hello"))),
+        "expected 'hello' in pane.screen lines: {lines:?}"
+    );
+    assert_eq!(screen_val["cols"].as_u64(), Some(80));
+    assert_eq!(screen_val["rows"].as_u64(), Some(24));
+
+    let missing = rpc_params(&mut conn, 5, "pane.kill", json!({ "id": 999_999 })).await;
     assert!(missing.error.is_some());
 
-    shutdown_and_wait(conn, 5, &mut core).await;
+    shutdown_and_wait(conn, 6, &mut core).await;
 }

@@ -117,23 +117,26 @@ mod tests {
     use crate::agents::Registry;
 
     #[test]
-    fn claude_model_effort_and_bypass() {
+    fn claude_model_and_effort() {
         let reg = Registry::builtin().unwrap();
         let claude = reg.get("claude").unwrap();
-
         let args = build_args(
             claude,
             &LaunchOptions {
                 model: Some("opus".into()),
                 effort: Some("high".into()),
-                bypass: false,
-                resume: None,
+                ..Default::default()
             },
         )
         .unwrap();
         assert_eq!(args, vec!["--model", "opus", "--effort", "high"]);
+    }
 
-        let with_bypass = build_args(
+    #[test]
+    fn claude_bypass_appends_flag() {
+        let reg = Registry::builtin().unwrap();
+        let claude = reg.get("claude").unwrap();
+        let args = build_args(
             claude,
             &LaunchOptions {
                 model: Some("opus".into()),
@@ -144,7 +147,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            with_bypass,
+            args,
             vec![
                 "--model",
                 "opus",
@@ -176,7 +179,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_invalid_model_effort_and_unsupported_agent() {
+    fn rejects_invalid_model_and_effort() {
         let reg = Registry::builtin().unwrap();
         let claude = reg.get("claude").unwrap();
         for bad in ["", "-x", "a b", "x\ny"] {
@@ -198,7 +201,11 @@ mod tests {
             },
         );
         assert!(bad_effort.is_err());
+    }
 
+    #[test]
+    fn rejects_unsupported_model_flag() {
+        let reg = Registry::builtin().unwrap();
         let opencode = reg.get("opencode").unwrap();
         let unsupported = build_args(
             opencode,
