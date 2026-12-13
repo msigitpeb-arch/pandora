@@ -1,0 +1,180 @@
+import type { CoreEvent, CoreStatus } from '$lib/ipc/client';
+
+export type PageId = 'home' | 'chat' | 'flow' | 'notif' | 'skills' | 'agents' | 'settings';
+
+export type ConnectionState = 'connecting' | 'connected' | 'restarting' | 'disconnected';
+
+export interface ProjectInfo {
+  id: number;
+  path: string;
+  name: string;
+  created_at: number;
+  branch: string;
+  dirty: boolean;
+}
+
+export interface Orchestrator {
+  id: number;
+  project_id: number;
+  number: number;
+  slug: string | null;
+  agent: string;
+  worktree_path: string | null;
+  branch: string | null;
+  pane_id: number | null;
+  created_at: number;
+}
+
+export interface TaskItem {
+  id: number;
+  orchestrator_id: number;
+  title: string;
+  spec: string;
+  agent: string | null;
+  status: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface PaneInfo {
+  id: number;
+  command: string;
+  args: string[];
+  cwd: string;
+  cols: number;
+  rows: number;
+  status: 'running' | { exited: { code: number | null } };
+}
+
+export interface NotificationItem {
+  id: number;
+  kind: string;
+  orchestrator_id: number | null;
+  pane_id: number | null;
+  task_id: number | null;
+  title: string;
+  action: string | null;
+  read: boolean;
+  created_at: number;
+}
+
+export interface AgentInfo {
+  id: string;
+  name: string;
+  verified: boolean;
+  installed: boolean;
+  version: string | null;
+  matches: boolean;
+}
+
+export interface CoreModel {
+  connection: ConnectionState;
+  status: CoreStatus | null;
+  envChanged: boolean;
+  restarted: boolean;
+  error: string;
+  projects: ProjectInfo[];
+  orchestrators: Orchestrator[];
+  tasks: TaskItem[];
+  panes: PaneInfo[];
+  paneStates: Record<number, string>;
+  notifications: NotificationItem[];
+  agents: AgentInfo[];
+}
+
+export function createInitialCoreModel(): CoreModel {
+  return {
+    connection: 'connecting',
+    status: null,
+    envChanged: false,
+    restarted: false,
+    error: '',
+    projects: [],
+    orchestrators: [],
+    tasks: [],
+    panes: [],
+    paneStates: {},
+    notifications: [],
+    agents: []
+  };
+}
+
+export function formatClockTime(unixSecs: number): string {
+  if (!Number.isFinite(unixSecs) || unixSecs <= 0) return '--:--';
+  const d = new Date(unixSecs * 1000);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+export interface WorkerSummary {
+  ongoing: number;
+  needs: number;
+  review: number;
+  text: string;
+}
+
+export function computeWorkerSummary(model: CoreModel): WorkerSummary {
+  let ongoing = 0;
+  let needs = 0;
+  let review = 0;
+  for (const t of model.tasks) {
+    if (t.status === 'on_going') ongoing += 1;
+    else if (t.status === 'needs_you') needs += 1;
+    else if (t.status === 'review') review += 1;
+  }
+  const blockedPanes = Object.values(model.paneStates).filter((s) => s === 'blocked').length;
+  needs = Math.max(needs, blockedPanes);
+  return {
+    ongoing,
+    needs,
+    review,
+    text: `${ongoing} jalan · ${needs} needs you · ${review} review`
+  };
+}
+
+export function hasUnreadAlerts(model: CoreModel): boolean {
+  if (model.notifications.some((n) => !n.read)) return true;
+  return model.tasks.some((t) => t.status === 'needs_you' || t.status === 'review');
+}
+
+export function applyCoreEvent(model: CoreModel, ev: CoreEvent): CoreModel {
+  switch (ev.topic) {
+    case 'core_started':
+      return {
+        ...model,
+        connection: 'connected',
+        restarted: Boolean(ev.data.after_restart),
+        envChanged: false,
+        error: ''
+      };
+    case 'core_disconnected':
+      return { ...model, connection: 'disconnected' };
+    case 'env_changed':
+      return { ...model, envChanged: true };
+    case 'status_changed': {
+      const paneId = Number(ev.data.pane_id);
+      const state = typeof ev.data.state === 'string' ? ev.data.state : '';
+      if (!Number.isFinite(paneId) || !state) return model;
+      return { ...model, paneStates: { ...model.paneStates, [paneId]: state } };
+    }
+    case 'task_changed': {
+      const taskId = Number(ev.data.task_id);
+      const status = typeof ev.data.status === 'string' ? ev.data.status : '';
+      if (!Number.isFinite(taskId) || !status) return model;
+      return {
+        ...model,
+        tasks: model.tasks.map((t) => (t.id === taskId ? { ...t, status } : t))
+      };
+    }
+    case 'notification': {
+      const item = ev.data as unknown as NotificationItem;
+      if (typeof item.id !== 'number' || model.notifications.some((n) => n.id === item.id)) {
+        return model;
+      }
+      return { ...model, notifications: [{ ...item, read: false }, ...model.notifications] };
+    }
+    default:
+      return model;
+  }
+}

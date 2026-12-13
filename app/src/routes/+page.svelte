@@ -1,21 +1,112 @@
-<main>
-  <span>Pandora</span>
-</main>
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import RailNav from '$lib/components/RailNav.svelte';
+  import RightPanel from '$lib/components/RightPanel.svelte';
+  import StatusBar from '$lib/components/StatusBar.svelte';
+  import { coreStore } from '$lib/stores/core.svelte';
+  import type { PageId } from '$lib/stores/coreLogic';
+
+  const pageMeta: Record<PageId, { title: string; subtitle: string }> = {
+    home: { title: 'Beranda', subtitle: 'Ringkasan workspace dan perhatian akan hadir di sini.' },
+    chat: { title: 'Workspace', subtitle: 'Pilih atau mulai orchestrator untuk memulai.' },
+    flow: { title: 'Workflow', subtitle: 'Board task per project akan hadir di sini.' },
+    notif: { title: 'Notifikasi', subtitle: 'Peringatan dan permintaan izin akan hadir di sini.' },
+    skills: { title: 'Skills', subtitle: 'Pengelolaan skill lokal tiap agent akan hadir di sini.' },
+    agents: { title: 'Agent', subtitle: 'Status deteksi CLI resmi akan hadir di sini.' },
+    settings: { title: 'Pengaturan', subtitle: 'Preferensi terminal, lampiran, dan core.' }
+  };
+
+  const activeMeta = $derived(pageMeta[coreStore.page]);
+  const activeProjectName = $derived(coreStore.model.projects[0]?.name ?? null);
+
+  onMount(() => {
+    void coreStore.init();
+    return () => coreStore.destroy();
+  });
+</script>
+
+<div class="shell">
+  <div class="workspace-row">
+    <RailNav
+      activePage={coreStore.page}
+      hasAlert={coreStore.hasAlert}
+      onSelect={(next) => coreStore.setPage(next)}
+    />
+
+    <main class="center" aria-label={activeMeta.title}>
+      <div class="empty-page">
+        <h1>{activeMeta.title}</h1>
+        <p class="subtitle">{activeMeta.subtitle}</p>
+        {#if coreStore.model.error}
+          <p class="error" role="status">{coreStore.model.error}</p>
+        {/if}
+      </div>
+    </main>
+
+    {#if coreStore.page === 'chat'}
+      <RightPanel projectName={activeProjectName} />
+    {/if}
+  </div>
+
+  <StatusBar
+    connection={coreStore.model.connection}
+    status={coreStore.model.status}
+    envChanged={coreStore.model.envChanged}
+    restarted={coreStore.model.restarted}
+    summaryText={coreStore.summary.text}
+    onRestart={() => void coreStore.restartCore()}
+    onReconnect={() => void coreStore.connectAndSync()}
+  />
+</div>
 
 <style>
-  :global(html, body) {
-    margin: 0;
-    padding: 0;
-    background: #0a0a09;
-    color: #edebe5;
-    height: 100%;
+  .shell {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--text);
   }
 
-  main {
-    min-height: 100vh;
-    display: grid;
-    place-items: center;
-    background: #0a0a09;
-    color: #edebe5;
+  .workspace-row {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+  }
+
+  .center {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+
+  .empty-page {
+    max-width: var(--col-read-max);
+    padding: 36px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+  }
+
+  .subtitle {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .error {
+    margin: var(--space-2) 0 0;
+    color: var(--red);
+    font-family: var(--font-mono);
+    font-size: 12px;
   }
 </style>
