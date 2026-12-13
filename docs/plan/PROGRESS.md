@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **2.3 Terminal dan tab** (`doing`).
+- **Tiket aktif:** belum ada. Berikutnya: **2.4 Chat orchestrator**.
 - **Branch:** `fase/2-ui` (dibuat dari `fase/1-backend`).
-- **Langkah berikutnya:** Pasang `@xterm/xterm`, `@xterm/addon-fit`, `@xterm/addon-webgl`, buat `TabBar`, `XtermPane`, dan halaman `WorkerView`.
+- **Langkah berikutnya:** Salin `TICKET_TEMPLATE.md` ke `tickets/2.4.md`, status `doing`, kerjakan 2.4 (medan titik & judul dithering, keadaan kosong, thread chat dari 1.9, kartu tool, bar izin).
 - **Catatan fase 1:** Fase 1 selesai di `fase/1-backend` (`0434da8`, 159 test). Belum di-merge ke `main`.
 
 ## Status tiket
@@ -36,7 +36,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 1.15 | Event dan notifikasi | done | (commit ini) | 2026-12-13 |
 | 2.1 | Shell app dan koneksi core | done | (commit ini) | 2026-12-13 |
 | 2.2 | Sidebar | done | (commit ini) | 2026-12-13 |
-| 2.3 | Terminal dan tab | doing | | 2026-12-14 |
+| 2.3 | Terminal dan tab | done | (commit ini) | 2026-12-14 |
 | 2.4 | Chat orchestrator | todo | | |
 | 2.5 | Composer | todo | | |
 | 2.6 | Workflow (kanban) | todo | | |
@@ -64,6 +64,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-14, Antigravity, 2.3 selesai: `@xterm/xterm` WebGL/DOM fallback (`renderer.ts`), `XtermPane` batch rAF + attach/detach/resize, `TabBar`, `WorkerView` strip 36px, `OrchTerminalView`, 10 test Vitest, verify OK.
 - 2026-12-13, Antigravity, 2.2 selesai: IPC `worker.list`, `Sidebar`/`SidebarMini` (persistensi `layout`), `NewOrchDialog`, `AddProjectDialog`, 6 test Vitest, verify OK.
 - 2026-12-13, Antigravity, 2.1 selesai: token DESIGN.md, font lokal Geist & Geist Mono, client IPC Tauri (`core_launch`, `ipc`, `commands`), layout shell (`RailNav`, `RightPanel`, `StatusBar`), store Svelte + Vitest, verify OK.
 - 2026-12-13, Claude Code + agy, 1.15 selesai: topik event, subscribe dengan filter, notifikasi tersimpan, core_started. Fase 1 selesai (159 test, verify OK). Belum push/merge.

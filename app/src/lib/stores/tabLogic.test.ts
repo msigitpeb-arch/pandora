@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { createInitialCoreModel } from './coreLogic';
+import {
+  buildTabViews,
+  closeTabInList,
+  openTabInList,
+  resolveWorkerStatus,
+  type TabRef
+} from './tabLogic';
+
+describe('tabLogic', () => {
+  it('opens and closes tabs without duplicating entries', () => {
+    let tabs: TabRef[] = [];
+    tabs = openTabInList(tabs, { kind: 'orch', id: 1 });
+    tabs = openTabInList(tabs, { kind: 'orch', id: 1 });
+    tabs = openTabInList(tabs, { kind: 'worker', id: 4 });
+    expect(tabs).toHaveLength(2);
+
+    const closed = closeTabInList(tabs, { kind: 'worker', id: 4 }, { kind: 'worker', id: 4 });
+    expect(closed.tabs).toEqual([{ kind: 'orch', id: 1 }]);
+    expect(closed.nextActive).toEqual({ kind: 'orch', id: 1 });
+  });
+
+  it('builds tab labels and worker strip status', () => {
+    const model = createInitialCoreModel();
+    model.orchestrators = [
+      {
+        id: 1,
+        project_id: 1,
+        number: 1,
+        slug: 'scrape',
+        agent: 'claude',
+        worktree_path: null,
+        branch: null,
+        pane_id: 2,
+        created_at: 10
+      }
+    ];
+    model.workers = [
+      {
+        id: 5,
+        orchestrator_id: 1,
+        task_id: 3,
+        agent: 'agy',
+        pane_id: 8,
+        status: 'running',
+        created_at: 10
+      }
+    ];
+    const views = buildTabViews(
+      [
+        { kind: 'orch', id: 1 },
+        { kind: 'worker', id: 5 }
+      ],
+      { kind: 'worker', id: 5 },
+      model
+    );
+    expect(views[0].label).toBe('O1 · claude');
+    expect(views[1].label).toBe('T3 · agy');
+    expect(views[1].active).toBe(true);
+
+    const st = resolveWorkerStatus(model.workers[0], undefined, 'blocked', undefined);
+    expect(st).toEqual({ label: 'Needs you', needsYou: true, live: true });
+  });
+});
