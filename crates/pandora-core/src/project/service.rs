@@ -30,18 +30,36 @@ impl<'a> ProjectService<'a> {
     }
 
     pub fn add_project(&self, path: &Path) -> Result<Project, CoreError> {
+        self.add_project_with_name(path, None)
+    }
+
+    pub fn add_project_with_name(
+        &self,
+        path: &Path,
+        name: Option<&str>,
+    ) -> Result<Project, CoreError> {
         let root = repo::repo_root(path)?;
         let canon = canonical_path(&root)?;
         let path_str = path_to_str(&canon)?;
         if self.store.get_project_by_path(path_str)?.is_some() {
             return Err(CoreError::Invalid("project already registered".into()));
         }
-        let name = canon
-            .file_name()
-            .and_then(|n| n.to_str())
-            .filter(|n| !n.is_empty())
-            .ok_or_else(|| CoreError::Invalid("cannot determine project name".into()))?;
-        self.store.insert_project(path_str, name)
+        let resolved_name = match name {
+            Some(n) => {
+                let trimmed = n.trim();
+                if trimmed.is_empty() {
+                    return Err(CoreError::Invalid("project name must not be empty".into()));
+                }
+                trimmed.to_owned()
+            }
+            None => canon
+                .file_name()
+                .and_then(|n| n.to_str())
+                .filter(|n| !n.is_empty())
+                .ok_or_else(|| CoreError::Invalid("cannot determine project name".into()))?
+                .to_owned(),
+        };
+        self.store.insert_project(path_str, &resolved_name)
     }
 
     pub fn list_projects(&self) -> Result<Vec<ProjectInfo>, CoreError> {

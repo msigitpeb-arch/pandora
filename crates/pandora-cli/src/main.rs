@@ -1,54 +1,38 @@
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
+
+mod cli;
+mod client;
+mod cmd;
+mod output;
+
 use std::process::ExitCode;
 
-#[derive(Debug, PartialEq, Eq)]
-enum Command {
-    Version,
-    Usage,
-}
+use clap::error::ErrorKind;
+use clap::Parser;
 
-fn parse_args<'a, I>(args: I) -> Command
-where
-    I: IntoIterator<Item = &'a str>,
-{
-    let mut iter = args.into_iter();
-    let _program = iter.next();
-    match (iter.next(), iter.next()) {
-        (Some("--version"), None) => Command::Version,
-        _ => Command::Usage,
-    }
-}
+use crate::cli::Cli;
 
-fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().collect();
-    let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
-    match parse_args(arg_refs) {
-        Command::Version => {
-            println!("pandora {}", env!("CARGO_PKG_VERSION"));
-            ExitCode::SUCCESS
+#[tokio::main]
+async fn main() -> ExitCode {
+    let cli = match Cli::try_parse() {
+        Ok(c) => c,
+        Err(err) => {
+            let code = match err.kind() {
+                ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => ExitCode::SUCCESS,
+                _ => ExitCode::from(2),
+            };
+            let _ = err.print();
+            return code;
         }
-        Command::Usage => {
-            eprintln!("Usage: pandora --version");
-            ExitCode::from(2)
+    };
+    match cmd::run(cli).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("{}", err.message());
+            ExitCode::from(err.code())
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_version_flag() {
-        assert_eq!(parse_args(["pandora", "--version"]), Command::Version);
-    }
-
-    #[test]
-    fn unknown_or_missing_args_return_usage() {
-        assert_eq!(parse_args(["pandora"]), Command::Usage);
-        assert_eq!(parse_args(["pandora", "--help"]), Command::Usage);
-        assert_eq!(
-            parse_args(["pandora", "--version", "extra"]),
-            Command::Usage
-        );
     }
 }

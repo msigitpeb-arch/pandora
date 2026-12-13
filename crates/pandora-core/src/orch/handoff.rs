@@ -14,14 +14,19 @@ use crate::store::orchestrator::Orchestrator;
 use crate::store::Store;
 use crate::CoreError;
 
-pub const HANDOFF_PROMPT: &str = "Pandora: agent orchestrator akan diganti. Tulis ringkasan serah terima ke .pandora/handoff.md (tujuan, daftar task dan statusnya, keputusan penting, langkah berikutnya). Jangan lakukan hal lain.";
+pub const HANDOFF_PROMPT: &str = "Pandora: agent orchestrator akan diganti. Tulis ringkasan serah terima ke .pandora/handoff.md (tujuan, daftar task dan statusnya, keputusan penting, langkah berikutnya), lalu jalankan: pandora handoff done. Jangan lakukan hal lain.";
 pub const NEW_ORCH_PROMPT: &str = "Kamu orchestrator baru untuk worktree ini. Baca .pandora/handoff.md lalu lanjutkan dari sana. Worker yang sedang jalan tetap berjalan.";
 pub const POLL_INTERVAL: Duration = Duration::from_millis(500);
 pub const STABLE_DURATION: Duration = Duration::from_secs(1);
 
+struct HandoffChannels {
+    cancel_tx: watch::Sender<bool>,
+    ready_tx: watch::Sender<bool>,
+}
+
 #[derive(Clone, Default)]
 pub struct SwitchCoordinator {
-    active: Arc<Mutex<HashMap<i64, watch::Sender<bool>>>>,
+    active: Arc<Mutex<HashMap<i64, HandoffChannels>>>,
 }
 
 impl SwitchCoordinator {
@@ -29,7 +34,10 @@ impl SwitchCoordinator {
         Self::default()
     }
 
-    pub fn try_begin(&self, orch_id: i64) -> Result<watch::Receiver<bool>, CoreError> {
+    pub fn try_begin(
+        &self,
+        orch_id: i64,
+    ) -> Result<(watch::Receiver<bool>, watch::Receiver<bool>), CoreError> {
         let mut guard = self
             .active
             .lock()
@@ -37,9 +45,16 @@ impl SwitchCoordinator {
         if guard.contains_key(&orch_id) {
             return Err(CoreError::Invalid("handoff already in progress".into()));
         }
-        let (tx, rx) = watch::channel(false);
-        guard.insert(orch_id, tx);
-        Ok(rx)
+        let (cancel_tx, cancel_rx) = watch::channel(false);
+        let (ready_tx, ready_rx) = watch::channel(false);
+        guard.insert(
+            orch_id,
+            HandoffChannels {
+                cancel_tx,
+                ready_tx,
+            },
+        );
+        Ok((cancel_rx, ready_rx))
     }
 
     pub fn cancel(&self, orch_id: i64) -> Result<(), CoreError> {
@@ -47,10 +62,22 @@ impl SwitchCoordinator {
             .active
             .lock()
             .map_err(|_| CoreError::Invalid("handoff lock poisoned".into()))?;
-        let tx = guard
+        let entry = guard
             .get(&orch_id)
             .ok_or_else(|| CoreError::Invalid("no active handoff for orchestrator".into()))?;
-        let _ = tx.send(true);
+        let _ = entry.cancel_tx.send(true);
+        Ok(())
+    }
+
+    pub fn mark_ready(&self, orch_id: i64) -> Result<(), CoreError> {
+        let guard = self
+            .active
+            .lock()
+            .map_err(|_| CoreError::Invalid("handoff lock poisoned".into()))?;
+        let entry = guard
+            .get(&orch_id)
+            .ok_or_else(|| CoreError::Invalid("no active handoff for orchestrator".into()))?;
+        let _ = entry.ready_tx.send(true);
         Ok(())
     }
 
@@ -166,29 +193,56 @@ pub async fn wait_for_stable_handoff(
     started_at: SystemTime,
     timeout: Duration,
     cancel_rx: &mut watch::Receiver<bool>,
+    ready_rx: &mut watch::Receiver<bool>,
 ) -> HandoffWaitOutcome {
     let deadline = Instant::now() + timeout;
     let mut check = StabilityCheck::new(started_at, STABLE_DURATION);
     let mut ticker = tokio::time::interval(POLL_INTERVAL);
     ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
-        tokio::select! {
-            biased;
-            res = cancel_rx.changed() => {
-                if res.is_err() || *cancel_rx.borrow() {
-                    return HandoffWaitOutcome::Cancelled;
-                }
-            }
-            _ = tokio::time::sleep_until(deadline) => {
-                return HandoffWaitOutcome::Timeout;
-            }
-            _ = ticker.tick() => {
-                if check.step(probe_file(path), Instant::now()) {
-                    return HandoffWaitOutcome::Ready;
-                }
-            }
+        if let Some(outcome) = poll_handoff_step(
+            path,
+            started_at,
+            deadline,
+            &mut check,
+            &mut ticker,
+            cancel_rx,
+            ready_rx,
+        )
+        .await
+        {
+            return outcome;
         }
     }
+}
+
+async fn poll_handoff_step(
+    path: &Path,
+    started_at: SystemTime,
+    deadline: Instant,
+    check: &mut StabilityCheck,
+    ticker: &mut tokio::time::Interval,
+    cancel_rx: &mut watch::Receiver<bool>,
+    ready_rx: &mut watch::Receiver<bool>,
+) -> Option<HandoffWaitOutcome> {
+    tokio::select! {
+        biased;
+        res = cancel_rx.changed() => {
+            (res.is_err() || *cancel_rx.borrow()).then_some(HandoffWaitOutcome::Cancelled)
+        }
+        res = ready_rx.changed() => {
+            (res.is_ok() && *ready_rx.borrow() && is_file_ready(path, started_at))
+                .then_some(HandoffWaitOutcome::Ready)
+        }
+        _ = tokio::time::sleep_until(deadline) => Some(HandoffWaitOutcome::Timeout),
+        _ = ticker.tick() => {
+            check.step(probe_file(path), Instant::now()).then_some(HandoffWaitOutcome::Ready)
+        }
+    }
+}
+
+fn is_file_ready(path: &Path, started_at: SystemTime) -> bool {
+    probe_file(path).is_some_and(|o| o.len > 0 && o.mtime >= started_at)
 }
 
 #[cfg(test)]
@@ -257,5 +311,40 @@ mod tests {
             Some(FileObs { len: 20, mtime: m2 }),
             base + Duration::from_millis(1800)
         ));
+    }
+
+    #[tokio::test]
+    async fn handoff_ready_signal_skips_stability_window() {
+        let coord = SwitchCoordinator::new();
+        assert!(coord.mark_ready(42).is_err());
+
+        let (mut cancel_rx, mut ready_rx) = coord.try_begin(42).unwrap();
+        let dir =
+            std::env::temp_dir().join(format!("pandora-handoff-ready-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("handoff.md");
+        let started_at = SystemTime::now() - Duration::from_secs(1);
+        std::fs::write(&file, "handoff content\n").unwrap();
+
+        let coord_clone = coord.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            coord_clone.mark_ready(42).unwrap();
+        });
+
+        let t0 = Instant::now();
+        let outcome = wait_for_stable_handoff(
+            &file,
+            started_at,
+            Duration::from_secs(10),
+            &mut cancel_rx,
+            &mut ready_rx,
+        )
+        .await;
+        assert_eq!(outcome, HandoffWaitOutcome::Ready);
+        assert!(t0.elapsed() < Duration::from_millis(500));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
