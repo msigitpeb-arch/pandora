@@ -12,13 +12,14 @@ use tokio::task::JoinHandle;
 
 use crate::agents::Registry;
 use crate::chat::ChatService;
+use crate::orch::WakeCoordinator;
 use crate::pty::PtyManager;
 use crate::rpc_router;
 use crate::status::StatusTracker;
 use crate::store::Store;
 use crate::CoreError;
 
-pub use crate::rpc_router::handle;
+pub use crate::rpc_router::{dispatch, handle};
 
 const OUTBOUND_QUEUE_CAP: usize = 256;
 
@@ -31,11 +32,12 @@ pub enum Exit {
 pub struct CoreState {
     pub(crate) started_at: SystemTime,
     pub(crate) pid: u32,
-    events: broadcast::Sender<Event>,
+    pub(crate) events: broadcast::Sender<Event>,
     pub(crate) shutdown: watch::Sender<Option<Exit>>,
     pub(crate) pty: PtyManager,
     pub(crate) status: StatusTracker,
     pub(crate) chat: ChatService,
+    pub(crate) wake: WakeCoordinator,
     pub(crate) store: Arc<Store>,
     pub(crate) registry: Arc<Registry>,
     pub(crate) data_dir: PathBuf,
@@ -52,6 +54,12 @@ impl CoreState {
     ) -> Self {
         let status = StatusTracker::new(pty.clone(), events.clone());
         let chat = ChatService::new(pty.clone(), status.clone(), events.clone());
+        let wake = WakeCoordinator::new(
+            Arc::clone(&store),
+            pty.clone(),
+            status.clone(),
+            events.clone(),
+        );
         Self {
             started_at: SystemTime::now(),
             pid: std::process::id(),
@@ -60,10 +68,15 @@ impl CoreState {
             pty,
             status,
             chat,
+            wake,
             store,
             registry,
             data_dir,
         }
+    }
+
+    pub fn pty(&self) -> &PtyManager {
+        &self.pty
     }
 }
 

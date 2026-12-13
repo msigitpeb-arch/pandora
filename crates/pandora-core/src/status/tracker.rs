@@ -108,6 +108,10 @@ impl StatusTracker {
             .and_then(|g| g.get(&pane_id).and_then(|e| e.state))
     }
 
+    pub fn subscribe(&self) -> broadcast::Receiver<Event> {
+        self.events.subscribe()
+    }
+
     pub fn session_id(&self, pane_id: u64) -> Option<String> {
         self.states
             .lock()

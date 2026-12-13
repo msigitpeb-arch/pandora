@@ -20,6 +20,7 @@ pub mod env;
 pub mod hook;
 pub mod lock;
 pub mod log;
+pub mod orch;
 pub mod paths;
 pub mod project;
 pub mod pty;
