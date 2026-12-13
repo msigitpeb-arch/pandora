@@ -4,7 +4,13 @@ Fase 1, 2, dan 3 disusun supaya bisa dikerjakan agy dari tiket pertama sampai te
 
 ## Cara memulai
 
-Jalankan agy di root repo dengan prompt di bagian "Prompt fase" (ganti `<N>` dan `<nama>`). Kalau sesi agy berhenti di tengah jalan (habis waktu, crash, konteks penuh), jalankan prompt yang sama lagi. Karena semua jejak ada di PROGRESS.md dan file tiket, agy melanjutkan dari titik terakhir.
+Pindah dulu ke branch fase (`git switch -c fase/<n>-<nama> main`), lalu jalankan agy di root repo dengan prompt di bagian "Prompt fase" (ganti `<N>` dan `<nama>`):
+
+```
+agy -p "<prompt fase>" --mode accept-edits --model gemini-4-hydrogen-medium --settings scripts\agy\settings.json
+```
+
+Tanpa `--dangerously-skip-permissions`. Kalau sesi agy berhenti di tengah jalan (habis waktu, crash, konteks penuh), jalankan prompt yang sama lagi. Karena semua jejak ada di PROGRESS.md dan file tiket, agy melanjutkan dari titik terakhir.
 
 Model: `gemini-4-hydrogen-medium`. Pakai `gemini-4-hydrogen-high` kalau satu tiket gagal dua kali di masalah yang sama.
 
@@ -26,6 +32,16 @@ Berhenti hanya pada kondisi di bagian "Berhenti wajib".
 4. Tulis test untuk perilaku baru sebelum atau bersama kodenya. Test tidak boleh dihapus atau dilemahkan supaya lulus.
 5. Tiket selesai kalau semua "Selesai kalau" terpenuhi dan verifikasi standar hijau. Isi "Verifikasi akhir", status `done` + hash commit, "Titik lanjut" ke tiket berikutnya, satu baris log. Commit `[<id>] selesai`.
 6. Lanjut ke tiket berikutnya tanpa menunggu.
+
+## Perintah shell
+
+agy hanya boleh menjalankan perintah di `scripts/agy/settings.json`. agy mencocokkan aturan dengan baris perintah secara persis (tanpa awalan, wildcard, atau argumen tambahan), dan di mode headless satu perintah yang ditolak menghentikan seluruh run. Jadi:
+
+- Jalankan perintah persis seperti di daftar: `scripts\verify.cmd`, `scripts\commit.cmd`, `cargo fmt --all`, `pnpm -C app install`, `git status`, `git diff`, `git log --oneline -10`.
+- Jangan menjalankan perintah lain, termasuk cek versi. Informasi lain dibaca dari file.
+- Commit: tulis pesan ke `.agy-commit-msg` di root repo, lalu jalankan `scripts\commit.cmd` (stage semua perubahan, commit, hapus file pesan).
+- Dependency baru: tambahkan ke `Cargo.toml` atau `app/package.json`, lalu `pnpm -C app install` atau biarkan `scripts\verify.cmd` yang mengunduh crate.
+- Butuh perintah lain secara tetap: tambahkan perintah lengkapnya ke `settings.json` di commit terpisah dan sebutkan di log.
 
 ## Verifikasi standar
 

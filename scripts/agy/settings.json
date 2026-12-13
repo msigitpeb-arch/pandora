@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "command(git status)",
+      "command(git diff)",
+      "command(git log --oneline -10)",
+      "command(scripts\\verify.cmd)",
+      "command(scripts\\commit.cmd)",
+      "command(cargo fmt --all)",
+      "command(pnpm -C app install)"
+    ]
+  }
+}
