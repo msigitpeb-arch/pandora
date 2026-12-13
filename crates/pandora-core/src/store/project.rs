@@ -40,6 +40,17 @@ impl Store {
         .map_err(Into::into)
     }
 
+    pub fn get_project_by_path(&self, path: &str) -> Result<Option<Project>, CoreError> {
+        let conn = self.lock()?;
+        conn.query_row(
+            "SELECT id, path, name, created_at FROM project WHERE path = ?1",
+            [path],
+            map_project,
+        )
+        .optional()
+        .map_err(Into::into)
+    }
+
     pub fn list_projects(&self) -> Result<Vec<Project>, CoreError> {
         let conn = self.lock()?;
         let mut stmt =
