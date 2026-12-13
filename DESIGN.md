@@ -132,7 +132,8 @@ Perilakunya mengikuti search di Orca (dari pengamatan tampilan, bukan kode), gay
 
 - Satu project bisa punya beberapa orchestrator (`O1`, `O2`, …), masing-masing dengan agent sendiri (mis. O1 Claude Code untuk fitur scraping, O2 Antigravity untuk export PDF).
 - Tiap orchestrator dapat git worktree dan branch sendiri (`pandora/or1-…`). Worker-nya bekerja di worktree itu. Merge ke main selalu keputusan user.
-- **Sidebar:** dikelompokkan per orchestrator. Baris orchestrator (judul fitur, `O1 · claude · orchestrator`), lalu worker-nya menjorok 24px. Tombol dashed "+ Orchestrator baru" di bawah daftar; di sidebar kecil berupa tombol `+` 36px.
+- **Sidebar:** dikelompokkan per orchestrator. Baris orchestrator (judul fitur, `O1 · claude · orchestrator`), lalu worker-nya menjorok 24px. Tombol dashed "+ Orchestrator baru" di atas daftar, tepat di bawah baris branch project; di sidebar kecil berupa tombol `+` 36px di bawah garis pemisah. Terminal worker hanya tampil di sidebar.
+- **Beranda, Workspace aktif:** hanya workspace (orchestrator dan project), bukan terminal worker. Meta baris: `O1 · claude · 2 terminal · 1j`.
 - **Orchestrator baru:** dialog 540px (gaya sama dengan panel Lompat ke): pilihan agent sebagai pill, worktree yang akan dibuat, "Login: Dikelola CLI". Tombol `+` di bar tab juga membuka dialog ini.
 - **Ganti agent:** tombol agent di composer membuka popover berisi agent lain. Kalau chat masih kosong, langsung ganti. Kalau sudah ada isi, tampil kartu konfirmasi (latar `--raised`, bukan amber): agent lama menulis `.pandora/handoff.md`, agent baru dimulai di terminal baru di worktree yang sama dan membacanya, chat lama disimpan sebagai riwayat, worker tidak dihentikan. Semua lewat CLI resmi, tanpa token.
 - **Workflow:** satu board per project. Kartu memberi label orchestrator (`O1`) di pojok kanan baris agent. Segmen filter "Semua / O1 · claude / O2 · agy" di samping tombol Task baru.
