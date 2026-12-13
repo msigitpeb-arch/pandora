@@ -17,6 +17,7 @@ const TABLES: &[&str] = &[
     "pane",
     "layout",
     "setting",
+    "skill_install",
 ];
 
 #[test]

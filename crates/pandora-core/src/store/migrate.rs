@@ -2,7 +2,10 @@ use rusqlite::Connection;
 
 use crate::CoreError;
 
-const MIGRATIONS: &[(i64, &str)] = &[(1, include_str!("migrations/0001_init.sql"))];
+const MIGRATIONS: &[(i64, &str)] = &[
+    (1, include_str!("migrations/0001_init.sql")),
+    (2, include_str!("migrations/0002_skills.sql")),
+];
 
 pub fn migration_count() -> i64 {
     MIGRATIONS.len() as i64

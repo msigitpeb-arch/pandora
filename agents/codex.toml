@@ -5,7 +5,7 @@ version_args = ["--version"]
 version_pattern = "codex"
 default_args = []
 verified = false
-notes = "codex tidak terpasang di mesin dev; flag model/effort dari docs, belum dicek"
+notes = "codex tidak terpasang di mesin dev; flag model/effort dan path [skills] dari docs, belum dicek"
 
 [model]
 flag = "--model"
@@ -20,6 +20,11 @@ args = ["--dangerously-bypass-approvals-and-sandbox"]
 [resume]
 last = ["resume", "--last"]
 by_id = ["resume", "{id}"]
+
+[skills]
+user_dir = "~/.agents/skills"
+project_dir = ".agents/skills"
+format = "skill-md"
 
 [status]
 working = []
