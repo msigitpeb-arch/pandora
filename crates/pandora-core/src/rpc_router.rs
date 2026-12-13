@@ -1,0 +1,158 @@
+use std::collections::HashMap;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use pandora_proto::{ErrorBody, ErrorCode, Message, Request, Response};
+use serde_json::json;
+use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
+
+use crate::server::{CoreState, Exit};
+use crate::{rpc_agent, rpc_kv, rpc_pane, rpc_project};
+
+pub async fn dispatch(
+    state: &CoreState,
+    out_tx: &mpsc::Sender<Message>,
+    req: &Request,
+    attached: &mut HashMap<u64, JoinHandle<()>>,
+) -> bool {
+    if let Some(keep_going) = dispatch_prefixed(state, out_tx, req, attached).await {
+        return keep_going;
+    }
+    let (resp, exit) = handle(state, req);
+    if out_tx.send(Message::Response(resp)).await.is_err() {
+        return false;
+    }
+    if let Some(exit) = exit {
+        let _ = state.shutdown.send(Some(exit));
+        return false;
+    }
+    true
+}
+
+async fn dispatch_prefixed(
+    state: &CoreState,
+    out_tx: &mpsc::Sender<Message>,
+    req: &Request,
+    attached: &mut HashMap<u64, JoinHandle<()>>,
+) -> Option<bool> {
+    let prefix = req.method.split('.').next().unwrap_or("");
+    match prefix {
+        "agent" => {
+            rpc_agent::dispatch(
+                &state.registry,
+                &state.pty,
+                &state.status,
+                &state.store,
+                req,
+                out_tx,
+            )
+            .await
+        }
+        "pane" => rpc_pane::dispatch(&state.pty, &state.store, req, out_tx, attached).await,
+        "project" | "orch" => {
+            rpc_project::dispatch(&state.store, &state.data_dir, req, out_tx).await
+        }
+        "layout" | "setting" => rpc_kv::dispatch(&state.store, req, out_tx).await,
+        _ => None,
+    }
+}
+
+pub fn handle(state: &CoreState, req: &Request) -> (Response, Option<Exit>) {
+    match req.method.as_str() {
+        "ping" => (Response::ok(req.id, json!({ "pong": true })), None),
+        "status" => (status_response(state, req.id), None),
+        "shutdown" => (
+            Response::ok(req.id, json!({ "ok": true })),
+            Some(Exit::Shutdown),
+        ),
+        "restart" => (
+            Response::ok(req.id, json!({ "ok": true })),
+            Some(Exit::Restart),
+        ),
+        _ => (
+            Response::err(
+                req.id,
+                ErrorBody::new(
+                    ErrorCode::UnknownMethod,
+                    format!("unknown method: {}", req.method),
+                ),
+            ),
+            None,
+        ),
+    }
+}
+
+fn status_response(state: &CoreState, id: u64) -> Response {
+    let started_at = state
+        .started_at
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let uptime_secs = SystemTime::now()
+        .duration_since(state.started_at)
+        .unwrap_or_default()
+        .as_secs();
+    Response::ok(
+        id,
+        json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "pid": state.pid,
+            "started_at": started_at,
+            "uptime_secs": uptime_secs,
+        }),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use tokio::sync::{broadcast, watch};
+
+    use super::*;
+    use crate::agents::Registry;
+    use crate::pty::PtyManager;
+    use crate::store::Store;
+
+    fn test_state() -> CoreState {
+        let (events, _) = broadcast::channel(8);
+        let (shutdown, _) = watch::channel(None);
+        let pty = PtyManager::new(events.clone());
+        let store = Arc::new(Store::open_in_memory().unwrap());
+        let registry = Arc::new(Registry::builtin().unwrap());
+        CoreState::new(events, shutdown, pty, store, registry, std::env::temp_dir())
+    }
+
+    #[test]
+    fn handle_ping_and_status() {
+        let state = test_state();
+        let (resp, exit) = handle(&state, &Request::new(1, "ping", json!({})));
+        assert!(exit.is_none());
+        assert_eq!(resp.id, 1);
+        assert_eq!(resp.result, Some(json!({ "pong": true })));
+
+        let (resp, exit) = handle(&state, &Request::new(2, "status", json!({})));
+        assert!(exit.is_none());
+        let val = resp.result.unwrap();
+        assert!(val.get("version").is_some());
+        assert!(val.get("pid").is_some());
+        assert!(val.get("started_at").is_some());
+        assert!(val.get("uptime_secs").is_some());
+    }
+
+    #[test]
+    fn handle_shutdown_restart_and_unknown() {
+        let state = test_state();
+        let (resp, exit) = handle(&state, &Request::new(3, "shutdown", json!({})));
+        assert_eq!(exit, Some(Exit::Shutdown));
+        assert_eq!(resp.result, Some(json!({ "ok": true })));
+
+        let (resp, exit) = handle(&state, &Request::new(4, "restart", json!({})));
+        assert_eq!(exit, Some(Exit::Restart));
+        assert_eq!(resp.result, Some(json!({ "ok": true })));
+
+        let (resp, exit) = handle(&state, &Request::new(5, "bogus", json!({})));
+        assert!(exit.is_none());
+        assert_eq!(resp.error.unwrap().code, ErrorCode::UnknownMethod);
+    }
+}

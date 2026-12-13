@@ -22,6 +22,16 @@ last = ["--continue"]
 by_id = ["--conversation", "{id}"]
 
 [status]
-working = []
-blocked = []
-idle = []
+working = [
+    'Generating\.\.\.',
+    '^[\u{2800}-\u{28FF}]\s',
+]
+blocked = [
+    '^\s*Run this command\?',
+    '^\s*Requesting permission for:',
+    '^\s*Do you trust the contents of this project\?',
+]
+idle = [
+    '\? for shortcuts',
+    '^>\s*$',
+]

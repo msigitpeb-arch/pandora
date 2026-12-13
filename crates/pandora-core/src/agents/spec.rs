@@ -110,6 +110,7 @@ fn validate_spec(spec: &AgentSpec) -> Result<(), CoreError> {
         return Err(CoreError::Invalid("agent binary must not be empty".into()));
     }
     spec.version_regex()?;
+    crate::status::StatusRules::compile(&spec.status)?;
     if let Some(effort) = &spec.effort {
         validate_effort(effort)?;
     }
@@ -155,6 +156,17 @@ binary = "x"
 version_pattern = "[unclosed"
 "#;
         assert!(parse(raw).is_err());
+
+        let bad_status = r#"
+id = "x"
+name = "X"
+binary = "x"
+version_pattern = "x"
+
+[status]
+working = ["[unclosed"]
+"#;
+        assert!(parse(bad_status).is_err());
     }
 
     #[test]

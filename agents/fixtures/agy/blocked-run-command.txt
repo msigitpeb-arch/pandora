@@ -1,0 +1,27 @@
+
+
+      ▄▀▀▄        Antigravity CLI 1.5.30
+     ▀▀▀▀▀▀       user@example.com (Google AI Pro · Trial)
+    ▀▀▀▀▀▀▀▀      Gemini 4 Hydrogen (Medium)
+   ▄▀▀    ▀▀▄     ~/AppData/Local/Temp/claude/s/000000000000/scratchpad/cap-home-agy/work
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> Run the shell command: echo pandora-fixture
+
+● Ran (echo pandora-fixture) (ctrl+o to expand)
+
+Command
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Requesting permission for:
+   echo pandora-fixture
+
+Run this command?
+> 1. Yes, run command
+  2. Yes, and always allow in this conversation for commands that start with 'echo pandora-fixture'
+  3. Yes, and always allow for commands that start with 'echo pandora-fixture' (Persist to settings.json)
+  4. No, cancel
+
+  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command
+esc to cancel                                                                                 Gemini 4 Hydrogen · medium

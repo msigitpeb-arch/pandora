@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use super::spec::{parse_for_id, AgentSpec};
+use crate::status::StatusRules;
 use crate::CoreError;
 
 const BUILTIN_SPECS: &[(&str, &str)] = &[
@@ -15,16 +16,20 @@ const BUILTIN_SPECS: &[(&str, &str)] = &[
 #[derive(Debug, Clone)]
 pub struct Registry {
     specs: BTreeMap<String, AgentSpec>,
+    rules: BTreeMap<String, StatusRules>,
 }
 
 impl Registry {
     pub fn builtin() -> Result<Self, CoreError> {
         let mut specs = BTreeMap::new();
+        let mut rules = BTreeMap::new();
         for (id, raw) in BUILTIN_SPECS {
             let spec = parse_for_id(id, raw)?;
+            let compiled = StatusRules::compile(&spec.status)?;
+            rules.insert(spec.id.clone(), compiled);
             specs.insert(spec.id.clone(), spec);
         }
-        Ok(Self { specs })
+        Ok(Self { specs, rules })
     }
 
     pub fn load(data_dir: &Path) -> Result<Self, CoreError> {
@@ -38,6 +43,10 @@ impl Registry {
 
     pub fn get(&self, id: &str) -> Option<&AgentSpec> {
         self.specs.get(id)
+    }
+
+    pub fn status_rules(&self, id: &str) -> Option<&StatusRules> {
+        self.rules.get(id)
     }
 
     pub fn list(&self) -> Vec<&AgentSpec> {
@@ -73,7 +82,10 @@ impl Registry {
         };
         match parse_for_id(stem, &content) {
             Ok(spec) => {
-                self.specs.insert(spec.id.clone(), spec);
+                if let Ok(compiled) = StatusRules::compile(&spec.status) {
+                    self.rules.insert(spec.id.clone(), compiled);
+                    self.specs.insert(spec.id.clone(), spec);
+                }
             }
             Err(err) => {
                 tracing::warn!(path = %path.display(), error = %err, "skipping invalid agent override");
