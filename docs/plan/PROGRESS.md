@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** belum ada. Berikutnya: **2.4 Chat orchestrator**.
+- **Tiket aktif:** **2.4 Chat orchestrator** (`doing`).
 - **Branch:** `fase/2-ui` (dibuat dari `fase/1-backend`).
-- **Langkah berikutnya:** Salin `TICKET_TEMPLATE.md` ke `tickets/2.4.md`, status `doing`, kerjakan 2.4 (medan titik & judul dithering, keadaan kosong, thread chat dari 1.9, kartu tool, bar izin).
+- **Langkah berikutnya:** Buat helper dithering (`DotField`, `DitherTitle`), thread chat dari `chat.history` + `chat_appended`, kartu tool, bar izin, dan tombol Lihat terminal / Tampilan chat.
 - **Catatan fase 1:** Fase 1 selesai di `fase/1-backend` (`0434da8`, 159 test). Belum di-merge ke `main`.
 
 ## Status tiket
@@ -37,7 +37,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 2.1 | Shell app dan koneksi core | done | (commit ini) | 2026-12-13 |
 | 2.2 | Sidebar | done | (commit ini) | 2026-12-13 |
 | 2.3 | Terminal dan tab | done | (commit ini) | 2026-12-14 |
-| 2.4 | Chat orchestrator | todo | | |
+| 2.4 | Chat orchestrator | doing | | 2026-12-14 |
 | 2.5 | Composer | todo | | |
 | 2.6 | Workflow (kanban) | todo | | |
 | 2.7 | Beranda dan Notifikasi | todo | | |
