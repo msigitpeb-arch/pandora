@@ -6,7 +6,7 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Fase 1 berjalan** (mode e2g: Claude orchestrator, agy menulis kode). Tiket aktif: 1.13 Lampiran.
+- **Fase 1 berjalan** (mode e2g: Claude orchestrator, agy menulis kode). Tiket aktif: 1.14 Skills.
 - **Branch:** `fase/1-backend`, dibuat dari `fase/0-fondasi` karena fase 0 belum di-merge ke `main`.
 - **Urutan tiket:** 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.13, 1.14, 1.8, 1.9, 1.10, 1.11, 1.12, 1.15.
 
@@ -24,14 +24,14 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 1.4 | Store dan persistensi | done | 05c5442 | 2026-12-13 |
 | 1.5 | Project dan worktree | done | dbeebc0 | 2026-12-13 |
 | 1.6 | Registry agent | done | fe9b798 | 2026-12-13 |
-| 1.7 | Deteksi status agent | done | (commit ini) | 2026-12-13 |
+| 1.7 | Deteksi status agent | done | 9d7b652 | 2026-12-13 |
 | 1.8 | Hook status Claude (opt-in) | todo | | |
 | 1.9 | Transcript chat orchestrator | todo | | |
 | 1.10 | Mesin orkestrasi | todo | | |
 | 1.11 | Beberapa orchestrator dan handoff | todo | | |
 | 1.12 | pandora-cli | todo | | |
-| 1.13 | Lampiran | doing | | |
-| 1.14 | Skills | todo | | |
+| 1.13 | Lampiran | done | (commit ini) | 2026-12-13 |
+| 1.14 | Skills | doing | | |
 | 1.15 | Event dan notifikasi | todo | | |
 | 2.1 | Shell app dan koneksi core | todo | | |
 | 2.2 | Sidebar | todo | | |
@@ -61,6 +61,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-13, Claude Code + agy, 1.13 selesai: lampiran ke .pandora/lampiran (nama aman, exclude git), docx/xlsx dikonversi lokal dengan batas zip bomb, file sensitif ditolak kecuali diizinkan.
 - 2026-12-13, Claude Code + agy, 1.7 selesai: layar vt100 per pane, aturan status regex + debounce, 10 fixture asli claude/agy. Uji live: trust → idle → working → blocked (izin) terdeteksi.
 - 2026-12-13, Claude Code + agy, 1.6 selesai: registry lima agent (agents/*.toml), deteksi versi, agent.start dengan model/effort, bypass mati default. Gemini CLI sudah diganti Antigravity CLI (docs resmi); perlu keputusan user.
 - 2026-12-13, Claude Code + agy, 1.5 selesai: project dan worktree per orchestrator (pandora/or<N>-<slug>), hapus worktree hanya bersih atau force, tanpa merge. Test IPC dipecah ke tests/ipc_*.rs.
