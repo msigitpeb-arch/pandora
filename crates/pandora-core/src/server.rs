@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use pandora_proto::{
     Connection, ErrorBody, ErrorCode, Event, Listener, Message, ProtoError, ReadHalf, Response,
@@ -12,6 +12,7 @@ use tokio::task::JoinHandle;
 
 use crate::agents::Registry;
 use crate::chat::ChatService;
+use crate::events::EventFilter;
 use crate::orch::{SwitchCoordinator, WakeCoordinator};
 use crate::pty::PtyManager;
 use crate::rpc_router;
@@ -31,6 +32,7 @@ pub enum Exit {
 
 pub struct CoreState {
     pub(crate) started_at: SystemTime,
+    pub(crate) after_restart: bool,
     pub(crate) pid: u32,
     pub(crate) events: broadcast::Sender<Event>,
     pub(crate) shutdown: watch::Sender<Option<Exit>>,
@@ -63,6 +65,7 @@ impl CoreState {
         );
         Self {
             started_at: SystemTime::now(),
+            after_restart: false,
             pid: std::process::id(),
             events,
             shutdown,
@@ -75,6 +78,18 @@ impl CoreState {
             registry,
             data_dir,
         }
+    }
+
+    pub fn with_after_restart(mut self, after_restart: bool) -> Self {
+        self.after_restart = after_restart;
+        self
+    }
+
+    pub fn started_unix(&self) -> u64 {
+        self.started_at
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs()
     }
 
     pub fn pty(&self) -> &PtyManager {
@@ -114,19 +129,30 @@ pub async fn serve(
 async fn handle_connection(conn: Connection, state: Arc<CoreState>) {
     let (reader, writer) = conn.split();
     let (out_tx, out_rx) = mpsc::channel(OUTBOUND_QUEUE_CAP);
+    let (filter_tx, filter_rx) = watch::channel(None);
     let writer_task = tokio::spawn(write_loop(writer, out_rx));
-    let forwarder = tokio::spawn(forward_events(state.events.subscribe(), out_tx.clone()));
-    request_loop(reader, out_tx, state).await;
+    let forwarder = tokio::spawn(forward_events(
+        state.events.subscribe(),
+        out_tx.clone(),
+        filter_rx,
+    ));
+    request_loop(reader, out_tx, state, &filter_tx).await;
     forwarder.abort();
     let _ = writer_task.await;
 }
 
-async fn request_loop(mut reader: ReadHalf, out_tx: mpsc::Sender<Message>, state: Arc<CoreState>) {
+async fn request_loop(
+    mut reader: ReadHalf,
+    out_tx: mpsc::Sender<Message>,
+    state: Arc<CoreState>,
+    filter_tx: &watch::Sender<Option<EventFilter>>,
+) {
     let mut attached: HashMap<u64, JoinHandle<()>> = HashMap::new();
     loop {
         match reader.recv().await {
             Ok(Some(Message::Request(req))) => {
-                if !rpc_router::dispatch(&state, &out_tx, &req, &mut attached).await {
+                if !rpc_router::dispatch_conn(&state, &out_tx, &req, &mut attached, filter_tx).await
+                {
                     break;
                 }
             }
@@ -163,11 +189,19 @@ async fn send_proto_error(out_tx: &mpsc::Sender<Message>, err: ProtoError) -> bo
     close
 }
 
-async fn forward_events(mut rx: broadcast::Receiver<Event>, out_tx: mpsc::Sender<Message>) {
+async fn forward_events(
+    mut rx: broadcast::Receiver<Event>,
+    out_tx: mpsc::Sender<Message>,
+    filter_rx: watch::Receiver<Option<EventFilter>>,
+) {
     loop {
         match rx.recv().await {
             Ok(event) => {
-                if out_tx.send(Message::Event(event)).await.is_err() {
+                let allow = filter_rx
+                    .borrow()
+                    .as_ref()
+                    .is_none_or(|f| f.matches(&event));
+                if allow && out_tx.send(Message::Event(event)).await.is_err() {
                     break;
                 }
             }

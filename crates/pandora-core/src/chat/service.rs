@@ -11,6 +11,7 @@ use tokio::time::MissedTickBehavior;
 use super::claude::find_transcript;
 use super::message::ChatMessage;
 use super::tail::TranscriptTail;
+use crate::events::topics;
 use crate::pty::PtyManager;
 use crate::status::StatusTracker;
 
@@ -124,7 +125,7 @@ impl PanePoller {
         }
         self.service.append_messages(self.pane_id, &msgs);
         let _ = self.service.events.send(Event::new(
-            "chat_appended",
+            topics::CHAT_APPENDED,
             json!({ "pane_id": self.pane_id, "messages": msgs }),
         ));
     }
@@ -195,5 +196,6 @@ fn refresh_tail(
 }
 
 fn is_pane_exited(event: &Event, pane_id: u64) -> bool {
-    event.topic == "pane_exited" && event.data.get("id").and_then(|v| v.as_u64()) == Some(pane_id)
+    event.topic == topics::PANE_EXITED
+        && event.data.get("id").and_then(|v| v.as_u64()) == Some(pane_id)
 }

@@ -13,6 +13,7 @@ use super::manager::ManagerInner;
 #[cfg(windows)]
 use super::manager::PaneEntry;
 use super::pane::PaneStatus;
+use crate::events::topics;
 use crate::store::Store;
 use crate::CoreError;
 
@@ -160,5 +161,8 @@ fn wait_child(
             tracing::warn!(pane_id = id, error = %err, "failed to persist pane exit");
         }
     }
-    let _ = events.send(Event::new("pane_exited", json!({ "id": id, "code": code })));
+    let _ = events.send(Event::new(
+        topics::PANE_EXITED,
+        json!({ "id": id, "code": code }),
+    ));
 }

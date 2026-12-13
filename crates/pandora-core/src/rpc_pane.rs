@@ -10,6 +10,7 @@ use serde_json::json;
 use tokio::sync::{broadcast, mpsc};
 use tokio::task::JoinHandle;
 
+use crate::events::topics;
 use crate::pty::{PtyManager, SpawnSpec};
 use crate::store::Store;
 use crate::CoreError;
@@ -244,7 +245,7 @@ async fn forward_pane_output(
         match rx.recv().await {
             Ok(chunk) => {
                 let data = STANDARD.encode(&chunk);
-                let ev = Event::new("pane_output", json!({ "id": id, "data": data }));
+                let ev = Event::new(topics::PANE_OUTPUT, json!({ "id": id, "data": data }));
                 if out_tx.send(Message::Event(ev)).await.is_err() {
                     break;
                 }

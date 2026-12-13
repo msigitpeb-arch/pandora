@@ -17,6 +17,7 @@ use super::rpc::{start_orchestrator_with, StartOrchOptions};
 use super::wake::WakeCoordinator;
 use crate::agents::Registry;
 use crate::chat::ChatService;
+use crate::events::topics;
 use crate::project::git_exclude::ensure_pandora_excluded;
 use crate::pty::PtyManager;
 use crate::server::CoreState;
@@ -154,7 +155,7 @@ async fn run_handoff_switch(mut job: SwitchJob) {
     let started_at = SystemTime::now();
     emit_event(
         &job.ctx.events,
-        "handoff_started",
+        topics::HANDOFF_STARTED,
         json!({ "orchestrator_id": job.orch_id, "agent": job.target_agent }),
     );
     if !send_handoff_prompt(&job.ctx, job.orch_id, job.old_pane_id, &mut job.cancel_rx).await {
@@ -235,7 +236,7 @@ async fn finish_switch(job: &SwitchJob, direct: bool) -> Result<(), CoreError> {
     }
     emit_event(
         &ctx.events,
-        "handoff_done",
+        topics::HANDOFF_DONE,
         json!({ "orchestrator_id": job.orch_id, "agent": job.target_agent, "direct": direct }),
     );
     Ok(())
@@ -262,7 +263,7 @@ fn emit_event(events: &broadcast::Sender<Event>, topic: &str, data: serde_json::
 fn emit_failed(events: &broadcast::Sender<Event>, orch_id: i64, reason: &str) {
     emit_event(
         events,
-        "handoff_failed",
+        topics::HANDOFF_FAILED,
         json!({ "orchestrator_id": orch_id, "reason": reason }),
     );
 }

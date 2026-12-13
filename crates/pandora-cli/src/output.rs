@@ -205,3 +205,23 @@ pub fn print_inbox(val: &Value) {
         .unwrap_or_default();
     print_table(&["ID", "WORKER", "KIND", "READ", "BODY"], &rows);
 }
+
+pub fn print_notifications(val: &Value) {
+    let rows = val
+        .as_array()
+        .map(|arr| {
+            arr.iter()
+                .map(|n| {
+                    vec![
+                        str_field(n, "id"),
+                        str_field(n, "kind"),
+                        str_field(n, "title"),
+                        str_field(n, "action"),
+                        str_field(n, "read"),
+                    ]
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    print_table(&["ID", "KIND", "TITLE", "ACTION", "READ"], &rows);
+}

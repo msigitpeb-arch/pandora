@@ -1,8 +1,9 @@
+use pandora_proto::Message;
 use serde_json::json;
 
 use super::render;
-use crate::cli::{AgentCmd, OrchCmd, PaneCmd, ProjectCmd, TopCmd};
-use crate::client::{call, CliError};
+use crate::cli::{AgentCmd, NotificationsCmd, OrchCmd, PaneCmd, ProjectCmd, TopCmd};
+use crate::client::{call, connect_and_subscribe, CliError};
 use crate::output::{self, str_field};
 
 pub async fn run(cmd: TopCmd, json: bool) -> Result<(), CliError> {
@@ -19,6 +20,8 @@ pub async fn run(cmd: TopCmd, json: bool) -> Result<(), CliError> {
         TopCmd::Orch { cmd } => run_orch(cmd, json).await,
         TopCmd::Agent { cmd } => run_agent(cmd, json).await,
         TopCmd::Pane { cmd } => run_pane(cmd, json).await,
+        TopCmd::Events { topics, orch } => run_events(&topics, orch).await,
+        TopCmd::Notifications { all, cmd } => run_notifications(all, cmd, json).await,
         _ => Err(CliError::Usage("invalid command".into())),
     }
 }
@@ -136,6 +139,45 @@ async fn run_pane(cmd: PaneCmd, json: bool) -> Result<(), CliError> {
             let data = if enter { format!("{text}\r") } else { text };
             let val = call("pane.write", json!({ "id": pane_id, "data": data })).await?;
             render(json, &val, |_| output::print_ok("sent"))
+        }
+    }
+}
+
+async fn run_events(topics: &[String], orch: Option<i64>) -> Result<(), CliError> {
+    let mut conn = connect_and_subscribe(topics, orch).await?;
+    loop {
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => break,
+            msg = conn.recv() => match msg {
+                Ok(Some(Message::Event(ev))) => {
+                    let line = serde_json::to_string(&ev)
+                        .map_err(|e| CliError::Core(e.to_string()))?;
+                    println!("{line}");
+                }
+                Ok(Some(_)) => continue,
+                Ok(None) => break,
+                Err(err) => return Err(CliError::Core(err.to_string())),
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn run_notifications(
+    all: bool,
+    cmd: Option<NotificationsCmd>,
+    json: bool,
+) -> Result<(), CliError> {
+    match cmd {
+        None => {
+            let val = call("notification.list", json!({ "unread_only": !all })).await?;
+            render(json, &val, output::print_notifications)
+        }
+        Some(NotificationsCmd::Read { ids }) => {
+            let val = call("notification.mark_read", json!({ "ids": ids })).await?;
+            render(json, &val, |v| {
+                println!("updated {}", str_field(v, "updated"));
+            })
         }
     }
 }

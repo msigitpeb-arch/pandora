@@ -8,6 +8,7 @@ use tokio::sync::broadcast;
 
 use super::hook_hold::should_apply_screen;
 use super::rules::{classify, AgentState, StatusRules};
+use crate::events::topics;
 use crate::pty::PtyManager;
 
 pub const DEBOUNCE_DURATION: Duration = Duration::from_millis(300);
@@ -246,7 +247,8 @@ fn drain_output(rx: &mut broadcast::Receiver<Vec<u8>>) {
 }
 
 fn is_pane_exited(event: &Event, pane_id: u64) -> bool {
-    event.topic == "pane_exited" && event.data.get("id").and_then(|v| v.as_u64()) == Some(pane_id)
+    event.topic == topics::PANE_EXITED
+        && event.data.get("id").and_then(|v| v.as_u64()) == Some(pane_id)
 }
 
 fn evaluate_screen(
@@ -289,7 +291,7 @@ pub(super) fn send_status_changed(
     state: AgentState,
 ) {
     let _ = events.send(Event::new(
-        "status_changed",
+        topics::STATUS_CHANGED,
         json!({ "pane_id": pane_id, "agent": agent_id, "state": state }),
     ));
 }

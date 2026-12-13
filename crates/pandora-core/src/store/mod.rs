@@ -1,6 +1,7 @@
 pub mod chat_archive;
 pub mod kv;
 pub mod migrate;
+pub mod notification;
 pub mod orchestrator;
 pub mod pane;
 pub mod project;

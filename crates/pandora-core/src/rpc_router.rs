@@ -1,14 +1,16 @@
 use std::collections::HashMap;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::SystemTime;
 
 use pandora_proto::{ErrorBody, ErrorCode, Message, Request, Response};
 use serde_json::json;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
+use crate::events::EventFilter;
 use crate::server::{CoreState, Exit};
 use crate::{
-    orch, rpc_agent, rpc_attach, rpc_chat, rpc_hook, rpc_kv, rpc_pane, rpc_project, rpc_skills,
+    orch, rpc_agent, rpc_attach, rpc_chat, rpc_events, rpc_hook, rpc_kv, rpc_pane, rpc_project,
+    rpc_skills,
 };
 
 pub async fn dispatch(
@@ -17,10 +19,30 @@ pub async fn dispatch(
     req: &Request,
     attached: &mut HashMap<u64, JoinHandle<()>>,
 ) -> bool {
+    dispatch_inner(state, out_tx, req, attached, None).await
+}
+
+pub async fn dispatch_conn(
+    state: &CoreState,
+    out_tx: &mpsc::Sender<Message>,
+    req: &Request,
+    attached: &mut HashMap<u64, JoinHandle<()>>,
+    filter_tx: &watch::Sender<Option<EventFilter>>,
+) -> bool {
+    dispatch_inner(state, out_tx, req, attached, Some(filter_tx)).await
+}
+
+async fn dispatch_inner(
+    state: &CoreState,
+    out_tx: &mpsc::Sender<Message>,
+    req: &Request,
+    attached: &mut HashMap<u64, JoinHandle<()>>,
+    filter_tx: Option<&watch::Sender<Option<EventFilter>>>,
+) -> bool {
     if let Some(keep_going) = dispatch_prefixed(state, out_tx, req, attached).await {
         return keep_going;
     }
-    let (resp, exit) = handle(state, req);
+    let (resp, exit) = handle_with_filter(state, req, filter_tx);
     if out_tx.send(Message::Response(resp)).await.is_err() {
         return false;
     }
@@ -42,6 +64,7 @@ enum Route {
     Attachment,
     Skill,
     Kv,
+    Notification,
 }
 
 const ROUTES: &[(&str, Route)] = &[
@@ -57,6 +80,7 @@ const ROUTES: &[(&str, Route)] = &[
     ("skill", Route::Skill),
     ("layout", Route::Kv),
     ("setting", Route::Kv),
+    ("notification", Route::Notification),
 ];
 
 async fn dispatch_orch(
@@ -111,13 +135,24 @@ async fn dispatch_prefixed(
             rpc_skills::dispatch(&state.registry, &state.store, &state.data_dir, req, out_tx).await
         }
         Route::Kv => rpc_kv::dispatch(&state.store, req, out_tx).await,
+        Route::Notification => rpc_events::dispatch_notification(&state.store, req, out_tx).await,
     }
 }
 
 pub fn handle(state: &CoreState, req: &Request) -> (Response, Option<Exit>) {
+    handle_with_filter(state, req, None)
+}
+
+fn handle_with_filter(
+    state: &CoreState,
+    req: &Request,
+    filter_tx: Option<&watch::Sender<Option<EventFilter>>>,
+) -> (Response, Option<Exit>) {
     match req.method.as_str() {
         "ping" => (Response::ok(req.id, json!({ "pong": true })), None),
         "status" => (status_response(state, req.id), None),
+        "subscribe" => (rpc_events::handle_subscribe(state, req, filter_tx), None),
+        "unsubscribe" => (rpc_events::handle_unsubscribe(req, filter_tx), None),
         "shutdown" => (
             Response::ok(req.id, json!({ "ok": true })),
             Some(Exit::Shutdown),
@@ -140,11 +175,7 @@ pub fn handle(state: &CoreState, req: &Request) -> (Response, Option<Exit>) {
 }
 
 fn status_response(state: &CoreState, id: u64) -> Response {
-    let started_at = state
-        .started_at
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs();
+    let started_at = state.started_unix();
     let uptime_secs = SystemTime::now()
         .duration_since(state.started_at)
         .unwrap_or_default()
