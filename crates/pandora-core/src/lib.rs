@@ -17,9 +17,11 @@ pub mod env;
 pub mod lock;
 pub mod log;
 pub mod paths;
+pub mod project;
 pub mod pty;
 pub mod rpc_kv;
 pub mod rpc_pane;
+pub mod rpc_project;
 pub mod server;
 pub mod store;
 pub mod watch;
@@ -42,6 +44,10 @@ pub enum CoreError {
     NoSuchPane(u64),
     #[error("store error: {0}")]
     Store(String),
+    #[error("git error: {0}")]
+    Git(String),
+    #[error("{0}")]
+    Invalid(String),
 }
 
 impl From<rusqlite::Error> for CoreError {
@@ -58,7 +64,7 @@ pub struct RunOptions {
 pub async fn run(opts: RunOptions) -> Result<Exit, CoreError> {
     let data_dir = paths::data_dir()?;
     let db_path = data_dir.join("pandora.db");
-    let _lock = acquire_lock(data_dir, opts.after_restart).await?;
+    let _lock = acquire_lock(data_dir.clone(), opts.after_restart).await?;
     let store = Arc::new(store::Store::open(&db_path)?);
     let _ = store.mark_running_panes_exited()?;
     let initial_env = env::fresh_env()?;
@@ -72,6 +78,7 @@ pub async fn run(opts: RunOptions) -> Result<Exit, CoreError> {
         shutdown_tx.clone(),
         pty.clone(),
         store,
+        data_dir,
     ));
 
     let watcher = tokio::spawn(watch::run(initial_env, events_tx, shutdown_rx.clone()));

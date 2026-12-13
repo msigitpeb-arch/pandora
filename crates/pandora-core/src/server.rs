@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -12,7 +13,7 @@ use tokio::task::JoinHandle;
 
 use crate::pty::PtyManager;
 use crate::store::Store;
-use crate::{rpc_kv, rpc_pane, CoreError};
+use crate::{rpc_kv, rpc_pane, rpc_project, CoreError};
 
 const OUTBOUND_QUEUE_CAP: usize = 256;
 
@@ -29,6 +30,7 @@ pub struct CoreState {
     shutdown: watch::Sender<Option<Exit>>,
     pty: PtyManager,
     store: Arc<Store>,
+    data_dir: PathBuf,
 }
 
 impl CoreState {
@@ -37,6 +39,7 @@ impl CoreState {
         shutdown: watch::Sender<Option<Exit>>,
         pty: PtyManager,
         store: Arc<Store>,
+        data_dir: PathBuf,
     ) -> Self {
         Self {
             started_at: SystemTime::now(),
@@ -45,6 +48,7 @@ impl CoreState {
             shutdown,
             pty,
             store,
+            data_dir,
         }
     }
 }
@@ -176,6 +180,11 @@ async fn dispatch_request(
     {
         return keep_going;
     }
+    if let Some(keep_going) =
+        rpc_project::dispatch(&state.store, &state.data_dir, req, out_tx).await
+    {
+        return keep_going;
+    }
     if let Some(keep_going) = rpc_kv::dispatch(&state.store, req, out_tx).await {
         return keep_going;
     }
@@ -232,7 +241,7 @@ mod tests {
         let (shutdown, _) = watch::channel(None);
         let pty = PtyManager::new(events.clone());
         let store = Arc::new(Store::open_in_memory().unwrap());
-        CoreState::new(events, shutdown, pty, store)
+        CoreState::new(events, shutdown, pty, store, std::env::temp_dir())
     }
 
     #[test]

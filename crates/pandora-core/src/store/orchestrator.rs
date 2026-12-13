@@ -86,6 +86,22 @@ impl Store {
         let rows = stmt.query_map([project_id], map_orchestrator)?;
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
     }
+
+    pub fn max_orchestrator_number(&self, project_id: i64) -> Result<i64, CoreError> {
+        let conn = self.lock()?;
+        conn.query_row(
+            "SELECT COALESCE(MAX(number), 0) FROM orchestrator WHERE project_id = ?1",
+            [project_id],
+            |row| row.get(0),
+        )
+        .map_err(Into::into)
+    }
+
+    pub fn delete_orchestrator(&self, id: i64) -> Result<bool, CoreError> {
+        let conn = self.lock()?;
+        let changed = conn.execute("DELETE FROM orchestrator WHERE id = ?1", [id])?;
+        Ok(changed > 0)
+    }
 }
 
 fn map_orchestrator(row: &Row<'_>) -> rusqlite::Result<Orchestrator> {

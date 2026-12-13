@@ -20,6 +20,7 @@ struct SpawnParams {
     #[serde(default)]
     args: Vec<String>,
     cwd: Option<PathBuf>,
+    orchestrator_id: Option<i64>,
     cols: Option<u16>,
     rows: Option<u16>,
 }
@@ -50,7 +51,7 @@ pub async fn dispatch(
     attached: &mut HashMap<u64, JoinHandle<()>>,
 ) -> Option<bool> {
     match req.method.as_str() {
-        "pane.spawn" => Some(send_resp(out_tx, handle_spawn(pty, req)).await),
+        "pane.spawn" => Some(send_resp(out_tx, handle_spawn(pty, store, req)).await),
         "pane.write" => Some(send_resp(out_tx, handle_write(pty, req)).await),
         "pane.resize" => Some(send_resp(out_tx, handle_resize(pty, req)).await),
         "pane.kill" => Some(send_resp(out_tx, handle_kill(pty, req)).await),
@@ -62,7 +63,7 @@ pub async fn dispatch(
     }
 }
 
-fn handle_spawn(pty: &PtyManager, req: &Request) -> Response {
+fn handle_spawn(pty: &PtyManager, store: &Store, req: &Request) -> Response {
     let params: SpawnParams = match parse_params(req) {
         Ok(p) => p,
         Err(resp) => return resp,
@@ -75,8 +76,9 @@ fn handle_spawn(pty: &PtyManager, req: &Request) -> Response {
     if cols == 0 || rows == 0 {
         return invalid_resp(req.id, "cols and rows must be > 0");
     }
-    let Some(cwd) = params.cwd.or_else(dirs::home_dir) else {
-        return invalid_resp(req.id, "cannot determine default cwd");
+    let cwd = match resolve_spawn_cwd(store, params.orchestrator_id, params.cwd) {
+        Ok(cwd) => cwd,
+        Err(msg) => return invalid_resp(req.id, msg),
     };
     let spec = SpawnSpec {
         command: params.command,
@@ -90,6 +92,25 @@ fn handle_spawn(pty: &PtyManager, req: &Request) -> Response {
         Ok(id) => Response::ok(req.id, json!({ "id": id })),
         Err(err) => map_core_error(req.id, err),
     }
+}
+
+fn resolve_spawn_cwd(
+    store: &Store,
+    orchestrator_id: Option<i64>,
+    cwd: Option<PathBuf>,
+) -> Result<PathBuf, String> {
+    if let Some(orch_id) = orchestrator_id {
+        let orch = store
+            .get_orchestrator(orch_id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("no such orchestrator: {orch_id}"))?;
+        let wt = orch
+            .worktree_path
+            .ok_or_else(|| format!("orchestrator {orch_id} has no worktree"))?;
+        return Ok(PathBuf::from(wt));
+    }
+    cwd.or_else(dirs::home_dir)
+        .ok_or_else(|| "cannot determine default cwd".to_owned())
 }
 
 fn handle_write(pty: &PtyManager, req: &Request) -> Response {
