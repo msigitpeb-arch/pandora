@@ -94,7 +94,7 @@ fn handle_spawn(pty: &PtyManager, store: &Store, req: &Request) -> Response {
     }
 }
 
-fn resolve_spawn_cwd(
+pub(crate) fn resolve_spawn_cwd(
     store: &Store,
     orchestrator_id: Option<i64>,
     cwd: Option<PathBuf>,

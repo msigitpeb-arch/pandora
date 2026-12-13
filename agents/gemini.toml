@@ -1,0 +1,23 @@
+id = "gemini"
+name = "Gemini CLI"
+binary = "gemini"
+version_args = ["--version"]
+version_pattern = '^\d+\.\d+\.\d+\s*$'
+default_args = []
+verified = false
+notes = "Gemini CLI diganti Antigravity CLI sejak 18 Jun 2026; binary gemini bisa berupa shim Antigravity, version_pattern membedakannya"
+
+[model]
+flag = "--model"
+
+[bypass]
+args = ["--approval-mode", "yolo"]
+
+[resume]
+last = ["--resume", "latest"]
+by_id = ["--resume", "{id}"]
+
+[status]
+working = []
+blocked = []
+idle = []

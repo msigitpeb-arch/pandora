@@ -12,6 +12,7 @@ use thiserror::Error;
 use tokio::sync::{broadcast, watch as tokio_watch};
 use tokio::task::JoinHandle;
 
+pub mod agents;
 pub mod cli;
 pub mod env;
 pub mod lock;
@@ -19,6 +20,7 @@ pub mod log;
 pub mod paths;
 pub mod project;
 pub mod pty;
+pub mod rpc_agent;
 pub mod rpc_kv;
 pub mod rpc_pane;
 pub mod rpc_project;
@@ -73,11 +75,13 @@ pub async fn run(opts: RunOptions) -> Result<Exit, CoreError> {
     let (events_tx, _) = broadcast::channel(64);
     let (shutdown_tx, shutdown_rx) = tokio_watch::channel(None);
     let pty = pty::PtyManager::with_store(events_tx.clone(), Arc::clone(&store))?;
+    let registry = Arc::new(agents::Registry::load(&data_dir)?);
     let state = Arc::new(server::CoreState::new(
         events_tx.clone(),
         shutdown_tx.clone(),
         pty.clone(),
         store,
+        registry,
         data_dir,
     ));
 

@@ -1,0 +1,20 @@
+id = "opencode"
+name = "OpenCode"
+binary = "opencode"
+version_args = ["--version"]
+version_pattern = "^opencode v"
+default_args = []
+verified = true
+notes = "TUI interaktif tidak punya flag model/effort; hanya opencode run"
+
+[bypass]
+args = ["--auto"]
+
+[resume]
+last = ["--continue"]
+by_id = ["--session", "{id}"]
+
+[status]
+working = []
+blocked = []
+idle = []
