@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **2.5 Composer** (`doing`).
+- **Tiket aktif:** **2.6 Workflow (kanban)** (`todo`).
 - **Branch:** `fase/2-ui` (dibuat dari `fase/1-backend`).
-- **Langkah berikutnya:** Tambah IPC `worktree.files` di `pandora-core`, lalu buat Composer (`@` file, `/` perintah, lampiran + peringatan sensitif, ganti agent + handoff).
+- **Langkah berikutnya:** Mulai tiket 2.6 Workflow (kanban): `workflowLogic.ts` + test, `WorkflowView.svelte`, `WorkflowColumn.svelte`, `NewTaskDialog.svelte`, filter orchestrator, dan aksi `Mulai`/`Setujui`/`Revisi`/`Buka`.
 - **Catatan fase 1:** Fase 1 selesai di `fase/1-backend` (`0434da8`, 159 test). Belum di-merge ke `main`.
 
 ## Status tiket
@@ -38,7 +38,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 2.2 | Sidebar | done | (commit ini) | 2026-12-13 |
 | 2.3 | Terminal dan tab | done | (commit ini) | 2026-12-14 |
 | 2.4 | Chat orchestrator | done | (commit ini) | 2026-12-14 |
-| 2.5 | Composer | doing | | 2026-12-14 |
+| 2.5 | Composer | done | (commit ini) | 2026-12-14 |
 | 2.6 | Workflow (kanban) | todo | | |
 | 2.7 | Beranda dan Notifikasi | todo | | |
 | 2.8 | Panel "Lompat ke" | todo | | |
@@ -58,12 +58,14 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 - 2026-12-13, 0.1: `pandora-app` crate-type `rlib` saja (cdylib gagal link di gnullvm). Mobile belum target.
 - 2026-12-13, 0.1: agy headless tidak bisa menjalankan perintah shell; orchestrator yang menjalankan tooling. Diperbaiki kemudian: aturan izin agy harus persis sama dengan baris perintah (lihat AGY.md "Perintah shell").
+- 2026-12-14, 2.5: Tambah IPC `worktree.files` dan `worktree.diff` di `pandora-core` untuk autocomplete `@` dan panel kanan.
 - 2026-12-13, 2.2: Tambah IPC `worker.list { orchestrator_id }` di `pandora-core` agar UI menampilkan daftar worker per orchestrator.
 - 2026-12-13, 2.1: Font lokal via `@fontsource/geist` dan `@fontsource/geist-mono`, Vitest ditambahkan ke `verify.cmd`, client IPC Tauri memakai `CoreBridge` tunggal di atas `pandora-proto`.
 - 2026-12-13, plan: dibuat. Fase 0 fondasi, fase 1 backend, fase 2 UI, fase 3 integrasi dan rilis.
 
 ## Log
 
+- 2026-12-14, Antigravity, 2.5 selesai: `Composer` + `ComposerPopovers` (`@`/`/`, ganti agent) + `ComposerToolbar` + `AttachDialog` (`allow_sensitive`) + `HandoffCard`, `composerLogic.ts` (15 test Vitest), verify OK.
 - 2026-12-14, Antigravity, 2.4 selesai: `DotField` + `DitherTitle` (`dither.ts`), `ChatEmpty`, `ChatThread` (bubble/tool/agent + salin/ulang), `ChatView` + bar izin, `chat.svelte.ts`, `WorkspaceMain`, 13 test Vitest, verify OK.
 - 2026-12-14, Antigravity, 2.3 selesai: `@xterm/xterm` WebGL/DOM fallback (`renderer.ts`), `XtermPane` batch rAF + attach/detach/resize, `TabBar`, `WorkerView` strip 36px, `OrchTerminalView`, 10 test Vitest, verify OK.
 - 2026-12-13, Antigravity, 2.2 selesai: IPC `worker.list`, `Sidebar`/`SidebarMini` (persistensi `layout`), `NewOrchDialog`, `AddProjectDialog`, 6 test Vitest, verify OK.
