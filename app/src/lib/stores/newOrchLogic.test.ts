@@ -28,12 +28,14 @@ describe('newOrchLogic', () => {
     expect(pickInitialProjectValue(null, [])).toBe('__new__');
   });
 
-  it('resolves initial agent from saved, current, or fallback', () => {
-    const list = [agent('codex'), agent('gemini')];
-    expect(resolveInitialAgent(list, 'gemini', 'claude', ['claude'])).toBe('gemini');
-    expect(resolveInitialAgent(list, 'missing', 'codex', ['claude'])).toBe('codex');
-    expect(resolveInitialAgent(list, null, 'claude', ['claude'])).toBe('codex');
-    expect(resolveInitialAgent([], null, 'claude', ['agy'])).toBe('agy');
+  it('resolves initial agent in priority: default > last > first, ignoring unknown', () => {
+    const list = [agent('codex'), agent('gemini'), agent('agy')];
+    expect(resolveInitialAgent(list, 'agy', 'gemini', ['claude'])).toBe('agy');
+    expect(resolveInitialAgent(list, 'missing', 'gemini', ['claude'])).toBe('gemini');
+    expect(resolveInitialAgent(list, null, 'gemini', ['claude'])).toBe('gemini');
+    expect(resolveInitialAgent(list, 'missing', 'also-missing', ['claude'])).toBe('codex');
+    expect(resolveInitialAgent(list, null, null, ['claude'])).toBe('codex');
+    expect(resolveInitialAgent([], null, null, ['agy', 'claude'])).toBe('agy');
   });
 
   it('submits existing project with base branch and settings', async () => {

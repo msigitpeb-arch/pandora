@@ -1,5 +1,6 @@
 import { coreCall } from '$lib/ipc/client';
 import type { AgentInfo } from './coreLogic';
+import { canUseChat, resolveDefaultOpenIn } from './nameLogic';
 import type { RendererPreference } from '$lib/terminal/renderer';
 
 export type SkillState = 'not_installed' | 'installed' | 'outdated' | 'modified' | 'foreign';
@@ -112,6 +113,57 @@ export function agentMonogram(id: string): string {
 
 export function bypassSettingKey(agentId: string): string {
   return `agent.bypass.${agentId}`;
+}
+
+export function openInSettingKey(agentId: string): string {
+  return `agent.open_in.${agentId}`;
+}
+
+export function chatAckSettingKey(agentId: string): string {
+  return `agent.structured_ack.${agentId}`;
+}
+
+export const DEFAULT_AGENT_SETTING_KEY = 'ui.default_agent';
+
+export function validateOpenInSetting(
+  agent: AgentInfo | undefined,
+  next: 'chat' | 'terminal'
+): { ok: boolean; value: 'chat' | 'terminal'; reason?: string } {
+  if (next === 'terminal') return { ok: true, value: 'terminal' };
+  const check = canUseChat(agent);
+  if (!check.allowed) {
+    return { ok: false, value: 'terminal', reason: check.reason };
+  }
+  return { ok: true, value: 'chat' };
+}
+
+export function applyChatAckChange(
+  ack: boolean,
+  currentOpenIn: 'chat' | 'terminal' | undefined
+): { ack: boolean; openIn: 'chat' | 'terminal' } {
+  if (!ack && currentOpenIn === 'chat') {
+    return { ack: false, openIn: 'terminal' };
+  }
+  return { ack, openIn: currentOpenIn ?? 'terminal' };
+}
+
+export async function loadOpenInMap(
+  agents: AgentInfo[]
+): Promise<Record<string, 'chat' | 'terminal'>> {
+  const entries = await Promise.all(
+    agents.map(async (agent) => {
+      try {
+        const res = await coreCall<{ value: unknown }>('setting.get', {
+          key: openInSettingKey(agent.id)
+        });
+        const raw = typeof res.value === 'string' ? res.value : null;
+        return [agent.id, resolveDefaultOpenIn(agent, raw)] as const;
+      } catch {
+        return [agent.id, 'terminal'] as const;
+      }
+    })
+  );
+  return Object.fromEntries(entries);
 }
 
 export function extractAgentVersion(raw: string | null): string | null {

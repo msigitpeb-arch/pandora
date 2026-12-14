@@ -1,21 +1,30 @@
 <script lang="ts">
   import type { AgentInfo } from '$lib/stores/coreLogic';
   import { agentMonogram, agentStatusInfo, extractAgentVersion } from '$lib/stores/settingsLogic';
+  import AgentChatSettings from './AgentChatSettings.svelte';
   import SettingSwitch from './SettingSwitch.svelte';
 
   let {
     agent,
     bypassEnabled,
+    openIn,
     busy,
     tauriRuntime,
     onToggleBypass,
+    onChangeOpenIn,
+    onToggleAck,
+    onOpenAckDialog,
     onLaunch
   }: {
     agent: AgentInfo;
     bypassEnabled: boolean;
+    openIn: 'chat' | 'terminal';
     busy: boolean;
     tauriRuntime: boolean;
     onToggleBypass: () => void;
+    onChangeOpenIn: (mode: 'chat' | 'terminal') => void;
+    onToggleAck: () => void;
+    onOpenAckDialog: () => void;
     onLaunch: () => void;
   } = $props();
 
@@ -63,6 +72,8 @@
       Bypass aktif: perintah jalan tanpa izin. Hanya untuk folder sandbox.
     </p>
   {/if}
+
+  <AgentChatSettings {agent} {openIn} {onChangeOpenIn} {onToggleAck} {onOpenAckDialog} />
 
   <button
     type="button"

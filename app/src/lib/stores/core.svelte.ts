@@ -6,6 +6,7 @@ import { notifyOsIfBlurred } from './homeLogic';
 import * as prefs from './corePrefs';
 import * as actions from './coreActions';
 import { sessionStore } from './session.svelte';
+import { applyChatAckChange, validateOpenInSetting } from './settingsLogic';
 
 class CoreStore {
   model = $state<logic.CoreModel>(logic.createInitialCoreModel());
@@ -21,6 +22,8 @@ class CoreStore {
   sideMini = $state(false);
   folded = $state<Record<number, boolean>>({});
   bypassByAgent = $state<Record<string, boolean>>({});
+  openInByAgent = $state<Record<string, 'chat' | 'terminal'>>({});
+  defaultAgent = $state<string | null>(null);
   private unlisten: (() => void) | null = null;
   private initialized = false;
 
@@ -178,7 +181,7 @@ class CoreStore {
     await this.runConnection(() => ipc.coreConnect());
     if (this.model.connection !== 'connected') return;
     await Promise.all([this.loadSidebarLayout(), this.loadRendererSetting()]);
-    await this.loadBypassSettings();
+    await Promise.all([this.loadBypassSettings(), this.loadAgentPrefs()]);
   }
 
   async refreshSnapshot() {
@@ -207,6 +210,44 @@ class CoreStore {
   async setAgentBypass(agentId: string, enabled: boolean) {
     this.bypassByAgent = { ...this.bypassByAgent, [agentId]: enabled };
     await prefs.setAgentBypass(agentId, enabled);
+  }
+
+  async loadAgentPrefs() {
+    const [openInMap, defAgent] = await Promise.all([
+      prefs.loadOpenInSettings(this.model.agents),
+      prefs.loadDefaultAgentSetting()
+    ]);
+    if (openInMap) this.openInByAgent = openInMap;
+    this.defaultAgent = defAgent;
+  }
+
+  async setAgentOpenIn(agentId: string, mode: 'chat' | 'terminal') {
+    const agent = this.model.agents.find((a) => a.id === agentId);
+    const check = validateOpenInSetting(agent, mode);
+    if (!check.ok) throw new Error(check.reason ?? 'Mode chat tidak tersedia.');
+    this.openInByAgent = { ...this.openInByAgent, [agentId]: check.value };
+    await prefs.setAgentOpenIn(agentId, check.value);
+  }
+
+  async setAgentChatAck(agentId: string, enabled: boolean) {
+    const transition = applyChatAckChange(enabled, this.openInByAgent[agentId]);
+    this.model = {
+      ...this.model,
+      agents: this.model.agents.map((a) =>
+        a.id === agentId && a.chat ? { ...a, chat: { ...a.chat, ack: enabled } } : a
+      )
+    };
+    await prefs.setAgentChatAck(agentId, enabled);
+    if (!enabled && this.openInByAgent[agentId] === 'chat') {
+      this.openInByAgent = { ...this.openInByAgent, [agentId]: transition.openIn };
+      await prefs.setAgentOpenIn(agentId, transition.openIn);
+    }
+    if (ipc.hasTauriRuntime()) await this.refreshSnapshot();
+  }
+
+  async setDefaultAgent(agentId: string) {
+    this.defaultAgent = agentId || null;
+    await prefs.setDefaultAgent(agentId);
   }
 
   async loadSidebarLayout() {

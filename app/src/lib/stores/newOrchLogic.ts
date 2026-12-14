@@ -28,13 +28,13 @@ export function pickInitialProjectValue(
 
 export function resolveInitialAgent(
   agents: AgentInfo[],
-  savedAgent: string | null,
-  currentAgent: string,
+  defaultAgent: string | null,
+  lastAgent: string | null,
   fallbackIds: string[]
 ): string {
   const validIds = agents.length > 0 ? agents.map((a) => a.id) : fallbackIds;
-  if (savedAgent && validIds.includes(savedAgent)) return savedAgent;
-  if (validIds.includes(currentAgent)) return currentAgent;
+  if (defaultAgent && validIds.includes(defaultAgent)) return defaultAgent;
+  if (lastAgent && validIds.includes(lastAgent)) return lastAgent;
   return validIds[0] ?? 'claude';
 }
 

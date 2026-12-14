@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_AGENT_SETTING_KEY,
   DEFAULT_APP_SETTINGS,
   agentMonogram,
   agentStatusInfo,
+  applyChatAckChange,
   bypassSettingKey,
+  chatAckSettingKey,
   extractAgentVersion,
   formatDefaultSkillsDir,
   mergeAgentList,
   missingSkillAgents,
+  openInSettingKey,
   parseQuitSetting,
   parseRendererSetting,
   skillChipPrefix,
+  validateOpenInSetting,
   type SkillInfo
 } from './settingsLogic';
 
@@ -57,5 +62,44 @@ describe('settingsLogic', () => {
     expect(formatDefaultSkillsDir('C:\\Users\\Veng\\AppData\\Local\\pandora')).toBe(
       'C:\\Users\\Veng\\AppData\\Local\\pandora\\skills'
     );
+  });
+
+  it('validates open_in chat and resets chat to terminal when ack is disabled', () => {
+    expect(openInSettingKey('claude')).toBe('agent.open_in.claude');
+    expect(chatAckSettingKey('claude')).toBe('agent.structured_ack.claude');
+    expect(DEFAULT_AGENT_SETTING_KEY).toBe('ui.default_agent');
+
+    expect(applyChatAckChange(false, 'chat')).toEqual({ ack: false, openIn: 'terminal' });
+    expect(applyChatAckChange(false, 'terminal')).toEqual({ ack: false, openIn: 'terminal' });
+    expect(applyChatAckChange(true, 'terminal')).toEqual({ ack: true, openIn: 'terminal' });
+
+    const noChat = {
+      id: 'codex',
+      name: 'Codex CLI',
+      verified: false,
+      installed: true,
+      version: null,
+      matches: true,
+      chat: null
+    };
+    expect(validateOpenInSetting(noChat, 'chat').ok).toBe(false);
+    expect(validateOpenInSetting(noChat, 'terminal')).toEqual({ ok: true, value: 'terminal' });
+
+    const claudeNoAck = {
+      id: 'claude',
+      name: 'Claude Code',
+      verified: true,
+      installed: true,
+      version: null,
+      matches: true,
+      chat: { protocol: 'claude_stream' as const, models: [], ack_required: true, ack: false }
+    };
+    expect(validateOpenInSetting(claudeNoAck, 'chat').ok).toBe(false);
+
+    const claudeWithAck = {
+      ...claudeNoAck,
+      chat: { protocol: 'claude_stream' as const, models: [], ack_required: true, ack: true }
+    };
+    expect(validateOpenInSetting(claudeWithAck, 'chat')).toEqual({ ok: true, value: 'chat' });
   });
 });

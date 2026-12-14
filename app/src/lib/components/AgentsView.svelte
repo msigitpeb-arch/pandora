@@ -6,16 +6,18 @@
   import { mergeAgentList } from '$lib/stores/settingsLogic';
   import AgentCard from './AgentCard.svelte';
   import BypassConfirmDialog from './BypassConfirmDialog.svelte';
+  import ClaudeChatAckDialog from './ClaudeChatAckDialog.svelte';
 
   let statusNote = $state('');
   let busyId = $state('');
   let confirmAgent = $state<AgentInfo | null>(null);
+  let ackAgent = $state<AgentInfo | null>(null);
 
   const agents = $derived(mergeAgentList(coreStore.model.agents));
   const tauriRuntime = hasTauriRuntime();
 
   onMount(() => {
-    void coreStore.loadBypassSettings();
+    void Promise.all([coreStore.loadBypassSettings(), coreStore.loadAgentPrefs()]);
   });
 
   async function saveBypass(agentId: string, next: boolean) {
@@ -25,6 +27,41 @@
     } catch (err) {
       statusNote = err instanceof Error ? err.message : String(err);
     }
+  }
+
+  async function saveOpenIn(agentId: string, mode: 'chat' | 'terminal') {
+    statusNote = '';
+    try {
+      await coreStore.setAgentOpenIn(agentId, mode);
+    } catch (err) {
+      statusNote = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveChatAck(agentId: string, next: boolean) {
+    statusNote = '';
+    try {
+      await coreStore.setAgentChatAck(agentId, next);
+    } catch (err) {
+      statusNote = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function saveDefaultAgent(agentId: string) {
+    statusNote = '';
+    try {
+      await coreStore.setDefaultAgent(agentId);
+    } catch (err) {
+      statusNote = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  function handleToggleAck(agent: AgentInfo) {
+    if (agent.chat?.ack) {
+      void saveChatAck(agent.id, false);
+      return;
+    }
+    ackAgent = agent;
   }
 
   function handleToggleBypass(agent: AgentInfo) {
@@ -64,6 +101,20 @@
     <p class="sub">Hanya menjalankan CLI resmi milik user. Pandora tidak pernah menyimpan token.</p>
   </header>
 
+  <div class="default-row">
+    <label for="default-agent-select">Agent default</label>
+    <select
+      id="default-agent-select"
+      value={coreStore.defaultAgent ?? ''}
+      onchange={(e) => void saveDefaultAgent((e.currentTarget as HTMLSelectElement).value)}
+    >
+      <option value="">Otomatis (agent terakhir / pertama)</option>
+      {#each agents as agent (agent.id)}
+        <option value={agent.id}>{agent.name}</option>
+      {/each}
+    </select>
+  </div>
+
   {#if statusNote}
     <p class="note" role="status">{statusNote}</p>
   {/if}
@@ -73,9 +124,13 @@
       <AgentCard
         {agent}
         bypassEnabled={Boolean(coreStore.bypassByAgent[agent.id])}
+        openIn={coreStore.openInByAgent[agent.id] ?? 'terminal'}
         busy={busyId === agent.id}
         {tauriRuntime}
         onToggleBypass={() => handleToggleBypass(agent)}
+        onChangeOpenIn={(mode) => void saveOpenIn(agent.id, mode)}
+        onToggleAck={() => handleToggleAck(agent)}
+        onOpenAckDialog={() => (ackAgent = agent)}
         onLaunch={() => void launchTerminal(agent.id)}
       />
     {/each}
@@ -85,6 +140,12 @@
     agent={confirmAgent}
     onClose={() => (confirmAgent = null)}
     onConfirm={() => (confirmAgent ? saveBypass(confirmAgent.id, true) : Promise.resolve())}
+  />
+
+  <ClaudeChatAckDialog
+    agent={ackAgent}
+    onClose={() => (ackAgent = null)}
+    onConfirm={() => (ackAgent ? saveChatAck(ackAgent.id, true) : Promise.resolve())}
   />
 </div>
 
@@ -98,7 +159,26 @@
     overflow: auto;
   }
   .head {
-    margin-bottom: 22px;
+    margin-bottom: 18px;
+  }
+  .default-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .default-row label {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .default-row select {
+    background: var(--raised);
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    padding: 7px 12px;
+    color: var(--text);
+    font-size: 13.5px;
+    font-family: inherit;
   }
   h1 {
     margin: 0;
