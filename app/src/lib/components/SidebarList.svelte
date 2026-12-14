@@ -86,6 +86,30 @@
   }
   .ws-item {
     position: relative;
+    animation: pandora-ws-row-in var(--dur-row) var(--ease-out-expo);
+  }
+
+  .ws-btn.discovered {
+    color: var(--muted);
+    animation: pandora-ws-row-in var(--dur-row) var(--ease-out-expo);
+  }
+
+  @keyframes pandora-ws-row-in {
+    from {
+      opacity: 0;
+      transform: translateY(-2px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ws-item,
+    .ws-btn.discovered {
+      animation: none;
+    }
   }
   .chev-btn {
     position: absolute;
@@ -121,9 +145,6 @@
   }
   .ws-btn.worker {
     padding-left: 40px;
-  }
-  .ws-btn.discovered {
-    color: var(--muted);
   }
   .ws-btn:hover,
   .ws-btn.active {

@@ -25,7 +25,7 @@
 </script>
 
 <div class="pandora-field">
-  <label for="clone-project-url">URL repositori</label>
+  <label for="clone-project-url">URL Git</label>
   <input
     id="clone-project-url"
     value={url}
@@ -35,7 +35,7 @@
   />
 </div>
 <div class="pandora-field">
-  <label for="clone-parent-dir">Folder tujuan</label>
+  <label for="clone-parent-dir">Folder induk</label>
   <div class="path-row">
     <input
       id="clone-parent-dir"

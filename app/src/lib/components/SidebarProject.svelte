@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Plus } from '@lucide/svelte';
+  import { FolderPlus, Plus } from '@lucide/svelte';
   import SidebarProjectRow from '$lib/components/SidebarProjectRow.svelte';
   import type { ProjectInfo } from '$lib/stores/coreLogic';
   import type { ShowDiscoveredSetting } from '$lib/stores/discoveredWorktreesLogic';
@@ -35,15 +35,27 @@
 
 <div class="section-head">
   <span>Project</span>
-  <button
-    type="button"
-    class="add-proj"
-    aria-label="Tambah project"
-    title="Tambah project"
-    onclick={onOpenAddProject}
-  >
-    <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
-  </button>
+  <div class="head-actions">
+    <button
+      type="button"
+      class="add-proj"
+      aria-label="Tambah project"
+      title="Tambah project"
+      onclick={onOpenAddProject}
+    >
+      <FolderPlus size={16} strokeWidth={1.75} aria-hidden="true" />
+    </button>
+    <button
+      type="button"
+      class="add-proj"
+      aria-label="Buat workspace"
+      title="Buat workspace"
+      disabled={!activeProject}
+      onclick={() => activeProject && onOpenNewOrch(activeProject.id)}
+    >
+      <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+    </button>
+  </div>
 </div>
 
 {#if projects.length > 0}
@@ -77,6 +89,12 @@
     font-size: 12px;
   }
 
+  .head-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
   .add-proj {
     width: 28px;
     height: 28px;
@@ -87,7 +105,7 @@
     justify-content: center;
   }
 
-  .add-proj:hover {
+  .add-proj:hover:not(:disabled) {
     background: var(--hover);
     color: var(--text);
   }

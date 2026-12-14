@@ -96,6 +96,24 @@
     border-radius: 8px;
     padding: 0 4px;
     transition: background 100ms;
+    animation: pandora-proj-row-in var(--dur-row) var(--ease-out-expo);
+  }
+
+  @keyframes pandora-proj-row-in {
+    from {
+      opacity: 0;
+      transform: translateY(-2px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .proj-row {
+      animation: none;
+    }
   }
 
   .proj-row:hover {

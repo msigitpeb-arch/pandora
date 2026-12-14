@@ -49,6 +49,27 @@ export function shouldShowDiscoveredRows(setting: ShowDiscoveredSetting, total: 
   return setting === 'shown' && total > 0;
 }
 
+export const MAX_VISIBLE_DISCOVERED_GROUPS = 5;
+
+export interface DiscoveredGroupSlice {
+  visible: DiscoveredGroupSummary[];
+  hiddenCount: number;
+}
+
+export function sliceDiscoveredGroups(
+  groups: DiscoveredGroupSummary[],
+  showAll: boolean,
+  limit = MAX_VISIBLE_DISCOVERED_GROUPS
+): DiscoveredGroupSlice {
+  if (showAll || groups.length <= limit) {
+    return { visible: groups, hiddenCount: 0 };
+  }
+  return {
+    visible: groups.slice(0, limit),
+    hiddenCount: groups.length - limit
+  };
+}
+
 export function formatDiscoveredBannerLabel(
   total: number,
   showDiscovered: ShowDiscoveredSetting

@@ -59,10 +59,13 @@
 
 <style>
   .grid {
+    max-width: 512px;
+    width: 100%;
+    margin: 0 auto;
     display: grid;
-    grid-template-columns: 3fr 2fr;
-    gap: 28px;
-    padding: 28px 40px;
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 0 24px 32px;
   }
 
   h2 {

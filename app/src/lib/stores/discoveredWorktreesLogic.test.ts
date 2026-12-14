@@ -4,6 +4,7 @@ import {
   parseShowDiscoveredSetting,
   shouldShowDiscoveredBanner,
   shouldShowDiscoveredRows,
+  sliceDiscoveredGroups,
   summarizeDiscoveredWorktrees
 } from './discoveredWorktreesLogic';
 
@@ -57,5 +58,20 @@ describe('discoveredWorktreesLogic', () => {
     expect(formatDiscoveredBannerLabel(1, null)).toBe('1 worktree disembunyikan');
     expect(formatDiscoveredBannerLabel(3, 'hidden')).toBe('3 worktree disembunyikan');
     expect(formatDiscoveredBannerLabel(2, 'shown')).toBe('2 worktree ditampilkan');
+  });
+
+  it('caps visible groups to 5 unless showAll is true', () => {
+    const groups = Array.from({ length: 7 }, (_, i) => ({
+      root: `D:\\wt-${i}`,
+      count: 1,
+      branches: [`branch-${i}`]
+    }));
+    const collapsed = sliceDiscoveredGroups(groups, false);
+    expect(collapsed.visible).toHaveLength(5);
+    expect(collapsed.hiddenCount).toBe(2);
+
+    const expanded = sliceDiscoveredGroups(groups, true);
+    expect(expanded.visible).toHaveLength(7);
+    expect(expanded.hiddenCount).toBe(0);
   });
 });

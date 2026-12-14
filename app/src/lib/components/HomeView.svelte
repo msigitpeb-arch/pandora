@@ -1,13 +1,17 @@
 <script lang="ts">
-  import { FolderPlus, GitBranch } from '@lucide/svelte';
+  import { FolderPlus, GitBranchPlus } from '@lucide/svelte';
   import HomeLists from '$lib/components/HomeLists.svelte';
+  import HomePreflightCard from '$lib/components/HomePreflightCard.svelte';
   import { coreStore } from '$lib/stores/core.svelte';
   import {
     buildActiveWorkspaces,
     buildAttentionItems,
+    findMissingDefaultAgent,
     type ActiveWorkspaceRow,
     type AttentionRow
   } from '$lib/stores/homeLogic';
+
+  const PREFLIGHT_DISMISS_KEY = 'pandora.preflight.dismissed';
 
   let {
     onOpenNewOrch,
@@ -17,9 +21,24 @@
     onOpenAddProject: () => void;
   } = $props();
 
+  let preflightDismissed = $state(
+    typeof window !== 'undefined' && window.localStorage.getItem(PREFLIGHT_DISMISS_KEY) === '1'
+  );
+
   const hasProjects = $derived(coreStore.model.projects.length > 0);
   const workspaces = $derived(buildActiveWorkspaces(coreStore.model));
   const attention = $derived(buildAttentionItems(coreStore.model));
+  const missingAgent = $derived(
+    findMissingDefaultAgent(coreStore.model.agents, coreStore.defaultAgent)
+  );
+  const showPreflight = $derived(!preflightDismissed && missingAgent !== null);
+
+  function dismissPreflight() {
+    preflightDismissed = true;
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(PREFLIGHT_DISMISS_KEY, '1');
+    }
+  }
 
   function openWorkspaceRow(row: ActiveWorkspaceRow) {
     if (row.orchId != null) {
@@ -47,7 +66,7 @@
     <div class="logo-box" aria-hidden="true">P</div>
     <h1>Pandora</h1>
     <p class="lead">
-      {hasProjects ? 'Pilih workspace atau buat yang baru.' : 'Tambahkan project untuk mulai.'}
+      {hasProjects ? 'Pilih workspace di sidebar untuk mulai.' : 'Tambahkan project untuk mulai.'}
     </p>
 
     <div class="cta">
@@ -56,10 +75,14 @@
         <span>Tambah project</span>
       </button>
       <button type="button" class="btn-sec" onclick={onOpenNewOrch}>
-        <GitBranch size={16} strokeWidth={1.75} aria-hidden="true" />
+        <GitBranchPlus size={16} strokeWidth={1.75} aria-hidden="true" />
         <span>Buat workspace</span>
       </button>
     </div>
+
+    {#if showPreflight && missingAgent}
+      <HomePreflightCard agentName={missingAgent.name} onDismiss={dismissPreflight} />
+    {/if}
 
     <ul class="shortcuts" aria-label="Pintasan keyboard">
       <li>
@@ -97,6 +120,9 @@
   }
 
   .hero {
+    max-width: 512px;
+    width: 100%;
+    margin: 0 auto;
     display: flex;
     flex-direction: column;
     align-items: center;
