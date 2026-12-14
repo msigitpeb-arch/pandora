@@ -3,10 +3,17 @@
 
   interface Props {
     disabled?: boolean;
+    canCreateOrch?: boolean;
     onPickSuggestion: (text: string) => void;
+    onOpenNewOrch?: () => void;
   }
 
-  let { disabled = false, onPickSuggestion }: Props = $props();
+  let {
+    disabled = false,
+    canCreateOrch = false,
+    onPickSuggestion,
+    onOpenNewOrch
+  }: Props = $props();
 
   const suggestions = [
     'Pecah fitur menjadi task untuk worker',
@@ -20,6 +27,17 @@
   <p class="lead">
     Orchestrator memecahnya jadi task, menjalankan worker CLI, dan melapor ke Workflow.
   </p>
+  {#if disabled}
+    <div class="no-orch">
+      {#if canCreateOrch && onOpenNewOrch}
+        <button type="button" class="pandora-btn-pri" onclick={onOpenNewOrch}>
+          Orchestrator baru
+        </button>
+      {:else}
+        <p class="hint">Tambah project di sidebar dulu untuk membuat orchestrator.</p>
+      {/if}
+    </div>
+  {/if}
   <div class="suggestions">
     {#each suggestions as label (label)}
       <button type="button" class="chip" {disabled} onclick={() => onPickSuggestion(label)}>
@@ -73,6 +91,18 @@
   .chip:hover:not(:disabled) {
     background: var(--hover);
     border-color: var(--line-strong);
+  }
+  .chip:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .no-orch {
+    margin-top: 2px;
+  }
+  .hint {
+    margin: 0;
+    color: var(--faint);
+    font-size: 13px;
   }
   .arrow {
     color: var(--faint);
