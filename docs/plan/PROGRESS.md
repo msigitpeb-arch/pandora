@@ -6,7 +6,7 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **Fase 2 selesai (2.1–2.16 `done`)**. 2.16 (UI dan alur ikut Orca) dicek lewat e2e chat 9/9 dengan agy sungguhan; belum dicek user di `tauri dev`. Berikutnya: **3.1 Alur end to end** (`todo`). Detail sisa di `tickets/2.16.md`.
+- **Tiket aktif:** **Fase 2 selesai (2.1–2.22 `done`)**. 2.17–2.22 (UI/UX dari source Orca) dicek lewat e2e chat 10/10 dengan agy sungguhan; belum dicek user di `tauri dev`. Berikutnya: **3.1 Alur end to end** (`todo`).
 - **Branch:** `fase/2-ui` (dibuat dari `fase/1-backend`). Belum di-merge ke `main`.
 - **Cek visual 2.12–2.15 (14 Des, app terisolasi lewat CDP, agy chat sungguhan):** alur jalan. Temuan belum diperbaiki: (1) link `file:` di jawaban tampil sebagai markdown mentah (markdown-it menolak `file:`); (2) judul tool memakai path absolut panjang, sebaiknya relatif worktree; (3) kartu Claude punya tautan "Aktifkan chat Claude" dan toggle opt-in untuk hal yang sama; (4) halaman Agent: scrollbar di tengah, ruang kosong kanan; (5) dialog Add project tanpa scrim; (6) select di dialog Workspace baru bertipografi tebal, beda dengan input; (7) chevron blok aktivitas tidak berputar saat dibuka. Chat Claude belum dicek (opt-in tidak dinyalakan).
 - **Bug kritis (14 Des): diperbaiki di `1fd72a1`.** `agy acp` tidak lagi diberi `--model`/`--effort`; model/effort diterapkan lewat `session/set_config_option` setelah `session/new`. Turn gagal ditutup dengan item error, stderr agent masuk log warn, judul tool memakai path relatif. UI chat dirapikan di `ab316b3` (link `file:`, turn gagal, medan titik hanya empty state, chevron, pill model+effort). Belum diuji dengan agy sungguhan.
@@ -54,6 +54,12 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 2.14 | Add project dan Workspace baru | done | 6c7ba40 | 2026-12-14 |
 | 2.15 | Halaman Agent: mode chat dan opt-in Claude | done | 02c186b | 2026-12-14 |
 | 2.16 | Tampilan dan alur mengikuti Orca | done | 7ad01f8 | 2026-12-14 |
+| 2.17 | Token, motion dasar, ikon lucide | done | 2f15667 | 2026-12-14 |
+| 2.18 | Beranda, tambah project, banner, sidebar | done | ca64574 | 2026-12-14 |
+| 2.19 | Dialog Buat workspace dan checklist | done | 960b1af | 2026-12-14 |
+| 2.20 | Chat | done | b321c02 | 2026-12-14 |
+| 2.21 | Picker, tab pill, menu plus | done | ba2d759 | 2026-12-14 |
+| 2.22 | Pengaturan, halaman Agent, panel kanan, terminal | done | 378e150 | 2026-12-14 |
 | 3.1 | Alur end to end | todo | | |
 | 3.2 | Agent gelombang 2 | todo | | |
 | 3.3 | Resume dan pemulihan | todo | | |
@@ -79,6 +85,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-14, Claude Code (e2g) + agy, 2.17–2.22: clean-room diubah (source Orca boleh dibaca orchestrator saja), spek-ui-orca-source.md, token/motion/ikon lucide, beranda, tambah project, dialog workspace + checklist, chat, picker/tab/menu +, pengaturan/agent/panel kanan. Tiap tiket 1 revisi. Celah command injection di open_external_url ditemukan saat review dan ditutup. `verify: OK`, e2e 10/10.
 - 2026-12-14, Claude Code (mode tidur) + agy, 2.16: UI dan alur mengikuti Orca dari rekaman (spek-orca-ui.md, DESIGN.md baru), core ganti agent di chat + judul otomatis + worktree ditemukan + event project_changed, skenario e2e chat. Revisi: G2 1, G3 1, G4 2. `verify: OK`, e2e chat 9/9.
 - 2026-12-14, Claude Code + agy, perbaikan 2.12/2.13: bug ACP (flag model/effort ditolak `agy acp`) dan 5 cacat UI chat dari temuan uji. 0 ronde revisi, `verify: OK`. Belum diuji dengan agent sungguhan.
 - 2026-12-14, Claude Code + agy, 2.12–2.15: chat terstruktur (core ACP + Claude stream-json opt-in, UI thread/izin/composer), Add project (folder/clone/baru), Workspace baru (Ctrl+N, Chat/Terminal, model/effort), halaman Agent (mode chat, opt-in Claude, agent default), harness e2e playwright. Ronde revisi: T1 1, T2 1, T3 1, T4 2, T5 0. Semua `verify: OK`. Belum dicek visual di `tauri dev`.
