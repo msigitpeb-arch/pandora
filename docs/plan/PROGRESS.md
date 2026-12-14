@@ -6,9 +6,10 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **Fase 2 selesai (2.1–2.11 `done`)**. 2.11 belum dicek visual oleh user di `tauri dev`. Berikutnya: **3.1 Alur end to end** (`todo`).
+- **Tiket aktif:** **Fase 2 selesai (2.1–2.15 `done`)**. 2.11–2.15 belum dicek visual oleh user di `tauri dev`. Berikutnya: **3.1 Alur end to end** (`todo`).
 - **Branch:** `fase/2-ui` (dibuat dari `fase/1-backend`). Belum di-merge ke `main`.
-- **Langkah berikutnya:** Mulai Fase 3 (3.1 Alur end to end): uji integrasi desktop `pandora-app` + `pandora-core` + agent sungguhan (`claude`, `agy`, `opencode`), dan susun `docs/uji/e2e.md`.
+- **Langkah berikutnya:** Cek visual chat terstruktur (agy/opencode, lalu Claude setelah opt-in), Add project, dan Workspace baru di `tauri dev`. Lalu 3.1: uji integrasi desktop dengan agent sungguhan memakai harness `pnpm -C app e2e`, dan susun `docs/uji/e2e.md`.
+- **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
 - **Catatan fase 2:** Semua view 2.1–2.10 selesai, 25 test Vitest + `svelte-check` 0 error + Rust workspace test `verify: OK`. Cek visual semua halaman dilakukan di browser Vite dev (`1440x900`); alur live bersama `pandora-core` + CLI agent asli (chat stream, PTY live, handoff live, lampiran docx/sensitif, dispatch worker, skill konflik, notifikasi OS terblur, restart core live) belum diuji desktop end-to-end (masuk 3.1).
 - **Catatan fase 1:** Fase 1 selesai di `fase/1-backend` (`0434da8`, 159 test). Belum di-merge ke `main`.
 
@@ -46,6 +47,10 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 2.9 | Panel kanan | done | (commit ini) | 2026-12-14 |
 | 2.10 | Skills, Agent, Pengaturan | done | (commit ini) | 2026-12-14 |
 | 2.11 | Perbaikan alur UI (workspace baru, chat mode terminal) | done | 6e1b465 | 2026-12-14 |
+| 2.12 | Mesin chat terstruktur di core | done | a60260b | 2026-12-14 |
+| 2.13 | UI chat terstruktur | done | 18c2fb3 | 2026-12-14 |
+| 2.14 | Add project dan Workspace baru | done | 6c7ba40 | 2026-12-14 |
+| 2.15 | Halaman Agent: mode chat dan opt-in Claude | done | 02c186b | 2026-12-14 |
 | 3.1 | Alur end to end | todo | | |
 | 3.2 | Agent gelombang 2 | todo | | |
 | 3.3 | Resume dan pemulihan | todo | | |
@@ -58,6 +63,8 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 
 Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tanggal, tiket, keputusan, alasan.
 
+- 2026-12-14, 2.12: Chat terstruktur dibuat: ACP untuk agy/opencode, stream-json untuk Claude hanya opt-in lewat dialog risiko (`agent.structured_ack.claude`). Default izin tetap tanpa bypass. Menggantikan sebagian keputusan 2.11 di bawah.
+- 2026-12-14, 2.14: Ditunda dari spek Orca: deteksi worktree yang sudah ada, setup script, tab GitHub/Smart, Advanced, Fast, ganti nama otomatis. 2.15: ditunda Command/Args/Env per agent dan daftar install.
 - 2026-12-14, 2.11: Agent non-Claude memakai terminal-backed chat (terminal + composer). Structured chat lewat stream-json hanya akan dibuat sebagai opt-in berlabel risiko setelah user memutuskan.
 - 2026-12-13, 0.1: `pandora-app` crate-type `rlib` saja (cdylib gagal link di gnullvm). Mobile belum target.
 - 2026-12-13, 0.1: agy headless tidak bisa menjalankan perintah shell; orchestrator yang menjalankan tooling. Diperbaiki kemudian: aturan izin agy harus persis sama dengan baris perintah (lihat AGY.md "Perintah shell").
@@ -68,6 +75,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-14, Claude Code + agy, 2.12–2.15: chat terstruktur (core ACP + Claude stream-json opt-in, UI thread/izin/composer), Add project (folder/clone/baru), Workspace baru (Ctrl+N, Chat/Terminal, model/effort), halaman Agent (mode chat, opt-in Claude, agent default), harness e2e playwright. Ronde revisi: T1 1, T2 1, T3 1, T4 2, T5 0. Semua `verify: OK`. Belum dicek visual di `tauri dev`.
 - 2026-12-14, Claude Code + agy, 2.11: dialog Workspace baru + IPC `project.branches`, chat mode terminal (terminal + composer) untuk agent non-Claude, menu tab +, status bar hitung orchestrator, split `core.svelte.ts`. 0 ronde revisi, `verify: OK`. Structured chat ditahan (keputusan user).
 - 2026-12-14, Antigravity, Revisi Fase 2 (2.4, 2.5, 2.6, 2.10): Chat tanpa orchestrator nonaktifkan chip/kirim + arahkan ke orchestrator baru, Workflow beri keterangan `Tambah project dulu`, Agent cek `matches=false` + nomor versi saja + tinggi kartu seragam + toggle bypass nonaktif jika tidak terdeteksi + `agent.bypass.<id>` terhubung ke `agent.start`/`orch.start` + dialog konfirmasi risiko, Skills lebar/label folder sumber + path & panduan keadaan kosong. `verify: OK`, dicek di `tauri dev`.
 - 2026-12-14, Antigravity, 2.1 (perbaikan bug devCsp): Tambah `app.security.devCsp` di `app/src-tauri/tauri.conf.json` (`'unsafe-inline'` `script-src` + `ws://localhost:5173` `connect-src`), `csp` produksi tetap ketat. Verifikasi `tauri dev` & build rilis via WebView2 CDP (`Beranda` + `core jalan`, 0 error CSP di dev, font `DitherTitle` sesuai `DESIGN.md` & mockup), `verify: OK`.
