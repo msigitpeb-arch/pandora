@@ -5,7 +5,9 @@ import {
   formatDuration,
   formatModelEffortLabel,
   formatToolGroupSummary,
-  formatTurnStatusLabel
+  formatTurnStatusLabel,
+  resolveCollapseOpen,
+  toggleCollapseState
 } from './turnStatusLogic';
 
 describe('turnStatusLogic', () => {
@@ -87,5 +89,14 @@ describe('turnStatusLogic', () => {
       text: '2 perintah dijalankan',
       preview: null
     });
+  });
+
+  it('resolves and toggles collapse open state from override or default', () => {
+    expect(resolveCollapseOpen(null, false)).toBe(false);
+    expect(resolveCollapseOpen(undefined, true)).toBe(true);
+    expect(resolveCollapseOpen(true, false)).toBe(true);
+    expect(resolveCollapseOpen(false, true)).toBe(false);
+    expect(toggleCollapseState(null, false)).toBe(true);
+    expect(toggleCollapseState(true, false)).toBe(false);
   });
 });

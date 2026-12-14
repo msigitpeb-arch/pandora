@@ -27,7 +27,7 @@
       <code class="tool-preview">{summary.preview}</code>
     {/if}
   </button>
-  <div class="pandora-collapse" class:open inert={!open}>
+  <div class="pandora-collapse" class:open data-open={open} inert={!open}>
     <div class="pandora-collapse-inner">
       <div class="tool-group-body">
         {#each tools as t (t.item_id)}

@@ -3,10 +3,13 @@
   --bg: #1f1f1f;
   --pane: #272727;
   --raised: #2e2e2e;
+  --popover: #242424;
   --field: #272727;
   --hover: #333333;
+  --hover-accent: #404040;
   --line: rgba(255, 255, 255, 0.07);
   --line-strong: rgba(255, 255, 255, 0.15);
+  --line-focus: #4a4a4a;
   --row-selected: var(--hover);
   --row-selected-border: var(--line-strong);
   --scrim: rgba(0, 0, 0, 0.62);
