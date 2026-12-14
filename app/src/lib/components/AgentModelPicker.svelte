@@ -164,7 +164,7 @@
     bottom: 100%;
     width: min(520px, 100%);
     margin-bottom: 8px;
-    background: #242424;
+    background: var(--popover);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-popover);

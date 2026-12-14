@@ -80,3 +80,17 @@ export function formatModelEffortLabel(
   if (parts.length > 0) return parts.join(' · ');
   return effortValues.length > 0 ? 'Default' : null;
 }
+
+export function resolveCollapseOpen(
+  toggled: boolean | null | undefined,
+  defaultOpen: boolean
+): boolean {
+  return toggled ?? defaultOpen;
+}
+
+export function toggleCollapseState(
+  toggled: boolean | null | undefined,
+  defaultOpen: boolean
+): boolean {
+  return !resolveCollapseOpen(toggled, defaultOpen);
+}

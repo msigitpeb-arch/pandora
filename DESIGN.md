@@ -21,10 +21,13 @@ Sejak 14 Des 2026 tampilan dan alur Pandora mengikuti Orca (keputusan user), diu
   --bg: #1f1f1f;          /* beranda, terminal */
   --pane: #272727;        /* area tengah workspace: thread chat */
   --raised: #2e2e2e;      /* composer, blok output tool, popover, input di thread */
+  --popover: #242424;     /* popover picker agent/model, toast */
   --field: #272727;       /* input dan select di dialog */
   --hover: #333333;       /* hover, baris terpilih, gelembung user, tab aktif */
+  --hover-accent: #404040;/* aksen hover netral, tombol kirim composer */
   --line: rgba(255, 255, 255, 0.07);        /* garis pemisah (putih 7%) */
   --line-strong: rgba(255, 255, 255, 0.15); /* border kontrol, input (putih 15%) */
+  --line-focus: #4a4a4a;                    /* border composer saat fokus */
   --surface-float: rgba(0, 0, 0, 0.72);     /* permukaan melayang */
   --surface-dialog: rgba(23, 23, 23, 0.96); /* latar dialog */
 

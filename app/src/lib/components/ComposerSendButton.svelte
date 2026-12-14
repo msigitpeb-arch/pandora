@@ -39,7 +39,7 @@
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: #404040;
+    background: var(--hover-accent);
     color: #ffffff;
     display: inline-flex;
     align-items: center;

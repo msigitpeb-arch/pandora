@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Check, ChevronRight, Circle, X } from '@lucide/svelte';
   import { formatToolTitle, parseToolDetail, type ActivityItem } from '$lib/stores/sessionLogic';
+  import { resolveCollapseOpen, toggleCollapseState } from '$lib/stores/turnStatusLogic';
 
   interface Props {
     item: ActivityItem;
@@ -18,7 +19,7 @@
     item.kind === 'tool' &&
       (turnRunning || item.status === 'in_progress' || item.status === 'pending')
   );
-  const outputOpen = $derived(outputToggled ?? toolActive);
+  const outputOpen = $derived(resolveCollapseOpen(outputToggled, toolActive));
 
   function permLabel(status: string): string {
     if (status === 'allowed') return 'Diizinkan';
@@ -35,7 +36,7 @@
       class:err={item.status === 'failed'}
       disabled={!hasOutput}
       aria-expanded={hasOutput ? outputOpen : undefined}
-      onclick={() => hasOutput && (outputToggled = !outputOpen)}
+      onclick={() => hasOutput && (outputToggled = toggleCollapseState(outputToggled, toolActive))}
     >
       {#if item.status === 'completed'}
         <Check size={14} strokeWidth={1.75} aria-hidden="true" />
@@ -57,7 +58,12 @@
       {/if}
     </button>
     {#if hasOutput && detail}
-      <div class="pandora-collapse" class:open={outputOpen} inert={!outputOpen}>
+      <div
+        class="pandora-collapse"
+        class:open={outputOpen}
+        data-open={outputOpen}
+        inert={!outputOpen}
+      >
         <div class="pandora-collapse-inner">
           <pre class="tool-out">{detail.output}</pre>
         </div>

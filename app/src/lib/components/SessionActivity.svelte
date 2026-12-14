@@ -5,7 +5,12 @@
   import ToolGroup from '$lib/components/ToolGroup.svelte';
   import type { SessionItem, SessionState } from '$lib/ipc/types';
   import type { ActivityItem } from '$lib/stores/sessionLogic';
-  import { formatTurnStatusLabel, type TurnStatus } from '$lib/stores/turnStatusLogic';
+  import {
+    formatTurnStatusLabel,
+    resolveCollapseOpen,
+    toggleCollapseState,
+    type TurnStatus
+  } from '$lib/stores/turnStatusLogic';
 
   interface Props {
     activity: ActivityItem[];
@@ -39,7 +44,7 @@
   let nowMs = $state(Date.now());
 
   const running = $derived(status === 'running');
-  const open = $derived(toggled ?? running);
+  const open = $derived(resolveCollapseOpen(toggled, running));
   const liveDurationMs = $derived(
     running && startedAtMs != null ? Math.max(0, nowMs - startedAtMs) : durationMs
   );
@@ -81,7 +86,7 @@
     class:failed={status === 'failed'}
     class:completed={status === 'completed'}
     aria-expanded={activity.length > 0 ? open : undefined}
-    onclick={() => activity.length > 0 && (toggled = !open)}
+    onclick={() => activity.length > 0 && (toggled = toggleCollapseState(toggled, running))}
   >
     {#if statusDisplay.showSpinner && !statusDisplay.sub}
       <Spinner size={14} />
@@ -89,13 +94,13 @@
     <span>{statusDisplay.primary}</span>
     {#if activity.length > 0}
       <span class="chev" class:open aria-hidden="true">
-        <ChevronRight size={12} strokeWidth={1.75} />
+        <ChevronRight size={14} strokeWidth={1.75} />
       </span>
     {/if}
   </button>
 
   {#if grouped.length > 0}
-    <div class="pandora-collapse" class:open inert={!open}>
+    <div class="pandora-collapse" class:open data-open={open} inert={!open}>
       <div class="pandora-collapse-inner">
         <div class="act-list">
           {#each grouped as block (block.key)}

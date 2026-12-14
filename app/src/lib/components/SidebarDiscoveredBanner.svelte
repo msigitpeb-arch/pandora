@@ -41,7 +41,7 @@
     </button>
   </div>
 
-  <div class="pandora-collapse" class:open={expanded} inert={!expanded}>
+  <div class="pandora-collapse" class:open={expanded} data-open={expanded} inert={!expanded}>
     <div class="pandora-collapse-inner">
       <div class="banner-body">
         {#each summary.groups as group (group.root)}

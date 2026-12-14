@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Search } from '@lucide/svelte';
   import { buildSmartSuggestions, type SmartSuggestion } from '$lib/stores/newOrchLogic';
 
   interface Props {
@@ -20,21 +21,9 @@
 </script>
 
 <div class="search-box">
-  <svg
-    width="15"
-    height="15"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.75"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    class="search-ico"
-    aria-hidden="true"
-  >
-    <circle cx="11" cy="11" r="7"></circle>
-    <path d="m20 20-3.5-3.5"></path>
-  </svg>
+  <span class="search-ico" aria-hidden="true">
+    <Search size={15} strokeWidth={1.75} />
+  </span>
   <input
     type="text"
     value={smartQuery}
@@ -74,6 +63,7 @@
   .search-ico {
     position: absolute;
     left: 12px;
+    display: inline-flex;
     color: var(--faint);
     pointer-events: none;
   }
