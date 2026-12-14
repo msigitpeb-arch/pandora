@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionItem } from '$lib/ipc/types';
-import { formatDuration, groupTurns, upsertItem } from './sessionLogic';
+import {
+  formatActivitySummary,
+  formatDuration,
+  formatModelEffortLabel,
+  groupTurns,
+  relativizeWorktreePath,
+  upsertItem
+} from './sessionLogic';
 
 describe('sessionLogic', () => {
   it('groups single completed turn with activity, answer, and duration from turn_end', () => {
@@ -114,5 +121,55 @@ describe('sessionLogic', () => {
   it('formats duration in Indonesian seconds and minutes', () => {
     expect(formatDuration(7000)).toBe('7 dtk');
     expect(formatDuration(65000)).toBe('1 mnt 5 dtk');
+  });
+
+  it('marks error and cancelled turns with status and activity summary', () => {
+    const failedTurns = groupTurns([
+      { item_id: 'u1', seq: 1, kind: 'user', text: 'cek' },
+      { item_id: 'err1', seq: 2, kind: 'error', message: 'acp initialize failed' },
+      { item_id: 'e1', seq: 3, kind: 'turn_end', stop_reason: 'error', duration_ms: 4000 }
+    ]);
+    expect(failedTurns[0].status).toBe('failed');
+    expect(failedTurns[0].running).toBe(false);
+    expect(formatActivitySummary(failedTurns[0].status, failedTurns[0].durationMs)).toBe(
+      'Gagal setelah 4 dtk'
+    );
+
+    const cancelledTurns = groupTurns([
+      { item_id: 'u2', seq: 1, kind: 'user', text: 'cek' },
+      { item_id: 'e2', seq: 2, kind: 'turn_end', stop_reason: 'cancelled', duration_ms: 2000 }
+    ]);
+    expect(cancelledTurns[0].status).toBe('cancelled');
+    expect(formatActivitySummary(cancelledTurns[0].status, cancelledTurns[0].durationMs)).toBe(
+      'Dihentikan setelah 2 dtk'
+    );
+
+    const runningTurns = groupTurns([{ item_id: 'u3', seq: 1, kind: 'user', text: 'cek' }]);
+    expect(runningTurns[0].status).toBe('running');
+  });
+
+  it('relativizes file URLs and absolute paths against worktree', () => {
+    expect(
+      relativizeWorktreePath('file:///C:/Users/x/wt/hitung.py#L1-L2', 'C:\\Users\\x\\wt')
+    ).toBe('hitung.py#L1-L2');
+    expect(
+      relativizeWorktreePath('file:///C:/Users/x/other/hitung.py#L1-L2', 'C:\\Users\\x\\wt')
+    ).toBe('C:/Users/x/other/hitung.py#L1-L2');
+    expect(relativizeWorktreePath('/tmp/wt/src/main.ts', '/tmp/wt')).toBe('src/main.ts');
+  });
+
+  it('formats model and effort pill label using display names', () => {
+    const models = [{ id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen' }];
+    const efforts = [
+      { id: 'low', name: 'Low' },
+      { id: 'medium', name: 'Medium' }
+    ];
+    expect(formatModelEffortLabel(models, 'gemini-4-hydrogen', efforts, 'medium')).toBe(
+      'Gemini 4 Hydrogen · Medium'
+    );
+    expect(formatModelEffortLabel(models, 'gemini-4-hydrogen', efforts, null)).toBe(
+      'Gemini 4 Hydrogen'
+    );
+    expect(formatModelEffortLabel([], null, [], null)).toBeNull();
   });
 });

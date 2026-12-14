@@ -1,17 +1,34 @@
 <script lang="ts">
   import MarkdownIt from 'markdown-it';
+  import { relativizeWorktreePath } from '$lib/stores/sessionLogic';
 
   interface Props {
     text: string;
+    worktreePath?: string | null;
   }
 
-  let { text }: Props = $props();
+  let { text, worktreePath = null }: Props = $props();
 
   const md = new MarkdownIt({ html: false, linkify: true, breaks: false });
+  const defaultValidateLink = md.validateLink.bind(md);
+  md.validateLink = (url: string) => {
+    if (/^file:/i.test(url.trim())) return true;
+    return defaultValidateLink(url);
+  };
 
-  md.renderer.rules.link_open = (tokens, idx, options, _env, self) => {
-    const href = tokens[idx].attrGet('href') ?? '';
-    if (href && !tokens[idx].attrGet('title')) tokens[idx].attrSet('title', href);
+  md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+    const href = String(tokens[idx].attrGet('href') ?? '');
+    const wt = (env as { worktreePath?: string | null } | undefined)?.worktreePath ?? null;
+    if (/^file:/i.test(href)) {
+      tokens[idx].attrSet('title', relativizeWorktreePath(href, wt));
+      for (let i = idx + 1; i < tokens.length && tokens[i].type !== 'link_close'; i += 1) {
+        if (tokens[i].type === 'text' || tokens[i].type === 'code_inline') {
+          tokens[i].content = relativizeWorktreePath(tokens[i].content, wt);
+        }
+      }
+    } else if (href && !tokens[idx].attrGet('title')) {
+      tokens[idx].attrSet('title', href);
+    }
     tokens[idx].attrSet('rel', 'noopener noreferrer');
     return self.renderToken(tokens, idx, options);
   };
@@ -24,7 +41,7 @@
     return `<div class="code-wrap"><div class="code-head">${langHtml}<button type="button" class="code-copy" aria-label="Salin kode">Salin</button></div><pre><code>${escaped}</code></pre></div>`;
   };
 
-  const rendered = $derived(md.render(text));
+  const rendered = $derived(md.render(text, { worktreePath }));
 
   async function handleClick(e: MouseEvent) {
     const target = e.target as HTMLElement | null;

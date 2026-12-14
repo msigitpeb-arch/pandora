@@ -8,10 +8,11 @@
   interface Props {
     turn: SessionTurn;
     startedAtMs?: number;
+    worktreePath?: string | null;
     onAnswerPermission: (requestId: string, optionId?: string) => void;
   }
 
-  let { turn, startedAtMs, onAnswerPermission }: Props = $props();
+  let { turn, startedAtMs, worktreePath = null, onAnswerPermission }: Props = $props();
   let copied = $state(false);
 
   const answerText = $derived(turn.answer.map((a) => a.text).join('\n\n'));
@@ -38,10 +39,10 @@
     <div class="bubble">{turn.user.text}</div>
   {/if}
 
-  {#if turn.activity.length > 0 || turn.running}
+  {#if turn.activity.length > 0 || turn.status !== 'completed'}
     <SessionActivity
       activity={turn.activity}
-      running={turn.running}
+      status={turn.status}
       durationMs={turn.durationMs}
       {startedAtMs}
     />
@@ -53,7 +54,7 @@
 
   {#if answerText}
     <article class="agent-msg">
-      <SessionMarkdown text={answerText} />
+      <SessionMarkdown text={answerText} {worktreePath} />
       {#if !turn.running}
         <div class="agent-foot">
           <div class="msg-actions">

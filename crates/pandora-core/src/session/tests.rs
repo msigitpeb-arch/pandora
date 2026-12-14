@@ -160,11 +160,9 @@ pub(super) async fn wait_for_blocked(mgr: &SessionManager, orch_id: i64) -> Stri
 fn structured_launch_args_respect_bypass_setting() {
     let reg = Registry::builtin().unwrap();
     let agy = reg.get("agy").unwrap();
-    let without =
-        build_structured_args(agy, Some("gemini-4-hydrogen"), Some("medium"), false).unwrap();
+    let without = build_structured_args(agy, false).unwrap();
     assert_eq!(without, vec!["acp"]);
 
-    let with_bypass =
-        build_structured_args(agy, Some("gemini-4-hydrogen"), Some("medium"), true).unwrap();
+    let with_bypass = build_structured_args(agy, true).unwrap();
     assert_eq!(with_bypass, vec!["acp", "--dangerously-skip-permissions"]);
 }

@@ -68,6 +68,7 @@
       <SessionTurn
         {turn}
         startedAtMs={turn.user ? userStartMsByItemId[turn.user.item_id] : undefined}
+        worktreePath={orch.worktree_path}
         {onAnswerPermission}
       />
     {/each}

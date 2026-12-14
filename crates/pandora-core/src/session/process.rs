@@ -21,12 +21,7 @@ pub struct SpawnedProcess {
     pub session_id: Option<String>,
 }
 
-pub fn build_structured_args(
-    spec: &AgentSpec,
-    _model: Option<&str>,
-    _effort: Option<&str>,
-    bypass: bool,
-) -> Result<Vec<String>, CoreError> {
+pub fn build_structured_args(spec: &AgentSpec, bypass: bool) -> Result<Vec<String>, CoreError> {
     let structured = spec
         .structured
         .as_ref()
@@ -124,7 +119,7 @@ fn resolve_launch_args(
         let args = build_claude_args(spec, model, effort, bypass, &sid, is_resume)?;
         return Ok((args, Some(sid)));
     }
-    Ok((build_structured_args(spec, model, effort, bypass)?, None))
+    Ok((build_structured_args(spec, bypass)?, None))
 }
 
 fn build_command(bin: &Path, args: &[String], orch_id: i64, cwd: &Path) -> Command {

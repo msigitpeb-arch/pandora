@@ -11,6 +11,7 @@
   import { chatStore } from '$lib/stores/chat.svelte';
   import { chatModeFor } from '$lib/stores/chatLogic';
   import { coreStore } from '$lib/stores/core.svelte';
+  import { sessionStore } from '$lib/stores/session.svelte';
   import { buildTabViews, type TabRef } from '$lib/stores/tabLogic';
 
   interface Props {
@@ -33,12 +34,17 @@
         )
       : 'transcript'
   );
-  const showDotField = $derived(
-    coreStore.page === 'chat' &&
-      (!activeOrch ||
-        isStructuredChat ||
-        (!coreStore.showOrchTerm && activeOrchMode === 'transcript'))
-  );
+  const isChatEmpty = $derived.by(() => {
+    if (!activeOrch) return true;
+    if (isStructuredChat) {
+      return (sessionStore.itemsByOrch[activeOrch.id]?.length ?? 0) === 0;
+    }
+    if (coreStore.showOrchTerm || activeOrchMode !== 'transcript') return false;
+    const hasPerm = Boolean(activeOrchPane != null && chatStore.permPromptByPane[activeOrchPane]);
+    const hasSwitch = chatStore.switchPending?.orchId === activeOrch.id;
+    return currentMessages.length === 0 && currentArchives.length === 0 && !hasPerm && !hasSwitch;
+  });
+  const showDotField = $derived(coreStore.page === 'chat' && isChatEmpty);
   const showComposer = $derived(
     coreStore.page === 'chat' &&
       (!activeOrch || activeOrchMode === 'terminal' || !coreStore.showOrchTerm)

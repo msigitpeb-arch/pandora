@@ -7,11 +7,13 @@ export type AnsweredPermissionItem = Extract<SessionItem, { kind: 'permission' }
 export type ActivityItem =
   Extract<SessionItem, { kind: 'thought' | 'tool' | 'plan' }> | AnsweredPermissionItem;
 
+export type TurnStatus = 'running' | 'completed' | 'failed' | 'cancelled';
+
 export interface SessionChatConfig {
   busy: boolean;
   models: ModelOption[];
   currentModel: string | null;
-  effortValues: string[];
+  effortValues: ModelOption[];
   currentEffort: string | null;
   onCancel: () => void;
   onSetModel: (model?: string, effort?: string) => void;
@@ -28,6 +30,7 @@ export interface SessionTurn {
   exited: Extract<SessionItem, { kind: 'exited' }> | null;
   durationMs: number;
   running: boolean;
+  status: TurnStatus;
 }
 
 export function upsertItem(items: SessionItem[], next: SessionItem): SessionItem[] {
@@ -44,18 +47,72 @@ export function formatDuration(ms: number): string {
   return secs === 0 ? `${mins} mnt` : `${mins} mnt ${secs} dtk`;
 }
 
+export function formatActivitySummary(status: TurnStatus, durationMs: number): string {
+  const dur = formatDuration(durationMs);
+  if (status === 'running') return `Bekerja ${dur}…`;
+  if (status === 'failed') return `Gagal setelah ${dur}`;
+  if (status === 'cancelled') return `Dihentikan setelah ${dur}`;
+  return `Bekerja ${dur}`;
+}
+
+function splitPathSuffix(raw: string): [string, string] {
+  const hash = raw.indexOf('#');
+  const query = raw.indexOf('?');
+  const cut = hash >= 0 && query >= 0 ? Math.min(hash, query) : Math.max(hash, query);
+  return cut >= 0 ? [raw.slice(0, cut), raw.slice(cut)] : [raw, ''];
+}
+
+function normalizeFileTarget(pathPart: string, isFileUrl: boolean): string {
+  let path = pathPart;
+  if (isFileUrl) {
+    path = path.replace(/^file:\/\/(?:localhost)?/i, '');
+    try {
+      path = decodeURIComponent(path);
+    } catch {
+      // Keep raw path if percent-encoding is malformed
+    }
+  }
+  path = path.replace(/\\/g, '/').replace(/^\/\/\?\//, '');
+  if (/^\/[A-Za-z]:\//.test(path)) path = path.slice(1);
+  return path;
+}
+
+export function relativizeWorktreePath(raw: string, worktreePath?: string | null): string {
+  const isFileUrl = /^file:/i.test(raw);
+  const [pathPart, suffix] = splitPathSuffix(raw);
+  const normPath = normalizeFileTarget(pathPart, isFileUrl);
+  const wt = worktreePath
+    ? worktreePath
+        .replace(/\\/g, '/')
+        .replace(/^\/\/\?\//, '')
+        .replace(/\/+$/, '')
+    : '';
+  if (wt && wt !== '/') {
+    const prefix = `${wt}/`;
+    const isWin = /^[A-Za-z]:/.test(wt);
+    const match = isWin
+      ? normPath.slice(0, prefix.length).toLowerCase() === prefix.toLowerCase()
+      : normPath.startsWith(prefix);
+    if (match) return `${normPath.slice(prefix.length)}${suffix}`;
+  }
+  return isFileUrl ? `${normPath}${suffix}` : raw;
+}
+
 export function formatModelEffortLabel(
   models: ModelOption[],
   currentModel: string | null,
-  effortValues: string[],
+  effortValues: ModelOption[],
   currentEffort: string | null
 ): string | null {
   if (models.length === 0 && effortValues.length === 0) return null;
   const modelName =
     models.find((m) => m.id === currentModel)?.name ?? currentModel ?? models[0]?.name ?? null;
-  const effortName = effortValues.length > 0 ? (currentEffort ?? 'Default') : null;
+  const effortName = currentEffort
+    ? (effortValues.find((e) => e.id === currentEffort)?.name ?? currentEffort)
+    : null;
   const parts = [modelName, effortName].filter((v): v is string => Boolean(v));
-  return parts.length > 0 ? `${parts.join(' · ')} ▾` : null;
+  if (parts.length > 0) return parts.join(' · ');
+  return effortValues.length > 0 ? 'Default' : null;
 }
 
 export function isSessionBusy(state: SessionState | undefined): boolean {
@@ -65,7 +122,7 @@ export function isSessionBusy(state: SessionState | undefined): boolean {
 export function buildSessionChatConfig(
   models: ModelOption[],
   currentModel: string | null,
-  effortValues: string[],
+  effortValues: ModelOption[],
   currentEffort: string | null,
   state: SessionState | undefined,
   onCancel: () => void,
@@ -93,7 +150,8 @@ function createTurn(id: string, user: Extract<SessionItem, { kind: 'user' }> | n
     errors: [],
     exited: null,
     durationMs: 0,
-    running: true
+    running: true,
+    status: 'running'
   };
 }
 
@@ -115,13 +173,21 @@ function applyItemToTurn(turn: SessionTurn, item: SessionItem) {
       turn.end = item;
       turn.running = false;
       turn.durationMs = item.duration_ms;
+      if (item.stop_reason === 'error' || turn.errors.length > 0) turn.status = 'failed';
+      else if (item.stop_reason === 'cancelled') turn.status = 'cancelled';
+      else turn.status = 'completed';
       break;
     case 'error':
       turn.errors.push(item);
+      turn.status = 'failed';
+      turn.running = false;
       break;
     case 'exited':
       turn.exited = item;
       turn.running = false;
+      if (turn.status === 'running') {
+        turn.status = item.code && item.code !== 0 ? 'failed' : 'completed';
+      }
       break;
   }
 }
