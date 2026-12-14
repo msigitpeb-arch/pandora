@@ -1,6 +1,6 @@
 dialog.pandora-modal {
   width: min(540px, calc(100% - 48px));
-  background: var(--raised);
+  background: var(--bg);
   color: var(--text);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-panel);
@@ -69,7 +69,7 @@ dialog.pandora-modal::backdrop {
 .pandora-field input,
 .pandora-field select,
 .pandora-field textarea {
-  background: var(--bg);
+  background: var(--field);
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   padding: 10px 14px;
@@ -91,11 +91,11 @@ dialog.pandora-modal::backdrop {
 }
 
 .pandora-btn-sec {
-  height: 34px;
+  height: 32px;
   padding: 0 14px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  background: transparent;
+  border-radius: var(--radius-sm);
+  background: var(--field);
   color: var(--text);
   font-family: inherit;
 }
@@ -105,13 +105,13 @@ dialog.pandora-modal::backdrop {
 }
 
 .pandora-btn-pri {
-  height: 34px;
+  height: 32px;
   padding: 0 16px;
   border: none;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--accent);
   color: var(--accent-ink);
-  font-weight: 500;
+  font-weight: 600;
   font-family: inherit;
 }
 

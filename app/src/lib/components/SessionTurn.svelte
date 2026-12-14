@@ -1,7 +1,9 @@
 <script lang="ts">
+  import MessageActions from '$lib/components/MessageActions.svelte';
   import PermissionCard from '$lib/components/PermissionCard.svelte';
   import SessionActivity from '$lib/components/SessionActivity.svelte';
   import SessionMarkdown from '$lib/components/SessionMarkdown.svelte';
+  import type { SessionState } from '$lib/ipc/types';
   import { formatClockTime } from '$lib/stores/coreLogic';
   import type { SessionTurn } from '$lib/stores/sessionLogic';
 
@@ -9,42 +11,51 @@
     turn: SessionTurn;
     startedAtMs?: number;
     worktreePath?: string | null;
+    sessionState?: SessionState;
+    agentName?: string;
     onAnswerPermission: (requestId: string, optionId?: string) => void;
+    onReply?: (text: string) => void;
   }
 
-  let { turn, startedAtMs, worktreePath = null, onAnswerPermission }: Props = $props();
-  let copied = $state(false);
+  let {
+    turn,
+    startedAtMs,
+    worktreePath = null,
+    sessionState,
+    agentName = 'Agent',
+    onAnswerPermission,
+    onReply
+  }: Props = $props();
+
+  let bubbleEl: HTMLDivElement | undefined = $state();
 
   const answerText = $derived(turn.answer.map((a) => a.text).join('\n\n'));
   const clockLabel = $derived(
     startedAtMs != null
-      ? formatClockTime(Math.floor((startedAtMs + turn.durationMs) / 1000))
-      : '--:--'
+      ? formatClockTime(Math.floor((startedAtMs + turn.durationMs) / 1000)).replace(':', '.')
+      : '--.--'
   );
 
-  async function copyAnswer() {
-    if (!answerText) return;
-    try {
-      await navigator.clipboard.writeText(answerText);
-      copied = true;
-      setTimeout(() => (copied = false), 1500);
-    } catch {
-      // Clipboard unavailable in restricted contexts
-    }
+  function scrollToUser() {
+    bubbleEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 </script>
 
 <section class="turn">
   {#if turn.user}
-    <div class="bubble">{turn.user.text}</div>
+    <div class="bubble" bind:this={bubbleEl}>{turn.user.text}</div>
   {/if}
 
-  {#if turn.activity.length > 0 || turn.status !== 'completed'}
+  {#if turn.activity.length > 0 || turn.status !== 'completed' || turn.end}
     <SessionActivity
       activity={turn.activity}
       status={turn.status}
       durationMs={turn.durationMs}
       {startedAtMs}
+      {sessionState}
+      {agentName}
+      hasAnswer={Boolean(answerText)}
+      {worktreePath}
     />
   {/if}
 
@@ -54,16 +65,20 @@
 
   {#if answerText}
     <article class="agent-msg">
-      <SessionMarkdown text={answerText} {worktreePath} />
-      {#if !turn.running}
-        <div class="agent-foot">
-          <div class="msg-actions">
-            <button type="button" class="act-btn" aria-label="Salin jawaban" onclick={copyAnswer}>
-              {copied ? 'Tersalin' : 'Salin'}
-            </button>
-          </div>
-          <span class="clock">{clockLabel}</span>
+      <SessionMarkdown text={answerText} {worktreePath} streaming={turn.running} />
+      {#if turn.running}
+        <div class="stream-wait">
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Bekerja…</span>
         </div>
+      {:else}
+        <MessageActions
+          {answerText}
+          {clockLabel}
+          canScrollUp={Boolean(turn.user)}
+          {onReply}
+          onScrollUp={scrollToUser}
+        />
       {/if}
     </article>
   {/if}
@@ -92,51 +107,37 @@
   }
   .bubble {
     align-self: flex-end;
-    max-width: 560px;
+    max-width: 70%;
     background: var(--hover);
-    border-radius: 18px 18px 6px 18px;
-    padding: 10px 14px;
+    border-radius: var(--radius-lg);
+    padding: 10px 16px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--text);
     white-space: pre-wrap;
+    margin-bottom: 14px;
   }
   .agent-msg {
     display: flex;
     flex-direction: column;
     gap: 6px;
   }
-  .agent-foot {
-    display: flex;
+  .stream-wait {
+    display: inline-flex;
     align-items: center;
-    justify-content: space-between;
-    min-height: 32px;
-  }
-  .msg-actions {
-    display: flex;
-    gap: 4px;
-    opacity: 0;
-    transition: opacity var(--motion-fast);
-  }
-  .agent-msg:hover .msg-actions,
-  .agent-msg:focus-within .msg-actions {
-    opacity: 1;
-  }
-  .act-btn {
-    height: 32px;
-    padding: 0 10px;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-pill);
-    background: var(--bg);
+    gap: 8px;
+    font-size: 13px;
     color: var(--muted);
-    font-size: 11.5px;
-    font-family: inherit;
+    margin-top: 4px;
   }
-  .act-btn:hover {
-    color: var(--text);
-    background: var(--hover);
-  }
-  .clock {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--faint);
+  .spinner {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1.75px solid var(--line-strong);
+    border-top-color: var(--muted);
+    animation: spin 800ms linear infinite;
+    flex-shrink: 0;
   }
   .err-row {
     color: var(--red);
@@ -155,5 +156,15 @@
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     background: var(--side);
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spinner {
+      animation-duration: 1600ms;
+    }
   }
 </style>

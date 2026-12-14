@@ -2,7 +2,6 @@
   import AttachDialog from '$lib/components/AttachDialog.svelte';
   import ChatView from '$lib/components/ChatView.svelte';
   import Composer from '$lib/components/Composer.svelte';
-  import DotField from '$lib/components/DotField.svelte';
   import OrchTerminalView from '$lib/components/OrchTerminalView.svelte';
   import SessionWorkspace from '$lib/components/SessionWorkspace.svelte';
   import TabBar from '$lib/components/TabBar.svelte';
@@ -34,17 +33,6 @@
         )
       : 'transcript'
   );
-  const isChatEmpty = $derived.by(() => {
-    if (!activeOrch) return true;
-    if (isStructuredChat) {
-      return (sessionStore.itemsByOrch[activeOrch.id]?.length ?? 0) === 0;
-    }
-    if (coreStore.showOrchTerm || activeOrchMode !== 'transcript') return false;
-    const hasPerm = Boolean(activeOrchPane != null && chatStore.permPromptByPane[activeOrchPane]);
-    const hasSwitch = chatStore.switchPending?.orchId === activeOrch.id;
-    return currentMessages.length === 0 && currentArchives.length === 0 && !hasPerm && !hasSwitch;
-  });
-  const showDotField = $derived(coreStore.page === 'chat' && isChatEmpty);
   const showComposer = $derived(
     coreStore.page === 'chat' &&
       (!activeOrch || activeOrchMode === 'terminal' || !coreStore.showOrchTerm)
@@ -61,7 +49,8 @@
       coreStore.openTabs,
       coreStore.activeTab,
       coreStore.model,
-      coreStore.shellOrchByPane
+      coreStore.shellOrchByPane,
+      sessionStore.stateByOrch
     )
   );
   const activeWorkerTask = $derived(
@@ -107,10 +96,6 @@
     await coreStore.refreshSnapshot();
   }
 </script>
-
-{#if showDotField}
-  <DotField />
-{/if}
 
 <TabBar
   tabs={tabViews}
@@ -216,6 +201,7 @@
     overflow: auto;
     display: flex;
     flex-direction: column;
+    background: var(--pane);
   }
   .scroll-area.no-scroll {
     overflow: hidden;

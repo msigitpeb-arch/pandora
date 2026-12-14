@@ -1,39 +1,34 @@
 <script lang="ts">
-  import DitherTitle from '$lib/components/DitherTitle.svelte';
-
   interface Props {
     disabled?: boolean;
     agentName?: string;
     canCreateOrch?: boolean;
-    onPickSuggestion: (text: string) => void;
+    onPickSuggestion?: (text: string) => void;
     onOpenNewOrch?: () => void;
   }
 
-  let {
-    disabled = false,
-    agentName,
-    canCreateOrch = false,
-    onPickSuggestion,
-    onOpenNewOrch
-  }: Props = $props();
-
-  const suggestions = [
-    'Pecah fitur menjadi task untuk worker',
-    'Review perubahan hari ini dan tulis ringkasan',
-    'Cari penyebab test yang gagal di tests/'
-  ];
+  let { disabled = false, agentName, canCreateOrch = false, onOpenNewOrch }: Props = $props();
 </script>
 
 <div class="empty">
-  <DitherTitle lines={['Mulai dari', 'tugas besar']} width={600} height={190} center={true} />
-  <p class="lead">
-    {#if agentName}
-      Mulai chat dengan {agentName}. Orchestrator memecah tugas jadi task, menjalankan worker CLI,
-      dan melapor ke Workflow.
-    {:else}
-      Orchestrator memecahnya jadi task, menjalankan worker CLI, dan melapor ke Workflow.
-    {/if}
-  </p>
+  <div class="icon-box" aria-hidden="true">
+    <svg
+      width="32"
+      height="32"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.75"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    >
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
+  </div>
+  <h2 class="title">
+    {agentName ? `Mulai chat dengan ${agentName}` : 'Mulai chat baru'}
+  </h2>
+  <p class="lead">Kirim pesan untuk memberi tugas ke orchestrator di worktree ini.</p>
   {#if disabled}
     <div class="no-orch">
       {#if canCreateOrch && onOpenNewOrch}
@@ -45,14 +40,6 @@
       {/if}
     </div>
   {/if}
-  <div class="suggestions">
-    {#each suggestions as label (label)}
-      <button type="button" class="chip" {disabled} onclick={() => onPickSuggestion(label)}>
-        <span>{label}</span>
-        <span class="arrow" aria-hidden="true">↗</span>
-      </button>
-    {/each}
-  </div>
 </div>
 
 <style>
@@ -62,57 +49,40 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: var(--space-3);
+    gap: 10px;
     padding: 24px;
     text-align: center;
   }
-  .lead {
-    margin: 0;
+  .icon-box {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    background: var(--raised);
+    border: 1px solid var(--line-strong);
     color: var(--muted);
-    max-width: 440px;
-  }
-  .suggestions {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    width: 100%;
-    max-width: 440px;
-    margin-top: 6px;
-  }
-  .chip {
-    height: 44px;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--side);
+    justify-content: center;
+    margin-bottom: 4px;
+  }
+  .title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
     color: var(--text);
-    text-align: left;
-    padding: 0 16px;
-    font-family: inherit;
-    font-size: 13.5px;
-    font-weight: 500;
   }
-  .chip:hover:not(:disabled) {
-    background: var(--hover);
-    border-color: var(--line-strong);
-  }
-  .chip:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
+  .lead {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+    max-width: 380px;
   }
   .no-orch {
-    margin-top: 2px;
+    margin-top: 6px;
   }
   .hint {
     margin: 0;
     color: var(--faint);
     font-size: 13px;
-  }
-  .arrow {
-    color: var(--faint);
-    font-size: 12px;
   }
 </style>

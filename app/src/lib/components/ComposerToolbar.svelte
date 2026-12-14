@@ -1,5 +1,9 @@
 <script lang="ts">
+  import AgentIcon from '$lib/components/AgentIcon.svelte';
+  import ComposerSendButton from '$lib/components/ComposerSendButton.svelte';
+
   interface Props {
+    agentId: string;
     agentName: string;
     agentMenuOpen: boolean;
     bypassActive: boolean;
@@ -7,7 +11,8 @@
     busy: boolean;
     chatMode?: boolean;
     sessionBusy?: boolean;
-    modelLabel?: string | null;
+    pillModel?: string | null;
+    pillEffort?: string | null;
     modelMenuOpen?: boolean;
     onOpenAttach: () => void;
     onToggleAgentMenu: () => void;
@@ -17,6 +22,7 @@
   }
 
   let {
+    agentId,
     agentName,
     agentMenuOpen,
     bypassActive,
@@ -24,7 +30,8 @@
     busy,
     chatMode = false,
     sessionBusy = false,
-    modelLabel = null,
+    pillModel = null,
+    pillEffort = null,
     modelMenuOpen = false,
     onOpenAttach,
     onToggleAgentMenu,
@@ -37,44 +44,85 @@
 <div class="toolbar">
   <button
     type="button"
-    class="tool-btn"
+    class="icon-btn"
     aria-label="Lampirkan file"
+    title="Lampirkan file"
     {disabled}
     onclick={onOpenAttach}
   >
-    +
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.75"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 12h14" /><path d="M12 5v14" />
+    </svg>
   </button>
-  <button
-    type="button"
-    class="agent-btn"
-    aria-haspopup="menu"
-    aria-expanded={agentMenuOpen}
-    {disabled}
-    onclick={onToggleAgentMenu}
+
+  <span
+    class="shield-badge"
+    class:amber={bypassActive}
+    title={bypassActive ? 'Izin bypass aktif' : 'Izin manual'}
+    aria-label={bypassActive ? 'Izin bypass aktif' : 'Izin manual'}
   >
-    {agentName} ▾
-  </button>
-  <span class="perm-note" class:amber={bypassActive}>
-    {bypassActive ? 'Bypass aktif' : 'Izin manual'}
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.75"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path
+        d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
+      />
+    </svg>
   </span>
+
+  {#if !chatMode}
+    <button
+      type="button"
+      class="agent-btn"
+      aria-haspopup="menu"
+      aria-expanded={agentMenuOpen}
+      {disabled}
+      onclick={onToggleAgentMenu}
+    >
+      {agentName} ▾
+    </button>
+  {/if}
+
   <div class="spacer"></div>
+
   {#if chatMode}
-    {#if modelLabel}
-      <button
-        type="button"
-        class="model-btn"
-        aria-haspopup="dialog"
-        aria-expanded={modelMenuOpen}
-        {disabled}
-        onclick={() => onToggleModelMenu?.()}
-      >
-        {modelLabel} ▾
-      </button>
-    {/if}
+    <button
+      type="button"
+      class="pill-btn"
+      aria-haspopup="dialog"
+      aria-expanded={modelMenuOpen}
+      {disabled}
+      onclick={() => onToggleModelMenu?.()}
+    >
+      <AgentIcon agent={agentId} size={14} />
+      <strong class="pill-model">{pillModel ?? agentName}</strong>
+      {#if pillEffort}
+        <span class="pill-eff">{pillEffort}</span>
+      {/if}
+      <span class="chev" aria-hidden="true">▾</span>
+    </button>
   {:else}
     <button
       type="button"
-      class="model-btn"
+      class="pill-btn"
       {disabled}
       title="Kirim /model ke CLI"
       onclick={onPickModelCmd}
@@ -82,99 +130,75 @@
       /model · CLI
     </button>
   {/if}
-  {#if chatMode && sessionBusy}
-    <button
-      type="button"
-      class="send-btn stop-btn"
-      aria-label="Hentikan"
-      {disabled}
-      onclick={() => onCancel?.()}
-    >
-      <span class="stop-sq" aria-hidden="true"></span>
-    </button>
-  {:else}
-    <button type="submit" class="send-btn" aria-label="Kirim" disabled={busy || disabled}>↑</button>
-  {/if}
+
+  <ComposerSendButton showStop={chatMode && sessionBusy} {disabled} {busy} {onCancel} />
 </div>
 
 <style>
   .toolbar {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
   }
-  .tool-btn,
-  .agent-btn {
+  .icon-btn,
+  .shield-badge {
+    width: 32px;
     height: 32px;
-    background: transparent;
+    border-radius: var(--radius-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+  }
+  .icon-btn:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .shield-badge.amber {
+    color: var(--amber);
+  }
+  .agent-btn {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
     border: 1px solid var(--line-strong);
     color: var(--text);
-    border-radius: var(--radius-pill);
-    font-family: inherit;
-  }
-  .tool-btn {
-    width: 32px;
-    color: var(--text-body);
-    font-size: 17px;
-  }
-  .agent-btn {
-    padding: 0 12px;
     font-size: 12.5px;
   }
-  .tool-btn:hover:not(:disabled),
   .agent-btn:hover:not(:disabled) {
     background: var(--hover);
-  }
-  .perm-note {
-    font-size: 12px;
-    color: var(--faint);
-  }
-  .perm-note.amber {
-    color: var(--amber);
   }
   .spacer {
     flex: 1;
   }
-  .model-btn {
-    height: 32px;
-    background: transparent;
-    border: none;
-    color: var(--muted);
-    padding: 0 8px;
-    font-size: 12px;
-    font-family: var(--font-mono);
-  }
-  .model-btn:hover:not(:disabled) {
-    color: var(--text);
-  }
-  .send-btn {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: var(--accent);
-    border: none;
-    color: var(--accent-ink);
-    font-size: 16px;
-    font-weight: 600;
-  }
-  .send-btn:hover:not(:disabled) {
-    background: var(--accent-hover);
-  }
-  .stop-btn {
+  .pill-btn {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-size: 13px;
   }
-  .stop-sq {
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
-    background: var(--accent-ink);
+  .pill-btn:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text);
   }
-  .tool-btn:disabled,
+  .pill-model {
+    font-weight: 600;
+    color: var(--text);
+  }
+  .pill-eff {
+    color: var(--muted);
+  }
+  .chev {
+    color: var(--faint);
+    font-size: 11px;
+  }
+  .icon-btn:disabled,
   .agent-btn:disabled,
-  .model-btn:disabled,
-  .send-btn:disabled {
+  .pill-btn:disabled {
     opacity: 0.4;
     cursor: not-allowed;
   }
