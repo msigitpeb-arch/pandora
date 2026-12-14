@@ -401,3 +401,7 @@ Ditambahkan 2026-12-14 atas keputusan user. Spek: [spek-orca-ui.md](spek-orca-ui
 - Plugin.
 - Mode chat terstruktur (`stream-json`), hanya opt-in dengan label risiko.
 - Tema terang.
+
+### 2.17–2.22 UI/UX dari source Orca
+
+Ditambahkan 2026-12-14 atas keputusan user (clean-room diubah, AGENTS.md bagian 2). Spek: [spek-ui-orca-source.md](spek-ui-orca-source.md). 2.17 token, motion, ikon; 2.18 beranda, tambah project, banner, sidebar; 2.19 dialog workspace dan checklist; 2.20 chat; 2.21 picker, tab, menu +; 2.22 pengaturan, halaman Agent, panel kanan, terminal. Ditunda: tab browser, editor, emulator, PR checks, ports, bots, MCP/plugin, SSH/WSL, dikte, fork/rewind, tema terang, integrasi lewat CLI resmi.
