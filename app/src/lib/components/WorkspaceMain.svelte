@@ -68,7 +68,7 @@
   tabs={tabViews}
   showTermToggle={coreStore.page === 'chat'}
   showOrchTerm={coreStore.showOrchTerm}
-  canNewTab={Boolean(coreStore.activeProject)}
+  canNewTab={true}
   onPick={handlePickTab}
   onClose={(ref) => coreStore.closeTab(ref)}
   onNewTab={onOpenNewOrch}
@@ -95,7 +95,7 @@
   {:else}
     <ChatView
       orch={coreStore.activeOrch}
-      canCreateOrch={Boolean(coreStore.activeProject)}
+      canCreateOrch={true}
       messages={currentMessages}
       archives={currentArchives}
       mode={activeOrchPane != null

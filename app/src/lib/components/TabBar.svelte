@@ -52,8 +52,8 @@
   <button
     type="button"
     class="new-tab"
-    aria-label="Orchestrator baru"
-    title="Orchestrator baru"
+    aria-label="Workspace baru"
+    title="Workspace baru"
     disabled={!canNewTab}
     onclick={onNewTab}
   >

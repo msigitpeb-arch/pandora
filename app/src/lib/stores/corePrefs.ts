@@ -53,3 +53,22 @@ export async function saveSidebarLayout(layout: SidebarLayout): Promise<void> {
     // Best-effort persistence
   }
 }
+
+export async function loadLastAgentSetting(): Promise<string | null> {
+  if (!hasTauriRuntime()) return null;
+  try {
+    const res = await coreCall<{ value: unknown }>('setting.get', { key: 'ui.last_agent' });
+    return typeof res.value === 'string' && res.value.trim() ? res.value : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveLastAgentSetting(agentId: string): Promise<void> {
+  if (!hasTauriRuntime()) return;
+  try {
+    await coreCall('setting.set', { key: 'ui.last_agent', value: agentId });
+  } catch {
+    // Best-effort persistence
+  }
+}

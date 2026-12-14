@@ -49,6 +49,28 @@ export async function fetchSnapshot(): Promise<SnapshotData> {
   };
 }
 
+export interface ProjectBranches {
+  branches: string[];
+  current: string;
+}
+
+export async function fetchProjectBranches(projectId: number): Promise<ProjectBranches> {
+  return coreCall<ProjectBranches>('project.branches', { project_id: projectId });
+}
+
+export async function fetchBranchOptions(
+  projectId: number,
+  fallbackBranch: string
+): Promise<{ branches: string[]; current: string }> {
+  try {
+    const res = await fetchProjectBranches(projectId);
+    const branches = res.branches.length > 0 ? res.branches : [res.current || fallbackBranch];
+    return { branches, current: res.current || branches[0] };
+  } catch {
+    return { branches: [fallbackBranch], current: fallbackBranch };
+  }
+}
+
 export async function addProject(path: string, name?: string): Promise<ProjectInfo> {
   return coreCall<ProjectInfo>('project.add', {
     path,
@@ -60,12 +82,14 @@ export async function createOrchestrator(
   projectId: number,
   agent: string,
   title: string,
-  installed: boolean
+  installed: boolean,
+  base?: string
 ): Promise<Orchestrator> {
   const orch = await coreCall<Orchestrator>('orch.create', {
     project_id: projectId,
     agent,
     title,
+    base: base?.trim() ? base.trim() : null,
     start: false
   });
   if (installed) {

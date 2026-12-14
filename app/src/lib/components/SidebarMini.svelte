@@ -65,8 +65,8 @@
   <button
     type="button"
     class="add-btn"
-    aria-label="Orchestrator baru"
-    title="Orchestrator baru"
+    aria-label="Workspace baru"
+    title="Workspace baru"
     disabled={!canCreateOrch}
     onclick={onOpenNewOrch}
   >

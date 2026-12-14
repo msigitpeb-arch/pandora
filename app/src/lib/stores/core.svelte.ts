@@ -213,10 +213,11 @@ class CoreStore {
   async createOrchestrator(
     projectId: number,
     agent: string,
-    title: string
+    title: string,
+    base?: string
   ): Promise<logic.Orchestrator> {
     const installed = Boolean(this.model.agents.find((a) => a.id === agent)?.installed);
-    const orch = await actions.createOrchestrator(projectId, agent, title, installed);
+    const orch = await actions.createOrchestrator(projectId, agent, title, installed, base);
     await this.refreshSnapshot();
     this.openOrchestrator(orch.id);
     return orch;

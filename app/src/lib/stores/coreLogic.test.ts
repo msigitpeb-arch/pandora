@@ -47,6 +47,67 @@ describe('coreLogic', () => {
     });
   });
 
+  it('counts orchestrators with live running panes in ongoing summary', () => {
+    const model = createInitialCoreModel();
+    model.orchestrators = [
+      {
+        id: 1,
+        project_id: 1,
+        number: 1,
+        slug: 'fitur-a',
+        agent: 'claude',
+        worktree_path: null,
+        branch: null,
+        pane_id: 5,
+        created_at: 1
+      }
+    ];
+    model.panes = [
+      { id: 5, command: 'claude', args: [], cwd: '.', cols: 80, rows: 24, status: 'running' }
+    ];
+    expect(computeWorkerSummary(model).text).toBe('1 jalan · 0 needs you · 0 review');
+  });
+
+  it('does not count orchestrators without a live pane', () => {
+    const model = createInitialCoreModel();
+    model.orchestrators = [
+      {
+        id: 1,
+        project_id: 1,
+        number: 1,
+        slug: 'fitur-a',
+        agent: 'claude',
+        worktree_path: null,
+        branch: null,
+        pane_id: null,
+        created_at: 1
+      },
+      {
+        id: 2,
+        project_id: 1,
+        number: 2,
+        slug: 'fitur-b',
+        agent: 'claude',
+        worktree_path: null,
+        branch: null,
+        pane_id: 8,
+        created_at: 2
+      }
+    ];
+    model.panes = [
+      {
+        id: 8,
+        command: 'claude',
+        args: [],
+        cwd: '.',
+        cols: 80,
+        rows: 24,
+        status: { exited: { code: 0 } }
+      }
+    ];
+    expect(computeWorkerSummary(model).text).toBe('0 jalan · 0 needs you · 0 review');
+  });
+
   it('applies core events immutably', () => {
     let model = createInitialCoreModel();
     model = applyCoreEvent(model, { v: 1, topic: 'env_changed', data: { keys: ['PATH'] } });

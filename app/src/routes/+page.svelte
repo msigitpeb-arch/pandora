@@ -89,7 +89,7 @@
     {#if showSidebar && coreStore.sideMini}
       <SidebarMini
         rows={sidebarRows.mini}
-        canCreateOrch={Boolean(coreStore.activeProject)}
+        canCreateOrch={true}
         onExpand={() => coreStore.toggleSidebar()}
         onOpenSearch={handleSearchTrigger}
         onOpenNewOrch={() => (newOrchOpen = true)}
@@ -166,10 +166,13 @@
   <NewOrchDialog
     open={newOrchOpen}
     project={coreStore.activeProject}
+    projects={coreStore.model.projects}
     orchestrators={coreStore.model.orchestrators}
     agents={coreStore.model.agents}
     onClose={() => (newOrchOpen = false)}
-    onCreate={(projectId, agent, title) => coreStore.createOrchestrator(projectId, agent, title)}
+    onAddProject={(path, name) => coreStore.addProject(path, name)}
+    onCreate={(projectId, agent, title, base) =>
+      coreStore.createOrchestrator(projectId, agent, title, base)}
   />
 
   <AddProjectDialog
