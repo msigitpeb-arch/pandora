@@ -86,4 +86,49 @@ describe('tabLogic', () => {
     expect(closed.tabs).toEqual([{ kind: 'orch', id: 1 }]);
     expect(closed.nextActive).toEqual({ kind: 'orch', id: 1 });
   });
+
+  it('uses orchestrator title when set and falls back to O1 · agy', () => {
+    const model = createInitialCoreModel();
+    model.orchestrators = [
+      {
+        id: 1,
+        project_id: 1,
+        number: 1,
+        slug: null,
+        title: 'Perbaiki parser markdown',
+        agent: 'agy',
+        worktree_path: null,
+        branch: null,
+        pane_id: null,
+        created_at: 10
+      },
+      {
+        id: 2,
+        project_id: 1,
+        number: 2,
+        slug: null,
+        title: null,
+        agent: 'agy',
+        worktree_path: null,
+        branch: null,
+        pane_id: null,
+        created_at: 20
+      }
+    ];
+    const views = buildTabViews(
+      [
+        { kind: 'orch', id: 1 },
+        { kind: 'orch', id: 2 }
+      ],
+      { kind: 'orch', id: 1 },
+      model,
+      {},
+      { 1: 'working' }
+    );
+    expect(views[0].label).toBe('Perbaiki parser markdown');
+    expect(views[0].working).toBe(true);
+    expect(views[0].agent).toBe('agy');
+    expect(views[1].label).toBe('O2 · agy');
+    expect(views[1].working).toBe(false);
+  });
 });

@@ -80,7 +80,7 @@
   }
   .perm-allow {
     background: var(--amber);
-    color: var(--accent-ink);
+    color: var(--side);
     font-weight: 500;
   }
   .perm-deny {

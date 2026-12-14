@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionItem } from '$lib/ipc/types';
-import {
-  formatActivitySummary,
-  formatDuration,
-  formatModelEffortLabel,
-  groupTurns,
-  relativizeWorktreePath,
-  upsertItem
-} from './sessionLogic';
+import { groupThreadEntries, groupTurns, relativizeWorktreePath, upsertItem } from './sessionLogic';
 
 describe('sessionLogic', () => {
   it('groups single completed turn with activity, answer, and duration from turn_end', () => {
@@ -118,12 +111,7 @@ describe('sessionLogic', () => {
     expect(items[1]).toMatchObject({ text: 'revisi', seq: 2 });
   });
 
-  it('formats duration in Indonesian seconds and minutes', () => {
-    expect(formatDuration(7000)).toBe('7 dtk');
-    expect(formatDuration(65000)).toBe('1 mnt 5 dtk');
-  });
-
-  it('marks error and cancelled turns with status and activity summary', () => {
+  it('marks error and cancelled turns with status', () => {
     const failedTurns = groupTurns([
       { item_id: 'u1', seq: 1, kind: 'user', text: 'cek' },
       { item_id: 'err1', seq: 2, kind: 'error', message: 'acp initialize failed' },
@@ -131,18 +119,12 @@ describe('sessionLogic', () => {
     ]);
     expect(failedTurns[0].status).toBe('failed');
     expect(failedTurns[0].running).toBe(false);
-    expect(formatActivitySummary(failedTurns[0].status, failedTurns[0].durationMs)).toBe(
-      'Gagal setelah 4 dtk'
-    );
 
     const cancelledTurns = groupTurns([
       { item_id: 'u2', seq: 1, kind: 'user', text: 'cek' },
       { item_id: 'e2', seq: 2, kind: 'turn_end', stop_reason: 'cancelled', duration_ms: 2000 }
     ]);
     expect(cancelledTurns[0].status).toBe('cancelled');
-    expect(formatActivitySummary(cancelledTurns[0].status, cancelledTurns[0].durationMs)).toBe(
-      'Dihentikan setelah 2 dtk'
-    );
 
     const runningTurns = groupTurns([{ item_id: 'u3', seq: 1, kind: 'user', text: 'cek' }]);
     expect(runningTurns[0].status).toBe('running');
@@ -158,18 +140,16 @@ describe('sessionLogic', () => {
     expect(relativizeWorktreePath('/tmp/wt/src/main.ts', '/tmp/wt')).toBe('src/main.ts');
   });
 
-  it('formats model and effort pill label using display names', () => {
-    const models = [{ id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen' }];
-    const efforts = [
-      { id: 'low', name: 'Low' },
-      { id: 'medium', name: 'Medium' }
+  it('splits thread entries on agent_switch', () => {
+    const items: SessionItem[] = [
+      { item_id: 'u1', seq: 1, kind: 'user', text: 'Satu' },
+      { item_id: 'a1', seq: 2, kind: 'agent', text: 'Ok' },
+      { item_id: 'e1', seq: 3, kind: 'turn_end', stop_reason: 'end_turn', duration_ms: 1000 },
+      { item_id: 'sw1', seq: 4, kind: 'agent_switch', from: 'agy', to: 'claude' },
+      { item_id: 'u2', seq: 5, kind: 'user', text: 'Dua' }
     ];
-    expect(formatModelEffortLabel(models, 'gemini-4-hydrogen', efforts, 'medium')).toBe(
-      'Gemini 4 Hydrogen · Medium'
-    );
-    expect(formatModelEffortLabel(models, 'gemini-4-hydrogen', efforts, null)).toBe(
-      'Gemini 4 Hydrogen'
-    );
-    expect(formatModelEffortLabel([], null, [], null)).toBeNull();
+    const entries = groupThreadEntries(items);
+    expect(entries.map((e) => e.kind)).toEqual(['turn', 'agent_switch', 'turn']);
+    expect(entries[1]).toMatchObject({ kind: 'agent_switch', from: 'agy', to: 'claude' });
   });
 });

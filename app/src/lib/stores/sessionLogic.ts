@@ -1,4 +1,14 @@
 import type { ModelOption, PermissionStatus, SessionItem, SessionState } from '$lib/ipc/types';
+import type { TurnStatus } from './turnStatusLogic';
+
+export type { TurnStatus, TurnStatusDisplay } from './turnStatusLogic';
+export {
+  formatActivitySummary,
+  formatDuration,
+  formatModelEffortLabel,
+  formatToolGroupSummary,
+  formatTurnStatusLabel
+} from './turnStatusLogic';
 
 export type AnsweredPermissionItem = Extract<SessionItem, { kind: 'permission' }> & {
   status: Exclude<PermissionStatus, 'pending'>;
@@ -6,8 +16,6 @@ export type AnsweredPermissionItem = Extract<SessionItem, { kind: 'permission' }
 
 export type ActivityItem =
   Extract<SessionItem, { kind: 'thought' | 'tool' | 'plan' }> | AnsweredPermissionItem;
-
-export type TurnStatus = 'running' | 'completed' | 'failed' | 'cancelled';
 
 export interface SessionChatConfig {
   busy: boolean;
@@ -39,20 +47,86 @@ export function upsertItem(items: SessionItem[], next: SessionItem): SessionItem
   return merged.sort((a, b) => a.seq - b.seq);
 }
 
-export function formatDuration(ms: number): string {
-  const totalSecs = Math.max(0, Math.floor(ms / 1000));
-  if (totalSecs < 60) return `${totalSecs} dtk`;
-  const mins = Math.floor(totalSecs / 60);
-  const secs = totalSecs % 60;
-  return secs === 0 ? `${mins} mnt` : `${mins} mnt ${secs} dtk`;
+export type ThreadEntry =
+  | { kind: 'turn'; turn: SessionTurn }
+  | { kind: 'agent_switch'; id: string; from: string; to: string };
+
+export function parseToolDetail(detail?: string): { exitCode: number | null; output: string } {
+  if (!detail) return { exitCode: null, output: '' };
+  const trimmed = detail.trim();
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed) as Record<string, unknown>;
+      const rawCode = parsed.exit_code ?? parsed.exitCode;
+      const exitCode = typeof rawCode === 'number' ? rawCode : null;
+      const out = parsed.output ?? parsed.stdout ?? parsed.stderr ?? '';
+      return { exitCode, output: typeof out === 'string' ? out : '' };
+    } catch {
+      // Fall back to plain text
+    }
+  }
+  return { exitCode: null, output: detail };
 }
 
-export function formatActivitySummary(status: TurnStatus, durationMs: number): string {
-  const dur = formatDuration(durationMs);
-  if (status === 'running') return `Bekerja ${dur}…`;
-  if (status === 'failed') return `Gagal setelah ${dur}`;
-  if (status === 'cancelled') return `Dihentikan setelah ${dur}`;
-  return `Bekerja ${dur}`;
+export function formatToolTitle(
+  tool: Extract<SessionItem, { kind: 'tool' }>,
+  worktreePath?: string | null
+): string {
+  const rel = relativizeWorktreePath(tool.title, worktreePath);
+  if (tool.tool_kind === 'read') {
+    return /^Membaca\b/i.test(rel) ? rel : `Membaca ${rel}`;
+  }
+  if (tool.tool_kind === 'edit' || tool.tool_kind === 'write') {
+    return /^Mengubah\b/i.test(rel) ? rel : `Mengubah ${rel}`;
+  }
+  return rel;
+}
+
+export function formatReplyQuote(text: string): string {
+  return text
+    .trim()
+    .split('\n')
+    .map((line) => `> ${line}`)
+    .join('\n')
+    .concat('\n\n');
+}
+
+export function groupThreadEntries(
+  items: SessionItem[],
+  startedAtByItemId: Record<string, number> = {},
+  nowMs = Date.now()
+): ThreadEntry[] {
+  const sorted = [...items].sort((a, b) => a.seq - b.seq);
+  const entries: ThreadEntry[] = [];
+  let current: SessionTurn | null = null;
+
+  for (const item of sorted) {
+    if (item.kind === 'agent_switch') {
+      current = null;
+      entries.push({ kind: 'agent_switch', id: item.item_id, from: item.from, to: item.to });
+      continue;
+    }
+    if (item.kind === 'user') {
+      current = createTurn(item.item_id, item);
+      entries.push({ kind: 'turn', turn: current });
+      continue;
+    }
+    if (!current) {
+      current = createTurn(item.item_id, null);
+      entries.push({ kind: 'turn', turn: current });
+    }
+    applyItemToTurn(current, item);
+  }
+
+  for (const entry of entries) {
+    if (entry.kind === 'turn' && !entry.turn.end && entry.turn.user) {
+      const started = startedAtByItemId[entry.turn.user.item_id];
+      if (started != null) {
+        entry.turn.durationMs = Math.max(0, nowMs - started);
+      }
+    }
+  }
+  return entries;
 }
 
 function splitPathSuffix(raw: string): [string, string] {
@@ -96,23 +170,6 @@ export function relativizeWorktreePath(raw: string, worktreePath?: string | null
     if (match) return `${normPath.slice(prefix.length)}${suffix}`;
   }
   return isFileUrl ? `${normPath}${suffix}` : raw;
-}
-
-export function formatModelEffortLabel(
-  models: ModelOption[],
-  currentModel: string | null,
-  effortValues: ModelOption[],
-  currentEffort: string | null
-): string | null {
-  if (models.length === 0 && effortValues.length === 0) return null;
-  const modelName =
-    models.find((m) => m.id === currentModel)?.name ?? currentModel ?? models[0]?.name ?? null;
-  const effortName = currentEffort
-    ? (effortValues.find((e) => e.id === currentEffort)?.name ?? currentEffort)
-    : null;
-  const parts = [modelName, effortName].filter((v): v is string => Boolean(v));
-  if (parts.length > 0) return parts.join(' · ');
-  return effortValues.length > 0 ? 'Default' : null;
 }
 
 export function isSessionBusy(state: SessionState | undefined): boolean {
@@ -202,6 +259,7 @@ export function groupTurns(
   let current: SessionTurn | null = null;
 
   for (const item of sorted) {
+    if (item.kind === 'agent_switch') continue;
     if (item.kind === 'user') {
       current = createTurn(item.item_id, item);
       turns.push(current);

@@ -4,8 +4,10 @@ import type {
   SessionHistoryResponse,
   SessionItem,
   SessionSendResponse,
-  SessionState
+  SessionState,
+  SwitchSessionAgentResponse
 } from '$lib/ipc/types';
+import type { PendingAgentSwitch } from './agentPickerLogic';
 import { upsertItem } from './sessionLogic';
 
 export interface SessionMeta {
@@ -19,6 +21,7 @@ class SessionStore {
   itemsByOrch = $state<Record<number, SessionItem[]>>({});
   stateByOrch = $state<Record<number, SessionState>>({});
   metaByOrch = $state<Record<number, SessionMeta>>({});
+  pendingSwitchByOrch = $state<Record<number, PendingAgentSwitch | null>>({});
   userStartMsByItemId = $state<Record<string, number>>({});
   private unlisten: (() => void) | null = null;
 
@@ -52,8 +55,28 @@ class SessionStore {
     };
   }
 
+  setPendingSwitch(orchId: number, pending: PendingAgentSwitch | null) {
+    this.pendingSwitchByOrch = { ...this.pendingSwitchByOrch, [orchId]: pending };
+  }
+
+  async switchAgent(orchId: number, agent: string, model?: string, effort?: string) {
+    if (!hasTauriRuntime()) return;
+    await coreCall<SwitchSessionAgentResponse>('session.switch_agent', {
+      orchestrator_id: orchId,
+      agent,
+      model: model ?? null,
+      effort: effort || null
+    });
+    this.setPendingSwitch(orchId, null);
+    await this.load(orchId);
+  }
+
   async send(orchId: number, text: string) {
     if (!hasTauriRuntime()) return;
+    const pending = this.pendingSwitchByOrch[orchId];
+    if (pending) {
+      await this.switchAgent(orchId, pending.agent, pending.model, pending.effort);
+    }
     const res = await coreCall<SessionSendResponse>('session.send', {
       orchestrator_id: orchId,
       text

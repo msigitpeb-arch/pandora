@@ -1,3 +1,8 @@
+import { formatPillParts, type PendingAgentSwitch } from './agentPickerLogic';
+import type { AgentInfo, Orchestrator } from './coreLogic';
+import type { SessionChatConfig } from './sessionLogic';
+import { AGENT_DISPLAY_NAMES } from './sidebarLogic';
+
 export const SLASH_COMMANDS = ['/model', '/compact', '/review', '/clear'] as const;
 
 export interface AttachmentInfo {
@@ -61,4 +66,62 @@ export function formatComposerPayload(text: string, attachments: AttachedChip[])
 
 export function isSensitiveAttachmentError(message: string): boolean {
   return message.toLowerCase().includes('sensitive file:');
+}
+
+export function buildComposerPillParts(
+  sessionChat: SessionChatConfig | null,
+  pendingSwitch: PendingAgentSwitch | null,
+  agentId: string
+): { model: string; effort: string | null } | null {
+  if (!sessionChat) return null;
+  if (pendingSwitch) {
+    return formatPillParts(
+      [],
+      pendingSwitch.modelName ?? pendingSwitch.model ?? null,
+      [],
+      pendingSwitch.effort ?? null,
+      pendingSwitch.agent
+    );
+  }
+  return formatPillParts(
+    sessionChat.models,
+    sessionChat.currentModel,
+    sessionChat.effortValues,
+    sessionChat.currentEffort,
+    agentId
+  );
+}
+
+export function listOtherAgents(
+  agents: AgentInfo[],
+  currentAgentId: string | undefined
+): { id: string; label: string }[] {
+  const source =
+    agents.length > 0
+      ? agents.map((a) => ({ id: a.id, label: a.name }))
+      : Object.entries(AGENT_DISPLAY_NAMES).map(([id, label]) => ({ id, label }));
+  return source.filter((a) => a.id !== currentAgentId);
+}
+
+export async function submitComposerPayload(
+  orch: Orchestrator | null,
+  draft: string,
+  attachments: AttachedChip[],
+  onSend: (text: string) => Promise<void>
+): Promise<string | null> {
+  if (!orch) return 'Pilih atau buat orchestrator dulu.';
+  const payload = formatComposerPayload(draft, attachments);
+  if (!payload) return 'Tulis pesan atau lampirkan file dulu.';
+  await onSend(payload);
+  return null;
+}
+
+export function isComposerSubmitKey(e: KeyboardEvent): boolean {
+  return e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229;
+}
+
+export function formatWorktreeLabel(orch: Orchestrator | null): string {
+  return orch
+    ? `${orch.slug ?? orch.title ?? `O${orch.number}`} · Worktree`
+    : 'Belum ada orchestrator';
 }

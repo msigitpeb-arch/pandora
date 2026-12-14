@@ -1,16 +1,22 @@
 <script lang="ts">
+  import AgentModelPicker from '$lib/components/AgentModelPicker.svelte';
   import ComposerChips from '$lib/components/ComposerChips.svelte';
+  import ComposerMeta from '$lib/components/ComposerMeta.svelte';
   import ComposerPopovers from '$lib/components/ComposerPopovers.svelte';
   import ComposerToolbar from '$lib/components/ComposerToolbar.svelte';
-  import ModelPopover from '$lib/components/ModelPopover.svelte';
+  import { type PendingAgentSwitch } from '$lib/stores/agentPickerLogic';
   import {
     applyMenuSelection,
+    buildComposerPillParts,
     buildMenuItems,
-    formatComposerPayload,
+    formatWorktreeLabel,
+    isComposerSubmitKey,
+    listOtherAgents,
+    submitComposerPayload,
     type AttachedChip
   } from '$lib/stores/composerLogic';
   import type { AgentInfo, Orchestrator } from '$lib/stores/coreLogic';
-  import { formatModelEffortLabel, type SessionChatConfig } from '$lib/stores/sessionLogic';
+  import type { SessionChatConfig } from '$lib/stores/sessionLogic';
   import { AGENT_DISPLAY_NAMES } from '$lib/stores/sidebarLogic';
 
   interface Props {
@@ -20,9 +26,14 @@
     attachments: AttachedChip[];
     bypassActive?: boolean;
     sessionChat?: SessionChatConfig | null;
+    pendingSwitch?: PendingAgentSwitch | null;
+    draft?: string;
     onRemoveAttach: (id: string) => void;
     onOpenAttach: () => void;
     onPickSwitchAgent: (targetAgent: string) => void;
+    onSelectOtherAgent?: (pending: PendingAgentSwitch) => void;
+    onCancelSwitch?: () => void;
+    onRefreshAgents?: () => void;
     onSend: (text: string) => Promise<void>;
   }
 
@@ -33,39 +44,33 @@
     attachments,
     bypassActive = false,
     sessionChat = null,
+    pendingSwitch = null,
+    draft = $bindable(''),
     onRemoveAttach,
     onOpenAttach,
     onPickSwitchAgent,
+    onSelectOtherAgent,
+    onCancelSwitch,
+    onRefreshAgents,
     onSend
   }: Props = $props();
 
-  let draft = $state('');
   let error = $state('');
   let busy = $state(false);
   let agentMenuOpen = $state(false);
   let modelMenuOpen = $state(false);
 
-  const modelLabel = $derived(
-    sessionChat
-      ? formatModelEffortLabel(
-          sessionChat.models,
-          sessionChat.currentModel,
-          sessionChat.effortValues,
-          sessionChat.currentEffort
-        )
-      : null
+  const pillAgent = $derived(pendingSwitch?.agent ?? orch?.agent ?? 'claude');
+  const pillParts = $derived(
+    buildComposerPillParts(sessionChat, pendingSwitch, orch?.agent ?? 'claude')
   );
 
   const menuItems = $derived(buildMenuItems(draft, worktreeFiles));
   const agentName = $derived(
     orch ? (AGENT_DISPLAY_NAMES[orch.agent] ?? orch.agent) : 'Claude Code'
   );
-  const otherAgents = $derived(
-    (agents.length > 0
-      ? agents.map((a) => ({ id: a.id, label: a.name }))
-      : Object.entries(AGENT_DISPLAY_NAMES).map(([id, label]) => ({ id, label }))
-    ).filter((a) => a.id !== orch?.agent)
-  );
+  const otherAgents = $derived(listOtherAgents(agents, orch?.agent));
+  const worktreeLabel = $derived(formatWorktreeLabel(orch));
 
   function handleKeyDown(e: KeyboardEvent) {
     if (e.key === 'Escape' && (agentMenuOpen || modelMenuOpen)) {
@@ -73,28 +78,19 @@
       modelMenuOpen = false;
       return;
     }
-    if (e.key !== 'Enter' || e.shiftKey) return;
-    if (e.isComposing || e.keyCode === 229) return;
+    if (!isComposerSubmitKey(e)) return;
     e.preventDefault();
     (e.currentTarget as HTMLTextAreaElement).form?.requestSubmit();
   }
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
-    if (!orch) {
-      error = 'Pilih atau buat orchestrator dulu.';
-      return;
-    }
-    const payload = formatComposerPayload(draft, attachments);
-    if (!payload) {
-      error = 'Tulis pesan atau lampirkan file dulu.';
-      return;
-    }
     busy = true;
     error = '';
     try {
-      await onSend(payload);
-      draft = '';
+      const validationError = await submitComposerPayload(orch, draft, attachments, onSend);
+      if (validationError) error = validationError;
+      else draft = '';
     } catch (err) {
       error = err instanceof Error ? err.message : String(err);
     } finally {
@@ -117,31 +113,31 @@
       }}
     />
 
-    {#if sessionChat}
-      <ModelPopover
+    {#if sessionChat && orch}
+      <AgentModelPicker
         open={modelMenuOpen}
-        models={sessionChat.models}
+        layout="composer"
+        {agents}
+        currentAgent={orch.agent}
         currentModel={sessionChat.currentModel}
         effortValues={sessionChat.effortValues}
         currentEffort={sessionChat.currentEffort}
-        onPickModel={(id) => {
-          modelMenuOpen = false;
-          sessionChat.onSetModel(id, undefined);
-        }}
-        onPickEffort={(eff) => {
-          modelMenuOpen = false;
-          sessionChat.onSetModel(undefined, eff);
-        }}
+        sessionModels={sessionChat.models}
+        {pendingSwitch}
+        onSelectSameAgent={(m, eff) => sessionChat.onSetModel(m, eff)}
+        onSelectOtherAgent={(p) => onSelectOtherAgent?.(p)}
+        {onCancelSwitch}
+        {onRefreshAgents}
+        onClose={() => (modelMenuOpen = false)}
       />
     {/if}
 
     <form class="box" onsubmit={submit}>
       <ComposerChips {attachments} onRemove={onRemoveAttach} />
-
       <label for="pandora-input" class="visually-hidden">Pesan</label>
       <textarea
         id="pandora-input"
-        rows="1"
+        rows="2"
         disabled={!orch}
         bind:value={draft}
         placeholder={orch
@@ -152,6 +148,7 @@
       ></textarea>
 
       <ComposerToolbar
+        agentId={pillAgent}
         {agentName}
         {agentMenuOpen}
         {bypassActive}
@@ -159,7 +156,8 @@
         {busy}
         chatMode={Boolean(sessionChat)}
         sessionBusy={sessionChat?.busy ?? false}
-        {modelLabel}
+        pillModel={pillParts?.model ?? null}
+        pillEffort={pillParts?.effort ?? null}
         {modelMenuOpen}
         {onOpenAttach}
         onToggleAgentMenu={() => {
@@ -175,15 +173,7 @@
       />
     </form>
 
-    <div class="meta-row">
-      <span>{orch ? `O${orch.number} · ${orch.agent}` : 'Belum ada orchestrator'}</span>
-      {#if orch?.branch}
-        <span>worktree {orch.branch}</span>
-      {/if}
-      {#if error}
-        <span class="err" role="alert">{error}</span>
-      {/if}
-    </div>
+    <ComposerMeta {worktreeLabel} branch={orch?.branch} {error} />
   </div>
 </div>
 
@@ -192,38 +182,41 @@
     position: relative;
     z-index: 2;
     flex: none;
-    padding: 0 16px 14px;
+    padding: 0 24px 14px;
+    background: var(--pane);
   }
   .composer-inner {
-    width: min(760px, 100%);
+    width: min(var(--col-read-max), 100%);
     margin: 0 auto;
     position: relative;
   }
   .box {
+    min-height: 96px;
     background: var(--raised);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-lg);
-    padding: 12px 14px;
+    padding: 12px 14px 8px;
     display: flex;
     flex-direction: column;
+    justify-content: space-between;
     gap: 8px;
   }
-  .box:focus-within {
-    border-color: var(--muted);
-  }
   .box:has(textarea:focus-visible) {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    border-color: var(--focus);
+    box-shadow: var(--focus-ring);
   }
   textarea {
     background: transparent;
     border: none;
     color: var(--text);
-    font-size: 15px;
-    line-height: 1.5;
-    padding: 4px 0;
+    font-size: 14px;
+    line-height: 1.55;
+    padding: 2px 0;
     font-family: inherit;
     resize: none;
+  }
+  textarea::placeholder {
+    color: var(--faint);
   }
   textarea:focus-visible {
     outline: none;
@@ -232,17 +225,5 @@
   textarea:disabled {
     opacity: 0.55;
     cursor: not-allowed;
-  }
-  .meta-row {
-    display: flex;
-    gap: 14px;
-    padding: 6px 6px 0;
-    font-size: 11.5px;
-    color: var(--faint);
-    font-family: var(--font-mono);
-    flex-wrap: wrap;
-  }
-  .err {
-    color: var(--red);
   }
 </style>

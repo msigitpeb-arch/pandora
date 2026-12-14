@@ -13,6 +13,8 @@ export interface TabView {
   id: number;
   label: string;
   active: boolean;
+  agent?: string;
+  working?: boolean;
 }
 
 export function sameTab(a: TabRef | null, b: TabRef | null): boolean {
@@ -46,15 +48,30 @@ export function buildTabViews(
   tabs: TabRef[],
   active: TabRef | null,
   model: CoreModel,
-  shellOrchByPane: Record<number, number> = {}
+  shellOrchByPane: Record<number, number> = {},
+  sessionStates: Record<number, string> = {}
 ): TabView[] {
   const orchById = new Map(model.orchestrators.map((o) => [o.id, o]));
   const workerById = new Map(model.workers.map((w) => [w.id, w]));
+  const livePanes = new Set(model.panes.filter((p) => p.status === 'running').map((p) => p.id));
   return tabs.map((t) => {
     if (t.kind === 'orch') {
       const o = orchById.get(t.id);
-      const label = o ? `O${o.number} · ${o.agent}` : `O${t.id}`;
-      return { key: `orch-${t.id}`, kind: 'orch', id: t.id, label, active: sameTab(t, active) };
+      const title = o?.title?.trim();
+      const label = o ? title || `O${o.number} · ${o.agent}` : `O${t.id}`;
+      const st = o ? sessionStates[o.id] : undefined;
+      const working = Boolean(
+        st === 'working' || st === 'starting' || (o?.pane_id != null && livePanes.has(o.pane_id))
+      );
+      return {
+        key: `orch-${t.id}`,
+        kind: 'orch',
+        id: t.id,
+        label,
+        active: sameTab(t, active),
+        agent: o?.agent,
+        working
+      };
     }
     if (t.kind === 'shell') {
       const num = shellOrchByPane[t.id];
@@ -64,7 +81,15 @@ export function buildTabViews(
     const w = workerById.get(t.id);
     const code = w?.task_id ?? t.id;
     const label = w ? `T${code} · ${w.agent}` : `T${t.id}`;
-    return { key: `worker-${t.id}`, kind: 'worker', id: t.id, label, active: sameTab(t, active) };
+    return {
+      key: `worker-${t.id}`,
+      kind: 'worker',
+      id: t.id,
+      label,
+      active: sameTab(t, active),
+      agent: w?.agent,
+      working: w?.status === 'running'
+    };
   });
 }
 

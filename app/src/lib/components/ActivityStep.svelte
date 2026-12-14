@@ -1,20 +1,23 @@
 <script lang="ts">
-  import type { ToolStatus } from '$lib/ipc/types';
-  import type { ActivityItem } from '$lib/stores/sessionLogic';
+  import { formatToolTitle, parseToolDetail, type ActivityItem } from '$lib/stores/sessionLogic';
 
   interface Props {
     item: ActivityItem;
+    worktreePath?: string | null;
+    turnRunning?: boolean;
   }
 
-  let { item }: Props = $props();
+  let { item, worktreePath = null, turnRunning = false }: Props = $props();
   let expanded = $state(false);
+  let outputToggled = $state<boolean | null>(null);
 
-  function toolLabel(status: ToolStatus): string {
-    if (status === 'completed') return 'selesai';
-    if (status === 'failed') return 'gagal';
-    if (status === 'in_progress') return 'berjalan';
-    return 'menunggu';
-  }
+  const detail = $derived(item.kind === 'tool' ? parseToolDetail(item.detail) : null);
+  const hasOutput = $derived(Boolean(detail && detail.output.length > 0));
+  const toolActive = $derived(
+    item.kind === 'tool' &&
+      (turnRunning || item.status === 'in_progress' || item.status === 'pending')
+  );
+  const outputOpen = $derived(outputToggled ?? toolActive);
 
   function permLabel(status: string): string {
     if (status === 'allowed') return 'Diizinkan';
@@ -24,28 +27,61 @@
 </script>
 
 {#if item.kind === 'tool'}
-  <div class="tool-row" class:err={item.status === 'failed'}>
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.7"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
+  <div class="tool-block">
+    <button
+      type="button"
+      class="tool-row"
+      class:err={item.status === 'failed'}
+      disabled={!hasOutput}
+      aria-expanded={hasOutput ? outputOpen : undefined}
+      onclick={() => hasOutput && (outputToggled = !outputOpen)}
     >
-      {#if item.status === 'completed'}
-        <path d="M20 6 9 17l-5-5" />
-      {:else if item.status === 'failed'}
-        <path d="M18 6 6 18M6 6l12 12" />
-      {:else}
-        <circle cx="12" cy="12" r="9" />
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        {#if item.status === 'completed'}
+          <path d="M20 6 9 17l-5-5" />
+        {:else if item.status === 'failed'}
+          <path d="M18 6 6 18M6 6l12 12" />
+        {:else}
+          <circle cx="12" cy="12" r="9" />
+        {/if}
+      </svg>
+      <span class="tool-title">{formatToolTitle(item, worktreePath)}</span>
+      {#if detail && detail.exitCode !== null}
+        <span class="exit-code" class:nonzero={detail.exitCode !== 0}>
+          exit {detail.exitCode}
+        </span>
       {/if}
-    </svg>
-    <span class="tool-title">{item.title}</span>
-    <span class="tool-status">{toolLabel(item.status)}</span>
+      {#if hasOutput}
+        <svg
+          class="chev"
+          class:open={outputOpen}
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m9 6 6 6-6 6" />
+        </svg>
+      {/if}
+    </button>
+    {#if hasOutput && outputOpen && detail}
+      <pre class="tool-out">{detail.output}</pre>
+    {/if}
   </div>
 {:else if item.kind === 'thought'}
   <div class="thought-row">
@@ -73,23 +109,65 @@
 {/if}
 
 <style>
+  .tool-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
   .tool-row {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-family: var(--font-mono);
-    font-size: 12px;
+    width: 100%;
+    text-align: left;
+    min-height: 28px;
+    font-size: 13px;
     color: var(--muted);
+  }
+  .tool-row:disabled {
+    cursor: default;
   }
   .tool-row.err {
     color: var(--red);
   }
   .tool-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--text-body);
   }
-  .tool-status {
+  .exit-code {
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
     color: var(--faint);
-    font-size: 11px;
+  }
+  .exit-code.nonzero {
+    color: var(--red);
+  }
+  .chev {
+    flex-shrink: 0;
+    color: var(--faint);
+    transition: transform 150ms ease;
+  }
+  .chev.open {
+    transform: rotate(90deg);
+  }
+  .tool-out {
+    margin: 0;
+    padding: 8px 12px;
+    background: var(--raised);
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--text-body);
+    max-height: 240px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
   }
   .thought-text {
     margin: 0;
@@ -138,5 +216,10 @@
   }
   .mono {
     font-family: var(--font-mono);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chev {
+      transition: none;
+    }
   }
 </style>

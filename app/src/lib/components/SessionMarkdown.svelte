@@ -5,9 +5,25 @@
   interface Props {
     text: string;
     worktreePath?: string | null;
+    streaming?: boolean;
   }
 
-  let { text, worktreePath = null }: Props = $props();
+  let { text, worktreePath = null, streaming = false }: Props = $props();
+
+  let prevCount = 0;
+  let stableCount = $state(0);
+  const tokens = $derived(streaming ? text.split(/(\s+)/) : []);
+
+  $effect.pre(() => {
+    const count = tokens.length;
+    if (!streaming) {
+      prevCount = 0;
+      stableCount = 0;
+      return;
+    }
+    stableCount = prevCount;
+    prevCount = count;
+  });
 
   const md = new MarkdownIt({ html: false, linkify: true, breaks: false });
   const defaultValidateLink = md.validateLink.bind(md);
@@ -65,15 +81,47 @@
   }
 </script>
 
-<!-- eslint-disable-next-line svelte/no-at-html-tags, svelte/no-unused-svelte-ignore -->
-<div class="md-body" role="presentation" onclick={handleClick}>{@html rendered}</div>
+{#if streaming}
+  <div class="md-body streaming">
+    {#each tokens as tok, i (i)}
+      {#if i >= stableCount && tok.trim().length > 0}
+        <span class="stream-word">{tok}</span>
+      {:else}
+        {tok}
+      {/if}
+    {/each}
+  </div>
+{:else}
+  <!-- eslint-disable-next-line svelte/no-at-html-tags, svelte/no-unused-svelte-ignore -->
+  <div class="md-body" role="presentation" onclick={handleClick}>{@html rendered}</div>
+{/if}
 
 <style>
   .md-body {
-    font-size: 15px;
-    line-height: 1.7;
+    font-size: 14px;
+    line-height: 1.55;
     color: var(--text-body);
     word-break: break-word;
+  }
+  .md-body.streaming {
+    white-space: pre-wrap;
+  }
+  .stream-word {
+    animation: word-in 200ms ease-out forwards;
+  }
+  @keyframes word-in {
+    from {
+      opacity: 0.35;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stream-word {
+      animation: none;
+      opacity: 1;
+    }
   }
   .md-body :global(p) {
     margin: 0 0 10px;

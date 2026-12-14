@@ -1,45 +1,50 @@
 :root {
-  --bg: #0a0a09;
-  --side: #0e0e0d;
-  --raised: #171716;
-  --hover: #1f1f1d;
-  --line: #262521;
-  --line-strong: #33322d;
-  --row-selected: #262521;
-  --row-selected-border: #3f3d37;
-  --backdrop: rgba(5, 5, 4, 0.55);
-  --tab-scrim: rgba(10, 10, 9, 0.86);
+  --side: #181818;
+  --bg: #1f1f1f;
+  --pane: #272727;
+  --raised: #2e2e2e;
+  --field: #272727;
+  --hover: #333333;
+  --line: #2e2e2e;
+  --line-strong: #3a3a3a;
+  --row-selected: var(--hover);
+  --row-selected-border: #3a3a3a;
+  --scrim: rgba(0, 0, 0, 0.62);
+  --backdrop: var(--scrim);
+  --tab-scrim: var(--side);
 
-  --text: #edebe5;
-  --text-body: #d4d2cb;
-  --muted: #a3a199;
-  --faint: #858379;
+  --text: #ececec;
+  --text-body: #d9d9d9;
+  --muted: #9b9b9b;
+  --faint: #767676;
 
-  --accent: #edebe5;
-  --accent-hover: #ffffff;
-  --accent-ink: #121211;
+  --accent: #0b7dcd;
+  --accent-hover: #1a8ad9;
+  --accent-ink: #ffffff;
+  --focus: #2b8be0;
 
   --amber: #e2c98f;
-  --amber-bg: #2a2519;
+  --amber-bg: #2c2618;
   --amber-line: #4a4128;
   --red: #e8a898;
+  --green: #8fcf8a;
   --diff-add: #a7d3a1;
   --diff-del: #e8a898;
-  --status-ready: #858379;
-  --status-ongoing: #a8c0e0;
+  --status-ready: #767676;
+  --status-ongoing: #e0b341;
   --status-review: #c3b4e6;
   --status-review-bg: #24212e;
-  --status-done: #a7d3a1;
+  --status-done: var(--green);
 
   --brand-orange: #ff6b2c;
 
   --font-sans: 'Geist', system-ui, -apple-system, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, monospace;
 
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-panel: 16px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-panel: 10px;
   --radius-pill: 999px;
 
   --space-1: 4px;
@@ -49,17 +54,17 @@
   --space-5: 22px;
   --space-6: 28px;
 
-  --shadow-popover: 0 18px 40px rgba(0, 0, 0, 0.45);
-  --shadow-toast: 0 10px 28px rgba(0, 0, 0, 0.45);
-  --focus-ring: 0 0 0 3px rgba(237, 235, 229, 0.1);
+  --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --shadow-toast: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --focus-ring: 0 0 0 1px var(--focus);
 
-  --rail-w: 48px;
-  --sidebar-w: 280px;
+  --rail-w: 40px;
+  --sidebar-w: 320px;
   --sidebar-mini-w: 56px;
-  --tabbar-h: 44px;
-  --right-w: 300px;
-  --statusbar-h: 26px;
-  --col-read-max: 720px;
+  --tabbar-h: 36px;
+  --right-w: 340px;
+  --statusbar-h: 24px;
+  --col-read-max: 736px;
 
   --motion-fast: 150ms;
 }

@@ -184,6 +184,18 @@ export function hasUnreadAlerts(model: CoreModel): boolean {
   return model.tasks.some((t) => t.status === 'needs_you' || t.status === 'review');
 }
 
+function applyOrchChanged(model: CoreModel, raw: unknown): CoreModel {
+  const orch = raw as Orchestrator | undefined;
+  if (!orch || typeof orch.id !== 'number') return model;
+  const exists = model.orchestrators.some((o) => o.id === orch.id);
+  return {
+    ...model,
+    orchestrators: exists
+      ? model.orchestrators.map((o) => (o.id === orch.id ? orch : o))
+      : [...model.orchestrators, orch]
+  };
+}
+
 export function applyCoreEvent(model: CoreModel, ev: CoreEvent): CoreModel {
   switch (ev.topic) {
     case 'core_started':
@@ -220,6 +232,8 @@ export function applyCoreEvent(model: CoreModel, ev: CoreEvent): CoreModel {
       }
       return { ...model, notifications: [{ ...item, read: false }, ...model.notifications] };
     }
+    case 'orch_changed':
+      return applyOrchChanged(model, ev.data.orchestrator);
     default:
       return model;
   }
