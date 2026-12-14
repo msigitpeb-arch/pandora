@@ -11,7 +11,7 @@ import { upsertItem } from './sessionLogic';
 export interface SessionMeta {
   models: ModelOption[];
   current_model: string | null;
-  effort_values: string[];
+  effort_values: ModelOption[];
   current_effort: string | null;
 }
 
@@ -46,7 +46,7 @@ class SessionStore {
       [orchId]: {
         models: hist.models,
         current_model: hist.current_model,
-        effort_values: hist.effort_values.map((e) => e.id),
+        effort_values: hist.effort_values,
         current_effort: hist.current_effort
       }
     };
@@ -83,7 +83,7 @@ class SessionStore {
     await coreCall('session.set_model', {
       orchestrator_id: orchId,
       model: model ?? null,
-      effort: effort ?? null
+      effort: effort || null
     });
     const cur = this.metaByOrch[orchId];
     if (cur) {

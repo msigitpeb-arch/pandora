@@ -5,7 +5,7 @@
     open: boolean;
     models: ModelOption[];
     currentModel: string | null;
-    effortValues: string[];
+    effortValues: ModelOption[];
     currentEffort: string | null;
     onPickModel: (modelId: string) => void;
     onPickEffort: (effort: string) => void;
@@ -20,6 +20,8 @@
     onPickModel,
     onPickEffort
   }: Props = $props();
+
+  const activeModel = $derived(currentModel ?? models[0]?.id ?? null);
 </script>
 
 {#if open && (models.length > 0 || effortValues.length > 0)}
@@ -31,10 +33,11 @@
           <button
             type="button"
             class="pop-item"
-            class:selected={currentModel === m.id}
+            class:selected={activeModel === m.id}
             onclick={() => onPickModel(m.id)}
           >
-            {m.name}
+            <span class="check" aria-hidden="true">{activeModel === m.id ? '✓' : ''}</span>
+            <span class="pop-label">{m.name}</span>
           </button>
         {/each}
       </div>
@@ -49,16 +52,18 @@
           class:selected={!currentEffort}
           onclick={() => onPickEffort('')}
         >
-          Default
+          <span class="check" aria-hidden="true">{!currentEffort ? '✓' : ''}</span>
+          <span class="pop-label">Default</span>
         </button>
-        {#each effortValues as eff (eff)}
+        {#each effortValues as eff (eff.id)}
           <button
             type="button"
             class="pop-item"
-            class:selected={currentEffort === eff}
-            onclick={() => onPickEffort(eff)}
+            class:selected={currentEffort === eff.id}
+            onclick={() => onPickEffort(eff.id)}
           >
-            {eff}
+            <span class="check" aria-hidden="true">{currentEffort === eff.id ? '✓' : ''}</span>
+            <span class="pop-label">{eff.name}</span>
           </button>
         {/each}
       </div>
@@ -96,16 +101,30 @@
     color: var(--faint);
   }
   .pop-item {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 6px;
     width: 100%;
     text-align: left;
     background: transparent;
-    border: none;
+    border: 1px solid transparent;
     color: var(--text);
     padding: 6px 8px;
     border-radius: 8px;
     font-size: 12.5px;
     font-family: inherit;
+  }
+  .check {
+    width: 12px;
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .pop-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .pop-item:hover {
     background: var(--hover);

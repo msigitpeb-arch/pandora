@@ -68,7 +68,7 @@
         {disabled}
         onclick={() => onToggleModelMenu?.()}
       >
-        {modelLabel}
+        {modelLabel} ▾
       </button>
     {/if}
   {:else}

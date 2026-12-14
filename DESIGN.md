@@ -104,7 +104,7 @@ Badge memakai tint gelap dari warnanya sendiri, tidak pernah isi penuh.
 
 Diambil dari tampilan MIRA v2. Monokrom: titik off-white di atas `--bg`, tanpa oranye.
 
-- **Medan titik:** hanya di tampilan chat orchestrator (kosong maupun berisi). Tidak pernah di terminal (worker atau tampilan terminal orchestrator) dan tidak di halaman lain. `<canvas>` di belakang area tengah, `pointer-events: none`. Konten di atasnya (`z-index` lebih tinggi). Bar tab memakai `rgba(10,10,9,.86)` supaya titik tidak mengganggu.
+- **Medan titik:** hanya di empty state chat orchestrator (saat thread masih kosong). Begitu ada pesan/item, thread memakai latar polos `--bg`. Tidak pernah di terminal (worker atau tampilan terminal orchestrator) dan tidak di halaman lain. `<canvas>` di belakang area tengah, `pointer-events: none`. Konten di atasnya (`z-index` lebih tinggi). Bar tab memakai `rgba(10,10,9,.86)` supaya titik tidak mengganggu.
   - Grid 6px, titik 1.6px, warna `rgba(237,235,229,.2–.54)`.
   - Kepadatan dari value noise dua skala (≈210px dan ≈70px) plus sedikit acak, lalu matriks Bayer 4×4. Hasilnya gumpalan titik dengan area kosong di antaranya.
   - Digambar ulang saat ukuran berubah (`ResizeObserver`), statis selain itu.
