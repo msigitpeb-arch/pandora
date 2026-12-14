@@ -107,6 +107,7 @@
     <button
       type="button"
       class="pill-btn"
+      aria-label="Pilih model"
       aria-haspopup="dialog"
       aria-expanded={modelMenuOpen}
       {disabled}

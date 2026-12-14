@@ -1,3 +1,65 @@
+import { execFileSync } from 'node:child_process';
+
+const AGENT_NAMES = {
+  claude: 'Claude Code',
+  agy: 'Antigravity',
+  opencode: 'OpenCode',
+  codex: 'Codex',
+  gemini: 'Gemini CLI'
+};
+
+export function agentDisplayName(agentId) {
+  return AGENT_NAMES[agentId] ?? agentId;
+}
+
+export function runPandoraCli(ctx, args) {
+  execFileSync(ctx.cliBin, args, {
+    env: {
+      ...process.env,
+      PANDORA_HOME: ctx.homeDir,
+      PANDORA_SOCKET: ctx.socketName
+    },
+    stdio: 'pipe'
+  });
+}
+
+export async function runStep(ctx, index, slug, label, fn) {
+  const start = Date.now();
+  try {
+    await fn(ctx);
+    const sec = ((Date.now() - start) / 1000).toFixed(1);
+    const shot = await saveStepShot(ctx.page, ctx.artifactsDir, index, slug);
+    console.log(`[${index}] ${label}: OK (${sec}s) -> ${shot}`);
+    return { index, label, ok: true, durationSec: sec, shot };
+  } catch (err) {
+    const sec = ((Date.now() - start) / 1000).toFixed(1);
+    const shot = await saveStepShot(ctx.page, ctx.artifactsDir, index, `${slug}-gagal`);
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error(`[${index}] ${label}: GAGAL (${sec}s) - ${msg}`);
+    return { index, label, ok: false, durationSec: sec, error: msg, shot };
+  }
+}
+
+export async function selectAgentInDialog(dialog, agentId) {
+  const tabName = agentDisplayName(agentId);
+  const rail = dialog.getByRole('tablist', { name: 'Daftar agent' });
+  await rail.waitFor({ state: 'visible', timeout: 10000 });
+  await rail.getByRole('tab', { name: tabName }).click();
+  const picker = dialog.getByRole('dialog', { name: 'Pilih agent dan model' });
+  await picker.press('Escape');
+  await picker.waitFor({ state: 'hidden', timeout: 5000 });
+}
+
+export async function setDialogOpenIn(dialog, mode) {
+  const toChatBtn = dialog.getByRole('button', { name: 'Buka di Terminal (klik untuk Chat)' });
+  const toTermBtn = dialog.getByRole('button', { name: 'Buka di Chat (klik untuk Terminal)' });
+  if (mode === 'chat' && (await toChatBtn.count())) {
+    await toChatBtn.click();
+  } else if (mode === 'terminal' && (await toTermBtn.count())) {
+    await toTermBtn.click();
+  }
+}
+
 export async function readTerminalLines(page) {
   return page.evaluate(() => {
     const rows = document.querySelectorAll('.xterm-rows > div');

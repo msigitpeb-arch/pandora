@@ -1,6 +1,6 @@
-# E2E Test Pandora (Skenario A)
+# E2E Test Pandora
 
-Menjalankan aplikasi Pandora sungguhan (`pandora-app` + `pandora-core`) di lingkungan terisolasi dan mengendalikan WebView2 lewat Playwright CDP.
+Menjalankan aplikasi Pandora sungguhan (`pandora-app` + `pandora-core` + `pandora-cli`) di lingkungan terisolasi dan mengendalikan WebView2 lewat Playwright CDP.
 
 ## Prasyarat
 
@@ -14,8 +14,14 @@ Menjalankan aplikasi Pandora sungguhan (`pandora-app` + `pandora-core`) di lingk
 pnpm -C app e2e
 ```
 
+## Skenario
+
+- `chat` (default): alur UI chat (beranda, dialog Tambah project, `pandora-cli project add` + banner worktree ditemukan, Buat workspace mode Chat, kirim `PANDORA_OK`, judul tab otomatis, picker model composer, dan blok tool perintah `git status`).
+- `terminal`: skenario lama (renderer DOM, workspace terminal, prompt `PANDORA_OK`, edit `hitung.py`, dan tab Perubahan).
+
 ## Variabel lingkungan
 
+- `E2E_SCENARIO`: Skenario yang dijalankan (`chat` atau `terminal`, default: `chat`).
 - `E2E_AGENT`: ID agent yang dipilih saat membuat workspace (default: `agy`).
 - `E2E_KEEP=1`: Pertahankan folder sementara di `os.tmpdir()` setelah teardown untuk debugging.
 

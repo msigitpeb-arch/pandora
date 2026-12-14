@@ -44,13 +44,16 @@ export function createTempWorkspace() {
 
 export function buildBinaries(repoRoot) {
   const targetDir = path.join(repoRoot, 'target-e2e');
-  execFileSync('cargo', ['build', '-p', 'pandora-core', '-p', 'pandora-app'], {
+  execFileSync('cargo', ['build', '-p', 'pandora-core', '-p', 'pandora-app', '-p', 'pandora-cli'], {
     cwd: repoRoot,
     env: { ...process.env, CARGO_TARGET_DIR: targetDir },
     stdio: 'inherit'
   });
   const ext = process.platform === 'win32' ? '.exe' : '';
-  return path.join(targetDir, 'debug', `pandora-app${ext}`);
+  return {
+    appBin: path.join(targetDir, 'debug', `pandora-app${ext}`),
+    cliBin: path.join(targetDir, 'debug', `pandora-cli${ext}`)
+  };
 }
 
 async function isViteReady() {
@@ -152,7 +155,7 @@ function killPidTree(pid) {
 export async function setupEnv(appDir) {
   const repoRoot = path.resolve(appDir, '..');
   const workspace = createTempWorkspace();
-  const appBin = buildBinaries(repoRoot);
+  const { appBin, cliBin } = buildBinaries(repoRoot);
   const { viteProc, startedVite } = await ensureVite(appDir);
   const debugPort = await getFreePort();
   const socketName = `pandora-e2e-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
@@ -164,6 +167,7 @@ export async function setupEnv(appDir) {
     debugPort
   });
   const { browser, page } = await connectAppPage(debugPort);
+  await page.setViewportSize({ width: 1920, height: 1032 }).catch(() => {});
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const artifactsDir = path.join(appDir, 'e2e-artifacts', stamp);
@@ -171,6 +175,8 @@ export async function setupEnv(appDir) {
 
   return {
     ...workspace,
+    cliBin,
+    socketName,
     artifactsDir,
     viteProc,
     startedVite,
