@@ -131,4 +131,37 @@ describe('tabLogic', () => {
     expect(views[1].label).toBe('O2 · agy');
     expect(views[1].working).toBe(false);
   });
+
+  it('builds pending tab views with metadata and fallback label', () => {
+    const model = createInitialCoreModel();
+    const views = buildTabViews(
+      [
+        { kind: 'pending', id: 1 },
+        { kind: 'pending', id: 2 }
+      ],
+      { kind: 'pending', id: 1 },
+      model,
+      {},
+      {},
+      { 1: { label: 'Setup auth', agent: 'claude', working: true } }
+    );
+    expect(views[0]).toEqual({
+      key: 'pending-1',
+      kind: 'pending',
+      id: 1,
+      label: 'Setup auth',
+      active: true,
+      agent: 'claude',
+      working: true
+    });
+    expect(views[1]).toEqual({
+      key: 'pending-2',
+      kind: 'pending',
+      id: 2,
+      label: 'Workspace baru',
+      active: false,
+      agent: undefined,
+      working: true
+    });
+  });
 });

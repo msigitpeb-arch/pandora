@@ -1,6 +1,6 @@
 import type { PageId } from '$lib/stores/coreLogic';
 
-export type RailId = Exclude<PageId, 'worker' | 'shell'>;
+export type RailId = Exclude<PageId, 'worker' | 'shell' | 'pending'>;
 
 export interface IconDef {
   paths: string[];
