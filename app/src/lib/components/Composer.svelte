@@ -33,6 +33,7 @@
     onOpenAttach: () => void;
     onPickSwitchAgent: (targetAgent: string) => void;
     onSelectOtherAgent?: (pending: PendingAgentSwitch) => void;
+    onConfirmSwitchAgent?: (pending: PendingAgentSwitch) => void;
     onCancelSwitch?: () => void;
     onRefreshAgents?: () => void;
     onSend: (text: string) => Promise<void>;
@@ -51,6 +52,7 @@
     onOpenAttach,
     onPickSwitchAgent,
     onSelectOtherAgent,
+    onConfirmSwitchAgent,
     onCancelSwitch,
     onRefreshAgents,
     onSend
@@ -137,6 +139,7 @@
         {pendingSwitch}
         onSelectSameAgent={(m, eff) => sessionChat.onSetModel(m, eff)}
         onSelectOtherAgent={(p) => onSelectOtherAgent?.(p)}
+        {onConfirmSwitchAgent}
         {onCancelSwitch}
         {onRefreshAgents}
         onClose={() => (modelMenuOpen = false)}

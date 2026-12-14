@@ -1,13 +1,22 @@
 <script lang="ts">
-  import { RefreshCw, Search } from '@lucide/svelte';
+  import { RefreshCw, Search, X } from '@lucide/svelte';
+  import { pickerSearchPlaceholder } from '$lib/stores/agentPickerLogic';
 
   interface Props {
     query: string;
+    activeAgentName?: string;
     inputEl?: HTMLInputElement;
     onRefreshAgents?: () => void;
   }
 
-  let { query = $bindable(''), inputEl = $bindable(), onRefreshAgents }: Props = $props();
+  let {
+    query = $bindable(''),
+    activeAgentName,
+    inputEl = $bindable(),
+    onRefreshAgents
+  }: Props = $props();
+
+  const placeholder = $derived(pickerSearchPlaceholder(query, activeAgentName));
 </script>
 
 <div class="search-row">
@@ -19,13 +28,26 @@
     bind:value={query}
     type="text"
     class="search-in"
-    placeholder="Cari semua agent dan model…"
-    aria-label="Cari semua agent dan model"
+    {placeholder}
+    aria-label={placeholder}
   />
+  {#if query.length > 0}
+    <button
+      type="button"
+      class="icon-btn"
+      aria-label="Hapus pencarian"
+      onclick={() => {
+        query = '';
+        inputEl?.focus();
+      }}
+    >
+      <X size={14} strokeWidth={1.75} aria-hidden="true" />
+    </button>
+  {/if}
   {#if onRefreshAgents}
     <button
       type="button"
-      class="refresh-btn"
+      class="icon-btn"
       aria-label="Muat ulang daftar agent"
       onclick={onRefreshAgents}
     >
@@ -60,16 +82,17 @@
     outline: none;
     box-shadow: none;
   }
-  .refresh-btn {
-    width: 28px;
-    height: 28px;
+  .icon-btn {
+    width: 24px;
+    height: 24px;
     border-radius: var(--radius-sm);
     color: var(--muted);
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
   }
-  .refresh-btn:hover {
+  .icon-btn:hover {
     background: var(--hover);
     color: var(--text);
   }

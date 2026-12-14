@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialCoreModel } from './coreLogic';
 import {
+  applyTabOrder,
   buildTabViews,
   closeTabInList,
+  filterAgentsForMenu,
+  filterTabViews,
+  loadTabOrder,
   openTabInList,
+  reorderTabs,
   resolveWorkerStatus,
+  saveTabOrder,
+  tabOrderStorageKey,
   type TabRef
 } from './tabLogic';
 
@@ -163,5 +170,84 @@ describe('tabLogic', () => {
       agent: undefined,
       working: true
     });
+  });
+
+  it('reorders tabs, persists per window, and applies saved order', () => {
+    const tabs: TabRef[] = [
+      { kind: 'orch', id: 1 },
+      { kind: 'orch', id: 2 },
+      { kind: 'shell', id: 10 }
+    ];
+    const reordered = reorderTabs(tabs, 0, 2);
+    expect(reordered).toEqual([
+      { kind: 'orch', id: 2 },
+      { kind: 'shell', id: 10 },
+      { kind: 'orch', id: 1 }
+    ]);
+    expect(reorderTabs(tabs, -1, 1)).toBe(tabs);
+
+    const store = new Map<string, string>();
+    const mockStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      }
+    };
+    const key = tabOrderStorageKey('win-2');
+    saveTabOrder(mockStorage, key, reordered);
+    const saved = loadTabOrder(mockStorage, key);
+    expect(saved).toEqual(['orch-2', 'shell-10', 'orch-1']);
+
+    const withNew = [...tabs, { kind: 'worker' as const, id: 99 }];
+    expect(applyTabOrder(withNew, saved)).toEqual([
+      { kind: 'orch', id: 2 },
+      { kind: 'shell', id: 10 },
+      { kind: 'orch', id: 1 },
+      { kind: 'worker', id: 99 }
+    ]);
+  });
+
+  it('marks blocked orchestrator as asking and filters tabs and agents', () => {
+    const model = createInitialCoreModel();
+    model.orchestrators = [
+      {
+        id: 1,
+        project_id: 1,
+        number: 1,
+        slug: null,
+        title: 'Fix auth bug',
+        agent: 'claude',
+        worktree_path: null,
+        branch: null,
+        pane_id: null,
+        created_at: 1
+      }
+    ];
+    const views = buildTabViews([{ kind: 'orch', id: 1 }], null, model, {}, { 1: 'blocked' });
+    expect(views[0].asking).toBe(true);
+    expect(views[0].working).toBe(false);
+
+    expect(filterTabViews(views, 'auth')).toHaveLength(1);
+    expect(filterTabViews(views, 'missing')).toHaveLength(0);
+
+    const agents = [
+      {
+        id: 'agy',
+        name: 'Antigravity',
+        verified: true,
+        installed: true,
+        version: '1.0',
+        matches: true
+      },
+      {
+        id: 'codex',
+        name: 'Codex',
+        verified: true,
+        installed: false,
+        version: null,
+        matches: false
+      }
+    ];
+    expect(filterAgentsForMenu(agents, 'codex').map((a) => a.id)).toEqual(['codex']);
   });
 });

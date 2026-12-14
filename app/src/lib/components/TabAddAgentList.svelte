@@ -1,7 +1,5 @@
 <script lang="ts">
-  import { ChevronRight } from '@lucide/svelte';
   import AgentIcon from '$lib/components/AgentIcon.svelte';
-  import { pop } from '$lib/motion/transitions';
   import type { AgentInfo } from '$lib/stores/coreLogic';
   import { canUseChat } from '$lib/stores/nameLogic';
   import { AGENT_DISPLAY_NAMES } from '$lib/stores/sidebarLogic';
@@ -12,56 +10,30 @@
   }
 
   let { agents, onPick }: Props = $props();
-  let openSubId = $state<string | null>(null);
 </script>
 
 <div class="agent-list">
   {#each agents as ag (ag.id)}
+    {@const name = AGENT_DISPLAY_NAMES[ag.id] ?? ag.name}
     {@const chatOk = canUseChat(ag).allowed}
-    <div class="agent-wrap" role="none" onmouseenter={() => (openSubId = ag.id)}>
-      <button
-        type="button"
-        role="menuitem"
-        class="item"
-        aria-haspopup="menu"
-        aria-expanded={openSubId === ag.id}
-        onclick={() => (openSubId = openSubId === ag.id ? null : ag.id)}
-      >
-        <AgentIcon agent={ag.id} size={16} />
-        <span class="item-label">{AGENT_DISPLAY_NAMES[ag.id] ?? ag.name}</span>
-        <span class="chev" aria-hidden="true">
-          <ChevronRight size={14} strokeWidth={1.75} />
-        </span>
+    {#if !ag.installed}
+      <button type="button" role="menuitem" class="item disabled" disabled>
+        <AgentIcon agent={ag.id} size={15} />
+        <span class="item-label">{name}</span>
+        <span class="uninstalled">Belum terpasang</span>
       </button>
-
-      {#if openSubId === ag.id}
-        <div
-          class="submenu"
-          role="menu"
-          aria-label="Mode {ag.name}"
-          transition:pop={{ side: 'left' }}
-        >
-          {#if chatOk}
-            <button
-              type="button"
-              role="menuitem"
-              class="item"
-              onclick={() => onPick(ag.id, 'chat')}
-            >
-              Chat
-            </button>
-          {/if}
-          <button
-            type="button"
-            role="menuitem"
-            class="item"
-            onclick={() => onPick(ag.id, 'terminal')}
-          >
-            Terminal
-          </button>
-        </div>
+    {:else}
+      {#if chatOk}
+        <button type="button" role="menuitem" class="item" onclick={() => onPick(ag.id, 'chat')}>
+          <AgentIcon agent={ag.id} size={15} />
+          <span class="item-label">Mulai chat dengan {name}</span>
+        </button>
       {/if}
-    </div>
+      <button type="button" role="menuitem" class="item" onclick={() => onPick(ag.id, 'terminal')}>
+        <AgentIcon agent={ag.id} size={15} />
+        <span class="item-label">Jalankan {name} di terminal baru</span>
+      </button>
+    {/if}
   {/each}
 </div>
 
@@ -70,19 +42,17 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-  }
-
-  .agent-wrap {
-    position: relative;
+    max-height: 240px;
+    overflow: auto;
   }
 
   .item {
     width: 100%;
-    min-height: 32px;
-    padding: 6px 10px;
+    min-height: 30px;
+    padding: 5px 10px;
     border-radius: var(--radius-sm);
     color: var(--text);
-    font-size: 13px;
+    font-size: 12.5px;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -90,30 +60,28 @@
     transition: background 100ms;
   }
 
-  .item:hover {
+  .item:hover:not(:disabled) {
     background: var(--hover);
     color: var(--text);
   }
 
+  .item.disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    color: var(--muted);
+  }
+
   .item-label {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .chev {
+  .uninstalled {
+    font-size: 11px;
     color: var(--faint);
-    font-size: 15px;
-  }
-
-  .submenu {
-    position: absolute;
-    left: calc(100% + 4px);
-    top: 0;
-    min-width: 140px;
-    padding: 4px;
-    background: #242424;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-popover);
-    z-index: 31;
+    flex: none;
   }
 </style>

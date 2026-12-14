@@ -7,7 +7,10 @@ import {
   formatPillParts,
   fullEffortLabel,
   normalizeEffortOptions,
-  shortEffortLabel
+  pickerSearchPlaceholder,
+  shortEffortLabel,
+  shouldShowModelId,
+  splitVisibleModels
 } from './agentPickerLogic';
 
 const sampleAgents: AgentInfo[] = [
@@ -150,5 +153,28 @@ describe('agentPickerLogic', () => {
       { id: 'medium', name: 'Medium' },
       { id: 'xhigh', name: 'Extra high' }
     ]);
+  });
+
+  it('splits visible models at 6 and computes search placeholder', () => {
+    const models = Array.from({ length: 9 }, (_, i) => ({ id: `m-${i}`, name: `Model ${i}` }));
+    const collapsed = splitVisibleModels(models, false);
+    expect(collapsed.visible).toHaveLength(6);
+    expect(collapsed.hiddenCount).toBe(3);
+
+    const expanded = splitVisibleModels(models, true);
+    expect(expanded.visible).toHaveLength(9);
+    expect(expanded.hiddenCount).toBe(0);
+
+    expect(pickerSearchPlaceholder('', 'Antigravity')).toBe('Cari model Antigravity…');
+    expect(pickerSearchPlaceholder('pro', 'Antigravity')).toBe('Cari semua agent dan model…');
+    expect(pickerSearchPlaceholder('', undefined)).toBe('Cari semua agent dan model…');
+  });
+
+  it('hides secondary model id when normalized id matches normalized name', () => {
+    expect(shouldShowModelId({ id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen' })).toBe(false);
+    expect(shouldShowModelId({ id: 'claude-3-5-sonnet', name: 'Claude 3.5 Sonnet' })).toBe(false);
+    expect(shouldShowModelId({ id: 'gpt_4o', name: 'GPT 4o' })).toBe(false);
+    expect(shouldShowModelId({ id: 'claude-opus-4-6', name: 'Opus 4.6' })).toBe(true);
+    expect(shouldShowModelId({ id: 'default', name: 'Bawaan CLI' })).toBe(true);
   });
 });

@@ -131,10 +131,9 @@
   onPick={handlePickTab}
   onClose={(ref) =>
     ref.kind === 'pending' ? pendingOrchStore.closePending(ref.id) : coreStore.closeTab(ref)}
-  onNewTab={onOpenNewOrch}
+  onReorder={(from, to) => coreStore.reorderOpenTabs(from, to)}
   onNewOrchForAgent={(agentId, mode) => void handleNewOrchForAgent(agentId, mode)}
   onNewShell={() => void coreStore.spawnShellTab()}
-  onOpenSettings={() => coreStore.setPage('settings')}
   onOpenAgents={() => coreStore.setPage('agents')}
   onToggleTerm={() => coreStore.toggleOrchTerm()}
 />

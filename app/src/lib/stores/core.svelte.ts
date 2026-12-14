@@ -2,7 +2,8 @@ import * as ipc from '$lib/ipc/client';
 import type { DiscoveredWorktreeGroup } from '$lib/ipc/types';
 import type { RendererPreference } from '$lib/terminal/renderer';
 import * as logic from './coreLogic';
-import { closeTabInList, openTabInList, type TabRef } from './tabLogic';
+import { openTabInList, type TabRef } from './tabLogic';
+import { closeTabAction, openTabWithOrder, reorderAndSaveTabs } from './tabOrder.svelte';
 import { notifyOsIfBlurred } from './homeLogic';
 import * as prefs from './corePrefs';
 import * as actions from './coreActions';
@@ -104,7 +105,7 @@ class CoreStore {
     if (orch) this.activeProjectId = orch.project_id;
     this.activeOrchId = orchId;
     this.activeWorkerId = null;
-    this.openTabs = openTabInList(this.openTabs, { kind: 'orch', id: orchId });
+    this.openTabs = openTabWithOrder(this.openTabs, { kind: 'orch', id: orchId });
     this.page = 'chat';
   }
 
@@ -116,34 +117,23 @@ class CoreStore {
       if (orch) this.activeProjectId = orch.project_id;
     }
     this.activeWorkerId = workerId;
-    this.openTabs = openTabInList(this.openTabs, { kind: 'worker', id: workerId });
+    this.openTabs = openTabWithOrder(this.openTabs, { kind: 'worker', id: workerId });
     this.page = 'worker';
   }
 
   openShell(paneId: number) {
     this.activeShellPaneId = paneId;
     this.activeWorkerId = null;
-    this.openTabs = openTabInList(this.openTabs, { kind: 'shell', id: paneId });
+    this.openTabs = openTabWithOrder(this.openTabs, { kind: 'shell', id: paneId });
     this.page = 'shell';
   }
 
-  closeTab(ref: TabRef, activeOverride?: TabRef | null) {
-    const active = activeOverride !== undefined ? activeOverride : this.activeTab;
-    const res = closeTabInList(this.openTabs, ref, active);
-    this.openTabs = res.tabs;
-    if (ref.kind === 'shell') {
-      const { [ref.id]: _, ...rest } = this.shellOrchByPane;
-      this.shellOrchByPane = rest;
-      void actions.killPane(ref.id).catch(() => {});
-    }
-    const next = res.nextActive;
-    if (next?.kind === 'orch') this.openOrchestrator(next.id);
-    else if (next?.kind === 'worker') this.openWorker(next.id);
-    else if (next?.kind === 'pending') this.onOpenPending?.(next.id);
-    else if (next) this.openShell(next.id);
-    else if (this.activeOrchId != null) this.openOrchestrator(this.activeOrchId);
-    else this.page = 'home';
+  reorderOpenTabs(fromIndex: number, toIndex: number) {
+    this.openTabs = reorderAndSaveTabs(this.openTabs, fromIndex, toIndex);
   }
+
+  closeTab = (ref: TabRef, activeOverride?: TabRef | null) =>
+    closeTabAction(this, ref, activeOverride);
 
   toggleOrchTerm() {
     this.showOrchTerm = !this.showOrchTerm;
