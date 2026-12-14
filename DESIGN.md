@@ -4,42 +4,47 @@ Gaya visual Pandora. Diturunkan dari tampilan MIRA v2 ("switch v2"): hangat, ham
 
 ## 1. Prinsip
 
-- **Monokrom hangat.** Hampir semua UI memakai abu-abu hangat. Aksen adalah off-white yang sama dengan teks.
-- **Oranye hanya di logo.** Tidak pernah di tombol, badge, teks, atau latar.
-- **Warna status redup dan pastel**, selalu bersama label teks. Warna tidak boleh jadi satu-satunya penanda.
-- **Jawaban agent sebagai teks biasa**, pertanyaan user sebagai gelembung.
-- **Tanpa kaca dan blur**, tanpa gradien di UI, bayangan hanya untuk popover dan toast.
-- **Tenang.** Transisi 150–200 ms, dimatikan saat `prefers-reduced-motion`.
-- Desktop app, mode gelap dulu. Mode terang belum didefinisikan.
+Sejak 14 Des 2026 tampilan dan alur Pandora mengikuti Orca (keputusan user), diukur dari rekaman layar dan pengamatan app Orca yang berjalan, tanpa membaca source-nya. Detail per alur dan animasi ada di `docs/plan/spek-orca-ui.md`.
+
+- **Abu-abu netral, aksen biru.** UI memakai abu-abu netral gelap. Biru hanya untuk tombol utama, ring fokus, toggle aktif, dan slider.
+- **Jawaban agent sebagai teks biasa**, pertanyaan user sebagai gelembung di kanan.
+- **Warna status selalu bersama label teks.**
+- **Tanpa gradien dan blur.** Bayangan hanya untuk popover, dialog, dan toast.
+- **Gerak cepat dan halus:** 100–200 ms, dimatikan saat `prefers-reduced-motion`.
+- Nama dan logo Orca tidak dipakai. Logo Pandora tetap.
 
 ## 2. Token warna
 
 ```css
 :root {
-  --bg: #0a0a09;          /* kanvas utama, area chat */
-  --side: #0e0e0d;        /* icon rail, sidebar, panel kanan, status bar, terminal */
-  --raised: #171716;      /* kartu, composer, input, popover */
-  --hover: #1f1f1d;       /* hover, item aktif, gelembung user */
-  --line: #262521;        /* garis pemisah */
-  --line-strong: #33322d; /* border kontrol, border hover */
+  --side: #181818;        /* icon rail, sidebar, panel kanan, bar tab, status bar */
+  --bg: #1f1f1f;          /* beranda, dialog, terminal */
+  --pane: #272727;        /* area tengah workspace: thread chat */
+  --raised: #2e2e2e;      /* composer, blok output tool, popover, input di thread */
+  --field: #272727;       /* input dan select di dialog */
+  --hover: #333333;       /* hover, baris terpilih, gelembung user, tab aktif */
+  --line: #2e2e2e;        /* garis pemisah */
+  --line-strong: #3a3a3a; /* border kontrol, border composer */
 
-  --text: #edebe5;        /* teks utama */
-  --text-body: #d4d2cb;   /* isi jawaban agent, output terminal */
-  --muted: #a3a199;       /* teks pendukung */
-  --faint: #858379;       /* meta, waktu, placeholder */
+  --text: #ececec;        /* teks utama, judul */
+  --text-body: #d9d9d9;   /* isi jawaban agent */
+  --muted: #9b9b9b;       /* "Worked for", teks pendukung */
+  --faint: #767676;       /* meta, waktu, placeholder, label grup */
 
-  --accent: #edebe5;      /* tombol utama: isi off-white */
-  --accent-hover: #ffffff;
-  --accent-ink: #121211;  /* teks di atas aksen */
+  --accent: #0b7dcd;      /* tombol utama, toggle aktif, slider */
+  --accent-hover: #1a8ad9;
+  --accent-ink: #ffffff;
+  --focus: #2b8be0;       /* ring fokus 2px */
 
-  --amber: #e2c98f;       /* Needs you, izin, peringatan */
-  --amber-bg: #2a2519;
+  --scrim: rgba(0, 0, 0, 0.62);
+  --amber: #e2c98f;       /* Needs you, izin */
+  --amber-bg: #2c2618;
   --amber-line: #4a4128;
-  --red: #e8a898;         /* error, gagal, hapus */
+  --red: #e8a898;
+  --green: #8fcf8a;       /* exit 0, Done, toast sukses */
   --diff-add: #a7d3a1;
   --diff-del: #e8a898;
-
-  --brand-orange: #ff6b2c; /* logo saja */
+  --brand-orange: #ff6b2c; /* logo Pandora saja */
 }
 ```
 
@@ -47,69 +52,62 @@ Gaya visual Pandora. Diturunkan dari tampilan MIRA v2 ("switch v2"): hangat, ham
 
 | Status | Titik | Label |
 |---|---|---|
-| Ready | `#858379` | Ready |
-| On going | `#a8c0e0` | On going (titik berkedip pelan saat live) |
+| Ready | `#767676` | Ready |
+| On going | spinner kuning `#e0b341` 12px di tab dan sidebar | On going |
 | Needs you | `#e2c98f` | Badge amber: latar `--amber-bg`, teks `--amber` |
-| Review | `#c3b4e6` | Badge: latar `#24212e`, teks `#c3b4e6` |
-| Done | `#a7d3a1` | Done, judul jadi `--faint` |
-| Gagal | `#e8a898` | Gagal |
-
-Badge memakai tint gelap dari warnanya sendiri, tidak pernah isi penuh.
+| Review | `#c3b4e6` | Review |
+| Done | `--green` | Done |
+| Gagal | `--red` | Gagal |
 
 ## 3. Tipografi
 
-- **Sans:** Geist 400/500/600. **Mono:** Geist Mono 400/500 (Google Fonts, dibundel lokal di app, tanpa CDN).
-- Body 14px / 1.5. Isi jawaban agent dan composer 15px / 1.7, warna `--text-body`.
-- Judul halaman 20–28px, 600, `letter-spacing: -0.025em`. Judul panel 15px 600.
-- Meta (waktu, nama model, ID task, path, diff, bahasa kode) memakai mono 11–12px.
-- Terminal: Geist Mono 12.5–13px / 1.6.
+- **Sans:** Geist 400/500/600 (dibundel lokal). **Mono:** Geist Mono 400/500.
+- Body, jawaban agent, gelembung user, composer: 14px / 1.55. Jawaban `--text-body`.
+- Judul dialog 18px 600. Subjudul dialog 14px `--muted`. Label field 13px `--muted`, tambahan "[Optional]" `--faint`.
+- Label grup kapital ("OTHER WAYS TO ADD" → "CARA LAIN") 11px 600 `--faint`, tracking 0.04em.
+- "Worked for 4s", "Working for 6s", waktu pesan, meta composer: 13px `--muted`/`--faint`.
+- Mono: branch, path, perintah dan output tool, kode: 12.5–13px.
 
 ## 4. Bentuk dan jarak
 
-- Radius: kecil 8px (input kecil, chip kotak), sedang 14px (popover, kartu kanban), besar 20px (composer). Kartu panel 16px. Tombol dan pill 999px.
-- Gelembung user: `18px 18px 6px 18px`, latar `--hover`, maks 560px.
-- Jarak memakai kelipatan 4: 4, 8, 12, 16, 22, 28.
-- Bayangan: popover `0 18px 40px rgba(0,0,0,.45)`, toast `0 10px 28px rgba(0,0,0,.45)`. Fokus: `0 0 0 3px rgba(237,235,229,.1)`.
-- Garis 1px `--line`. Kontrol memakai `--line-strong`.
+- Radius: 6px (chip, kbd, tombol kecil), 8px (input, select, baris list, blok output), 10px (dialog, popover, toast), 14px (gelembung user, composer). Tombol bulat (kirim) 50%.
+- Gelembung user: radius 14px semua sudut, latar `--hover`, padding 10×16, maks 70% lebar kolom.
+- Jarak kelipatan 4. Antara gelembung user dan "Worked for": 28px. Antara jawaban dan baris aksi: 6px. Antar turn: 32px.
+- Bayangan: popover/dialog `0 16px 40px rgba(0,0,0,.5)`, toast `0 8px 24px rgba(0,0,0,.45)`.
+- Fokus: border `--focus` 1px + ring `0 0 0 1px var(--focus)` (total tampak 2px).
 
 ## 5. Layout app
 
 | Area | Ukuran | Latar |
 |---|---|---|
-| Icon rail | 48px | `--side` |
-| Sidebar project | 280px | `--side` |
-| Bar tab | 44px | `--bg` dengan garis bawah |
-| Area tengah | fleksibel, kolom baca 720px | `--bg` |
-| Panel kanan | 300px | `--side` |
-| Status bar | 26px | `--side` |
+| Icon rail | 40px | `--side` |
+| Sidebar project | 320px | `--side` |
+| Bar tab | 36px | `--side`, tab aktif `--hover` radius 6px |
+| Area tengah | fleksibel, kolom thread `min(736px, 100% - 48px)` | `--pane` (beranda `--bg`) |
+| Panel kanan (file tree) | 340px | `--side` |
+| Status bar | 24px | `--side` |
 
-- Item nav aktif: latar `--hover` dan garis kiri 3px `--accent`.
-- Ikon: garis (gaya Lucide), 18px, `stroke-width: 1.7`, ujung bulat, tanpa isi.
+- Ikon: garis (Lucide), 16px di toolbar dan list, `stroke-width: 1.75`.
+- Panel tengah punya sudut kiri atas 8px dan garis `--line` terhadap sidebar.
 
 ## 6. Komponen
 
-- **Tombol:** tinggi 32–36px, pill. Utama: isi `--accent`, teks `--accent-ink`, hover putih. Sekunder: transparan dengan border `--line-strong`. Ghost: tanpa border, hover `--hover`. Bahaya: teks `--red`, border tint merah.
-- **Input:** latar `--bg`, border `--line-strong`, radius 10px, padding 10×14.
-- **Composer:** hanya di tampilan chat orchestrator. Lebar `min(760px, 100% - 32px)`, radius 20px, latar `--raised`. Tombol alat 32px, tombol agent (`Claude Code ▾`) untuk ganti agent orchestrator. Tombol kirim lingkaran 34px off-white dengan panah gelap. Di bawahnya baris meta mono: id orchestrator · agent, worktree.
-- **Thread chat:** kolom 720px, jarak antarpesan 22–28px. Jawaban agent teks polos tanpa gelembung. Kartu tool: mono 12px, border `--line`, radius 8px. Aksi pesan (salin, ulang) 32px, muncul saat hover.
-- **Bar izin:** latar `--amber-bg`, border `--amber-line`, teks `--amber`. Tombol Izinkan: isi amber, teks `--accent-ink`. Tolak: sekunder.
-- **Kartu workspace (sidebar):** radius 12px, padding 10px. Baris 1: judul, badge status, umur (mono). Baris 2: tanda agent dan nama agent (mono 11.5px).
-- **Kanban:** kolom latar `--side`, border `--line`, radius 16px. Kartu latar `--raised`, radius 14px, padding 12px. Baris terakhir output dalam mono `--faint`.
-- **Tab segmen:** pill. Yang terpilih dibalik: latar `--text`, teks `--bg`.
-- **Terminal:** polos seperti terminal asli. Mengisi seluruh area tengah tanpa kartu, border, atau radius, latar `--bg`, mono 13px, teks `--text-body`. Input langsung di baris prompt `>` di bawahnya (Enter kirim), tanpa composer. Di atasnya hanya strip 36px berisi nama, agent, status, dan pill Needs you bila perlu.
-- **Keadaan kosong:** judul dithering di atas medan titik, satu kalimat, lalu 2–4 chip saran tinggi 44px.
-- **Popover:** 280px, radius 14px, latar `--raised`, bayangan popover.
+- **Tombol:** tinggi 32px, radius 6px. Utama: isi `--accent`, teks putih 600, boleh membawa `kbd` "Ctrl ↵" (latar putih 20%, radius 4px). Sekunder: latar `--field`, border `--line-strong`. Ghost: tanpa border, hover `--hover`.
+- **Input/select dialog:** tinggi 36px, latar `--field`, border `--line-strong`, radius 8px, padding 0 12px, ikon 16px di kiri. Select dengan chevron di kanan.
+- **Toggle:** 28×16, off `#444`, on `--accent`, knob putih.
+- **Composer:** lebar sama dengan kolom thread, radius 14px, latar `--raised`, border `--line-strong`, tinggi minimum 96px. Placeholder "Tanya apa saja, @ untuk file, / untuk perintah". Baris bawah: kiri `+` (lampiran) dan ikon perisai (izin), kanan pill agent+model ("ikon agent **Gemini 4 Hydrogen** Med ▾"), ring konteks 18px, mic, tombol kirim bulat 32px latar `#404040` ikon panah atas; saat agent bekerja berubah jadi kotak stop putih. Di bawah composer baris meta 13px `--faint`: worktree ("cek versi · Worktree"), branch mono. **Tanpa pemilih akun.**
+- **Thread chat:** lihat spek. Gelembung user kanan; jawaban agent kiri teks polos; baris aksi di bawah jawaban selalu terlihat: salin, balas, fork, naik ke pesan user, jam.
+- **Blok tool:** baris ringkas ikon terminal + "Running 1 command `cmd`" (`--muted`), di bawahnya menjorok 16px dengan garis kiri `--line`: judul perintah + `exit 0` di kanan + chevron; output mono dalam kotak `--raised` radius 8px, maks 240px lalu scroll.
+- **Pemisah ganti agent:** garis tipis `--line` penuh, di tengahnya "ikon Antigravity → ikon Claude" 13px (agent lama `--muted`, agent baru `--text` 600).
+- **Bar izin:** latar `--amber-bg`, border `--amber-line`, teks `--amber`. Izinkan = tombol amber, Tolak = sekunder.
+- **Dialog:** lebar 512px (Add project) dan 520px (Create worktree), latar `--bg`/`#202020`, border `--line-strong`, radius 10px, padding 24px, scrim `--scrim`. Tombol tutup X 16px di kanan atas.
+- **Popover picker agent/model:** lihat spek. Latar `#242424`, border `--line-strong`, radius 10px, bayangan popover.
+- **Toast:** kanan bawah, 400px, latar `#242424`, border `--line-strong`, radius 10px, ikon centang lingkaran, judul 14px 600, isi 13px `--muted`, tombol X bulat di pojok kanan atas.
+- **Baris sidebar:** project 32px (avatar 18px, nama 14px 600; saat hover muncul chevron, `…`, `+`). Worktree 36px, radius 8px, nama 14px, ikon rumah untuk `main`, umur ("now", "5m") 12px `--faint` di kanan; terpilih latar `--hover`.
 
 ## 6a. Latar titik dan judul dithering
 
-Diambil dari tampilan MIRA v2. Monokrom: titik off-white di atas `--bg`, tanpa oranye.
-
-- **Medan titik:** hanya di empty state chat orchestrator (saat thread masih kosong). Begitu ada pesan/item, thread memakai latar polos `--bg`. Tidak pernah di terminal (worker atau tampilan terminal orchestrator) dan tidak di halaman lain. `<canvas>` di belakang area tengah, `pointer-events: none`. Konten di atasnya (`z-index` lebih tinggi). Bar tab memakai `rgba(10,10,9,.86)` supaya titik tidak mengganggu.
-  - Grid 6px, titik 1.6px, warna `rgba(237,235,229,.2–.54)`.
-  - Kepadatan dari value noise dua skala (≈210px dan ≈70px) plus sedikit acak, lalu matriks Bayer 4×4. Hasilnya gumpalan titik dengan area kosong di antaranya.
-  - Digambar ulang saat ukuran berubah (`ResizeObserver`), statis selain itu.
-- **Judul dithering:** hanya untuk judul besar di Beranda dan keadaan kosong orchestrator (Beranda tanpa medan titik). Teks Geist 700 dengan tracking rapat digambar ke canvas lalu disampel per 3px jadi titik 2.6px. Selalu ada `<h1>` asli yang tersembunyi secara visual untuk pembaca layar.
-- Kartu, terminal, dan panel tetap punya latar padat, jadi teks isi tidak pernah di atas titik.
+Dihapus sejak tampilan mengikuti Orca. Area tengah memakai latar polos. Empty state chat: ikon chat 32px dalam kotak `--raised` radius 8px, "Mulai chat dengan <agent>" 14px 600, satu kalimat `--muted` di bawahnya.
 
 ## 6b. Sidebar bisa diperkecil
 
@@ -135,8 +133,8 @@ Perilakunya mengikuti search di Orca (dari pengamatan tampilan, bukan kode), gay
 - **Sidebar:** dikelompokkan per orchestrator. Baris orchestrator (judul fitur, `O1 · claude · orchestrator`), lalu worker-nya menjorok 24px. Tombol dashed "+ Orchestrator baru" di atas daftar, tepat di bawah baris branch project; di sidebar kecil berupa tombol `+` 36px di bawah garis pemisah. Terminal worker hanya tampil di sidebar.
 - **Buka/tutup per orchestrator:** chevron 24px di kiri baris orchestrator (`aria-expanded`, label "Tutup terminal O1" / "Buka terminal O1"), berputar -90° saat tertutup. Tertutup menyembunyikan semua worker orchestrator itu, juga di sidebar kecil, dan meta baris berubah jadi `O1 · claude · 2 terminal`. Judul orchestrator menjorok 32px, worker 44px.
 - **Beranda, Workspace aktif:** hanya workspace (orchestrator dan project), bukan terminal worker. Meta baris: `O1 · claude · 2 terminal · 1j`.
-- **Orchestrator baru:** dialog 540px (gaya sama dengan panel Lompat ke): pilihan agent sebagai pill, worktree yang akan dibuat, "Login: Dikelola CLI". Tombol `+` di bar tab juga membuka dialog ini.
-- **Ganti agent:** tombol agent di composer membuka popover berisi agent lain. Kalau chat masih kosong, langsung ganti. Kalau sudah ada isi, tampil kartu konfirmasi (latar `--raised`, bukan amber): agent lama menulis `.pandora/handoff.md`, agent baru dimulai di terminal baru di worktree yang sama dan membacanya, chat lama disimpan sebagai riwayat, worker tidak dihentikan. Semua lewat CLI resmi, tanpa token.
+- **Orchestrator baru:** dialog "Buat workspace" (Ctrl N) sesuai `docs/plan/spek-orca-ui.md` bagian 3.
+- **Ganti agent (mode chat):** dari picker model di composer, berlaku untuk pesan berikutnya ("Pindah ke Claude untuk pesan berikutnya"). Thread tetap satu, diberi pemisah "Antigravity → Claude", dan riwayat chat dikirim ke agent baru sebagai konteks di pesan pertamanya. Mode terminal tetap memakai handoff `.pandora/handoff.md`. Semua lewat CLI resmi, tanpa token.
 - **Workflow:** satu board per project. Kartu memberi label orchestrator (`O1`) di pojok kanan baris agent. Segmen filter "Semua / O1 · claude / O2 · agy" di samping tombol Task baru.
 - Label pesan agent di chat memakai agent yang menulisnya, jadi riwayat sebelum dan sesudah ganti agent tetap jelas.
 
@@ -149,8 +147,8 @@ Perilakunya mengikuti search di Orca (dari pengamatan tampilan, bukan kode), gay
 
 ## 8. Yang dihindari
 
-- Oranye atau warna terang di kontrol.
+- Oranye di kontrol (oranye hanya logo Pandora).
 - Gradien, kaca, blur, glow.
 - Kartu dengan border kiri tebal berwarna, kecuali bar izin dan item nav aktif.
 - Emoji di UI.
-- Logo, ikon, atau warna khas Orca dan herdr.
+- Nama dan logo Orca atau herdr.
