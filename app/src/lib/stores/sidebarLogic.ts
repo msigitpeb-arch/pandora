@@ -1,3 +1,4 @@
+import type { SessionState } from '$lib/ipc/types';
 import type { CoreModel, Orchestrator, TaskItem, WorkerRecord } from './coreLogic';
 
 export const AGENT_DISPLAY_NAMES: Record<string, string> = {
@@ -104,7 +105,17 @@ function workerDotAndBadge(
   };
 }
 
-function orchDotColor(orch: Orchestrator, paneStates: Record<number, string>): string {
+function orchDotColor(
+  orch: Orchestrator,
+  paneStates: Record<number, string>,
+  sessionStates?: Record<number, SessionState>
+): string {
+  if (orch.open_in === 'chat') {
+    const st = sessionStates?.[orch.id] ?? 'idle';
+    if (st === 'blocked') return 'var(--amber)';
+    if (st === 'working' || st === 'starting') return 'var(--status-ongoing)';
+    return 'var(--status-ready)';
+  }
   if (orch.pane_id == null) return 'var(--status-ready)';
   const st = paneStates[orch.pane_id];
   if (st === 'blocked') return 'var(--amber)';
@@ -117,7 +128,8 @@ export function buildSidebarRows(
   projectId: number | null,
   folded: Record<number, boolean>,
   active: { page: string; orchId: number | null; workerId: number | null },
-  nowUnix = Math.floor(Date.now() / 1000)
+  nowUnix = Math.floor(Date.now() / 1000),
+  sessionStates?: Record<number, SessionState>
 ): { full: SidebarRow[]; mini: SidebarRow[] } {
   if (projectId == null) return { full: [], mini: [] };
   const orchs = model.orchestrators.filter((o) => o.project_id === projectId);
@@ -137,7 +149,7 @@ export function buildSidebarRows(
       title: orchTitle,
       meta: `O${o.number} · ${o.agent} · ${metaSuffix}`,
       age: formatRelativeAge(o.created_at, nowUnix),
-      dotColor: orchDotColor(o, model.paneStates),
+      dotColor: orchDotColor(o, model.paneStates, sessionStates),
       badgeLabel: null,
       badgeVariant: null,
       active: active.page === 'chat' && active.orchId === o.id,

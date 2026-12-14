@@ -5,6 +5,7 @@ import { closeTabInList, openTabInList, type TabRef } from './tabLogic';
 import { notifyOsIfBlurred } from './homeLogic';
 import * as prefs from './corePrefs';
 import * as actions from './coreActions';
+import { sessionStore } from './session.svelte';
 
 class CoreStore {
   model = $state<logic.CoreModel>(logic.createInitialCoreModel());
@@ -24,7 +25,7 @@ class CoreStore {
   private initialized = false;
 
   get summary() {
-    return logic.computeWorkerSummary(this.model);
+    return logic.computeWorkerSummary(this.model, sessionStore.stateByOrch);
   }
 
   get hasAlert() {

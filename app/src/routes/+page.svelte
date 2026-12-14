@@ -18,6 +18,7 @@
   import { chatStore } from '$lib/stores/chat.svelte';
   import { coreStore } from '$lib/stores/core.svelte';
   import type { PageId } from '$lib/stores/coreLogic';
+  import { sessionStore } from '$lib/stores/session.svelte';
   import { buildSidebarRows, type SidebarRow } from '$lib/stores/sidebarLogic';
 
   const pageMeta: Record<PageId, { title: string; subtitle: string }> = {
@@ -43,11 +44,18 @@
   );
   const showSidebar = $derived(coreStore.page === 'home' || workPage);
   const sidebarRows = $derived(
-    buildSidebarRows(coreStore.model, coreStore.activeProject?.id ?? null, coreStore.folded, {
-      page: coreStore.page,
-      orchId: coreStore.activeOrchId,
-      workerId: coreStore.activeWorkerId
-    })
+    buildSidebarRows(
+      coreStore.model,
+      coreStore.activeProject?.id ?? null,
+      coreStore.folded,
+      {
+        page: coreStore.page,
+        orchId: coreStore.activeOrchId,
+        workerId: coreStore.activeWorkerId
+      },
+      undefined,
+      sessionStore.stateByOrch
+    )
   );
 
   $effect(() => {
@@ -67,6 +75,7 @@
   onMount(() => {
     void coreStore.init();
     chatStore.init();
+    sessionStore.init();
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -76,6 +85,7 @@
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
+      sessionStore.destroy();
       chatStore.destroy();
       coreStore.destroy();
     };
