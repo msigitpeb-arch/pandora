@@ -1,4 +1,21 @@
 export type AddProjectMode = 'local' | 'clone' | 'create';
+export type AddProjectView = 'cards' | AddProjectMode;
+
+export function addProjectTitle(view: AddProjectView): string {
+  if (view === 'clone') return 'Clone dari URL';
+  if (view === 'create') return 'Project baru';
+  if (view === 'local') return 'Folder lokal';
+  return 'Tambah project';
+}
+
+export function folderBasename(p: string): string {
+  return (
+    p
+      .replace(/[\\/]+$/, '')
+      .split(/[\\/]/)
+      .pop() || p
+  );
+}
 
 export function validateAddProject(
   mode: AddProjectMode,

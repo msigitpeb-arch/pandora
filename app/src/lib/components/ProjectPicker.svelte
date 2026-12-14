@@ -1,18 +1,15 @@
 <script lang="ts">
   import type { ProjectInfo } from '$lib/stores/coreLogic';
+  import { projectAvatarColor } from '$lib/stores/sidebarLogic';
 
   interface Props {
     projects: ProjectInfo[];
     selectedProjectValue: string;
     newPath: string;
     newName: string;
-    branches: string[];
-    selectedBranch: string;
-    loadingBranches: boolean;
     onSelectProject: (val: string) => void;
     onChangeNewPath: (val: string) => void;
     onChangeNewName: (val: string) => void;
-    onSelectBranch: (val: string) => void;
   }
 
   let {
@@ -20,30 +17,39 @@
     selectedProjectValue,
     newPath,
     newName,
-    branches,
-    selectedBranch,
-    loadingBranches,
     onSelectProject,
     onChangeNewPath,
-    onChangeNewName,
-    onSelectBranch
+    onChangeNewName
   }: Props = $props();
 
   const isNew = $derived(selectedProjectValue === '__new__');
+  const activeProj = $derived(projects.find((p) => String(p.id) === selectedProjectValue) ?? null);
 </script>
 
 <div class="pandora-field">
   <label for="new-ws-project">Project</label>
-  <select
-    id="new-ws-project"
-    value={selectedProjectValue}
-    onchange={(e) => onSelectProject((e.currentTarget as HTMLSelectElement).value)}
-  >
-    {#each projects as proj (proj.id)}
-      <option value={String(proj.id)}>{proj.name}</option>
-    {/each}
-    <option value="__new__">+ Tambah project…</option>
-  </select>
+  <div class="proj-select-wrap" title={activeProj ? `${activeProj.name} · ${activeProj.path}` : ''}>
+    {#if activeProj}
+      <span
+        class="proj-avatar"
+        style:background={projectAvatarColor(activeProj.name)}
+        aria-hidden="true"
+      >
+        {activeProj.name.slice(0, 1).toUpperCase()}
+      </span>
+    {/if}
+    <select
+      id="new-ws-project"
+      class:has-avatar={Boolean(activeProj)}
+      value={selectedProjectValue}
+      onchange={(e) => onSelectProject((e.currentTarget as HTMLSelectElement).value)}
+    >
+      {#each projects as proj (proj.id)}
+        <option value={String(proj.id)}>{proj.name}</option>
+      {/each}
+      <option value="__new__">+ Tambah project…</option>
+    </select>
+  </div>
 </div>
 
 {#if isNew}
@@ -70,22 +76,35 @@
   </div>
 {/if}
 
-<div class="pandora-field">
-  <label for="new-ws-branch">Branch dari</label>
-  {#if isNew}
-    <select id="new-ws-branch" disabled>
-      <option value="">branch default</option>
-    </select>
-  {:else}
-    <select
-      id="new-ws-branch"
-      value={selectedBranch}
-      disabled={loadingBranches}
-      onchange={(e) => onSelectBranch((e.currentTarget as HTMLSelectElement).value)}
-    >
-      {#each branches as br (br)}
-        <option value={br}>{br}</option>
-      {/each}
-    </select>
-  {/if}
-</div>
+<style>
+  .proj-select-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .proj-avatar {
+    position: absolute;
+    left: 12px;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    color: var(--text);
+    font-size: 10.5px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+
+  select {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+  }
+
+  select.has-avatar {
+    padding-left: 38px;
+  }
+</style>

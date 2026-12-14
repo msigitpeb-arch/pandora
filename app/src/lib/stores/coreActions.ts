@@ -114,6 +114,7 @@ export interface CreateOrchOptions {
   openIn?: 'chat' | 'terminal';
   model?: string;
   effort?: string;
+  titleAuto?: boolean;
 }
 
 export async function createOrchestrator(
@@ -132,6 +133,7 @@ export async function createOrchestrator(
     start: false,
     open_in: openIn
   };
+  if (opts.titleAuto) payload.title_auto = true;
   if (opts.model?.trim()) payload.model = opts.model.trim();
   if (opts.effort?.trim()) payload.effort = opts.effort.trim();
   const orch = await coreCall<Orchestrator>('orch.create', payload);
@@ -197,5 +199,35 @@ export async function loadDiscoveredWorktrees(
 ): Promise<DiscoveredWorktreesResponse> {
   return coreCall<DiscoveredWorktreesResponse>('project.discovered_worktrees', {
     project_id: projectId
+  });
+}
+
+export async function removeProject(projectId: number): Promise<void> {
+  await coreCall('project.remove', { id: projectId });
+}
+
+export async function loadShowDiscoveredSetting(
+  projectId: number
+): Promise<'hidden' | 'shown' | null> {
+  if (!hasTauriRuntime()) return null;
+  try {
+    const res = await coreCall<{ value: unknown }>('setting.get', {
+      key: `project.${projectId}.show_discovered`
+    });
+    if (res.value === 'hidden' || res.value === 'shown') return res.value;
+  } catch {
+    // Setting not set yet
+  }
+  return null;
+}
+
+export async function saveShowDiscoveredSetting(
+  projectId: number,
+  value: 'hidden' | 'shown'
+): Promise<void> {
+  if (!hasTauriRuntime()) return;
+  await coreCall('setting.set', {
+    key: `project.${projectId}.show_discovered`,
+    value
   });
 }

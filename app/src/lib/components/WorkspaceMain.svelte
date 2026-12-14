@@ -10,15 +10,15 @@
   import { chatStore } from '$lib/stores/chat.svelte';
   import { chatModeFor } from '$lib/stores/chatLogic';
   import { coreStore } from '$lib/stores/core.svelte';
+  import { generateWorkspaceName } from '$lib/stores/nameLogic';
   import { sessionStore } from '$lib/stores/session.svelte';
   import { buildTabViews, type TabRef } from '$lib/stores/tabLogic';
 
   interface Props {
     onOpenNewOrch: () => void;
-    onOpenDiff: () => void;
   }
 
-  let { onOpenNewOrch, onOpenDiff }: Props = $props();
+  let { onOpenNewOrch }: Props = $props();
   let attachOpen = $state(false);
 
   const activeOrch = $derived(coreStore.activeOrch);
@@ -95,6 +95,17 @@
     await chatStore.executeSwitch(pending.orchId, pending.fromAgent, pending.toAgent);
     await coreStore.refreshSnapshot();
   }
+  async function handleNewOrchForAgent(agentId: string, openIn: 'chat' | 'terminal') {
+    const proj = coreStore.activeProject;
+    if (!proj) {
+      onOpenNewOrch();
+      return;
+    }
+    await coreStore.createOrchestrator(proj.id, agentId, generateWorkspaceName(), {
+      openIn,
+      titleAuto: true
+    });
+  }
 </script>
 
 <TabBar
@@ -106,11 +117,14 @@
   showOrchTerm={coreStore.showOrchTerm}
   canNewTab={true}
   hasActiveOrch={Boolean(activeOrch)}
+  agents={coreStore.model.agents}
   onPick={handlePickTab}
   onClose={(ref) => coreStore.closeTab(ref)}
   onNewTab={onOpenNewOrch}
+  onNewOrchForAgent={(agentId, mode) => void handleNewOrchForAgent(agentId, mode)}
   onNewShell={() => void coreStore.spawnShellTab()}
-  {onOpenDiff}
+  onOpenSettings={() => coreStore.setPage('settings')}
+  onOpenAgents={() => coreStore.setPage('agents')}
   onToggleTerm={() => coreStore.toggleOrchTerm()}
 />
 

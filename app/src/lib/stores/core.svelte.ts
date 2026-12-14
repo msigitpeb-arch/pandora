@@ -1,12 +1,27 @@
 import * as ipc from '$lib/ipc/client';
+import type { DiscoveredWorktreeGroup } from '$lib/ipc/types';
 import type { RendererPreference } from '$lib/terminal/renderer';
 import * as logic from './coreLogic';
 import { closeTabInList, openTabInList, type TabRef } from './tabLogic';
 import { notifyOsIfBlurred } from './homeLogic';
 import * as prefs from './corePrefs';
 import * as actions from './coreActions';
+import {
+  persistSidebarLayout,
+  syncAgentPrefs,
+  syncBypassSettings,
+  syncSidebarLayout,
+  updateAgentChatAck,
+  updateAgentOpenIn
+} from './coreAgentActions';
+import {
+  loadDiscoveredForProject,
+  runProjectAdd,
+  runProjectRemove,
+  updateShowDiscovered
+} from './coreProjectActions';
+import type { ShowDiscoveredSetting } from './discoveredWorktreesLogic';
 import { sessionStore } from './session.svelte';
-import { applyChatAckChange, validateOpenInSetting } from './settingsLogic';
 
 class CoreStore {
   model = $state<logic.CoreModel>(logic.createInitialCoreModel());
@@ -24,6 +39,8 @@ class CoreStore {
   bypassByAgent = $state<Record<string, boolean>>({});
   openInByAgent = $state<Record<string, 'chat' | 'terminal'>>({});
   defaultAgent = $state<string | null>(null);
+  discoveredByProject = $state<Record<number, DiscoveredWorktreeGroup[]>>({});
+  showDiscoveredByProject = $state<Record<number, ShowDiscoveredSetting>>({});
   private unlisten: (() => void) | null = null;
   private initialized = false;
 
@@ -77,6 +94,7 @@ class CoreStore {
     this.activeOrchId = firstOrch?.id ?? null;
     this.activeWorkerId = null;
     void this.saveSidebarLayout();
+    void this.loadProjectDiscovered(projectId);
   }
 
   openOrchestrator(orchId: number) {
@@ -180,8 +198,11 @@ class CoreStore {
     this.model = { ...this.model, connection: 'connecting', error: '' };
     await this.runConnection(() => ipc.coreConnect());
     if (this.model.connection !== 'connected') return;
-    await Promise.all([this.loadSidebarLayout(), this.loadRendererSetting()]);
-    await Promise.all([this.loadBypassSettings(), this.loadAgentPrefs()]);
+    await Promise.all([
+      this.loadSidebarLayout(),
+      this.loadRendererSetting(),
+      this.loadAgentPrefs()
+    ]);
   }
 
   async refreshSnapshot() {
@@ -189,6 +210,9 @@ class CoreStore {
     this.model = { ...this.model, ...snap };
     if (this.activeProjectId == null && snap.projects.length > 0) {
       this.activeProjectId = snap.projects[0].id;
+    }
+    if (this.activeProjectId != null) {
+      void this.loadProjectDiscovered(this.activeProjectId);
     }
     if (this.activeOrchId == null && snap.orchestrators.length > 0) {
       const match = snap.orchestrators.find((o) => o.project_id === this.activeProjectId);
@@ -202,90 +226,46 @@ class CoreStore {
     if (pref) this.rendererPref = pref;
   }
 
-  async loadBypassSettings() {
-    const map = await prefs.loadBypassSettings(this.model.agents);
-    if (map) this.bypassByAgent = map;
-  }
+  loadBypassSettings = () => syncBypassSettings(this);
 
   async setAgentBypass(agentId: string, enabled: boolean) {
     this.bypassByAgent = { ...this.bypassByAgent, [agentId]: enabled };
     await prefs.setAgentBypass(agentId, enabled);
   }
 
-  async loadAgentPrefs() {
-    const [openInMap, defAgent] = await Promise.all([
-      prefs.loadOpenInSettings(this.model.agents),
-      prefs.loadDefaultAgentSetting()
-    ]);
-    if (openInMap) this.openInByAgent = openInMap;
-    this.defaultAgent = defAgent;
-  }
+  loadAgentPrefs = () => syncAgentPrefs(this);
 
-  async setAgentOpenIn(agentId: string, mode: 'chat' | 'terminal') {
-    const agent = this.model.agents.find((a) => a.id === agentId);
-    const check = validateOpenInSetting(agent, mode);
-    if (!check.ok) throw new Error(check.reason ?? 'Mode chat tidak tersedia.');
-    this.openInByAgent = { ...this.openInByAgent, [agentId]: check.value };
-    await prefs.setAgentOpenIn(agentId, check.value);
-  }
+  setAgentOpenIn = (agentId: string, mode: 'chat' | 'terminal') =>
+    updateAgentOpenIn(this, agentId, mode);
 
-  async setAgentChatAck(agentId: string, enabled: boolean) {
-    const transition = applyChatAckChange(enabled, this.openInByAgent[agentId]);
-    this.model = {
-      ...this.model,
-      agents: this.model.agents.map((a) =>
-        a.id === agentId && a.chat ? { ...a, chat: { ...a.chat, ack: enabled } } : a
-      )
-    };
-    await prefs.setAgentChatAck(agentId, enabled);
-    if (!enabled && this.openInByAgent[agentId] === 'chat') {
-      this.openInByAgent = { ...this.openInByAgent, [agentId]: transition.openIn };
-      await prefs.setAgentOpenIn(agentId, transition.openIn);
-    }
-    if (ipc.hasTauriRuntime()) await this.refreshSnapshot();
-  }
+  setAgentChatAck = (agentId: string, enabled: boolean) =>
+    updateAgentChatAck(this, agentId, enabled);
 
   async setDefaultAgent(agentId: string) {
     this.defaultAgent = agentId || null;
     await prefs.setDefaultAgent(agentId);
   }
 
-  async loadSidebarLayout() {
-    const data = await prefs.loadSidebarLayout();
-    if (!data) return;
-    if (typeof data.sideMini === 'boolean') this.sideMini = data.sideMini;
-    if (data.folded && typeof data.folded === 'object') this.folded = data.folded;
-    if (typeof data.activeProjectId === 'number') this.activeProjectId = data.activeProjectId;
-  }
+  loadSidebarLayout = () => syncSidebarLayout(this);
 
-  async saveSidebarLayout() {
-    await prefs.saveSidebarLayout({
-      sideMini: this.sideMini,
-      folded: this.folded,
-      activeProjectId: this.activeProjectId
-    });
-  }
+  saveSidebarLayout = () => persistSidebarLayout(this);
 
-  async addProject(path: string, name?: string): Promise<logic.ProjectInfo> {
-    const project = await actions.addProject(path, name);
-    await this.refreshSnapshot();
-    this.selectProject(project.id);
-    return project;
-  }
+  addProject = (path: string, name?: string) =>
+    runProjectAdd(this, () => actions.addProject(path, name));
 
-  async cloneProject(url: string, parentDir: string, name?: string): Promise<logic.ProjectInfo> {
-    const project = await actions.cloneProject(url, parentDir, name);
-    await this.refreshSnapshot();
-    this.selectProject(project.id);
-    return project;
-  }
+  cloneProject = (url: string, parentDir: string, name?: string) =>
+    runProjectAdd(this, () => actions.cloneProject(url, parentDir, name));
 
-  async createProject(parentDir: string, name: string): Promise<logic.ProjectInfo> {
-    const project = await actions.createProject(parentDir, name);
-    await this.refreshSnapshot();
-    this.selectProject(project.id);
-    return project;
-  }
+  createProject = (parentDir: string, name: string) =>
+    runProjectAdd(this, () => actions.createProject(parentDir, name));
+
+  removeProject = (projectId: number) => runProjectRemove(this, projectId);
+
+  loadProjectDiscovered = (projectId: number, force = false) =>
+    loadDiscoveredForProject(this, projectId, force);
+
+  setShowDiscovered = (projectId: number, value: 'hidden' | 'shown') =>
+    updateShowDiscovered(this, projectId, value);
 
   async createOrchestrator(
     projectId: number,

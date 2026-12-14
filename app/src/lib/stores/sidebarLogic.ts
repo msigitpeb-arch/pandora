@@ -23,6 +23,22 @@ export interface SidebarRow {
   done: boolean;
   folded: boolean;
   childCount: number;
+  isMain: boolean;
+  working: boolean;
+}
+
+const AVATAR_PALETTE = ['#3b5f8a', '#5b528c', '#3d7068', '#7a5c3e', '#6f4c6e', '#4b6b50'];
+
+export function projectAvatarColor(name: string): string {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = (hash * 31 + name.charCodeAt(i)) | 0;
+  }
+  return AVATAR_PALETTE[Math.abs(hash) % AVATAR_PALETTE.length];
+}
+
+export function isMainBranch(branch: string | null | undefined): boolean {
+  return branch === 'main' || branch === 'master';
 }
 
 export function formatRelativeAge(
@@ -140,8 +156,9 @@ export function buildSidebarRows(
   for (const o of orchs) {
     const kids = model.workers.filter((w) => w.orchestrator_id === o.id);
     const isShut = Boolean(folded[o.id]);
-    const orchTitle = o.slug?.replace(/-/g, ' ') || `Orchestrator ${o.number}`;
+    const orchTitle = o.title?.trim() || o.slug?.replace(/-/g, ' ') || `Orchestrator ${o.number}`;
     const metaSuffix = isShut && kids.length > 0 ? `${kids.length} terminal` : 'orchestrator';
+    const dotColor = orchDotColor(o, model.paneStates, sessionStates);
     const orchRow: SidebarRow = {
       kind: 'orch',
       id: o.id,
@@ -149,13 +166,15 @@ export function buildSidebarRows(
       title: orchTitle,
       meta: `O${o.number} · ${o.agent} · ${metaSuffix}`,
       age: formatRelativeAge(o.created_at, nowUnix),
-      dotColor: orchDotColor(o, model.paneStates, sessionStates),
+      dotColor,
       badgeLabel: null,
       badgeVariant: null,
       active: active.page === 'chat' && active.orchId === o.id,
       done: false,
       folded: isShut,
-      childCount: kids.length
+      childCount: kids.length,
+      isMain: isMainBranch(o.branch),
+      working: dotColor === 'var(--status-ongoing)'
     };
     full.push(orchRow);
     mini.push(orchRow);
@@ -181,7 +200,9 @@ export function buildSidebarRows(
           active: active.page === 'worker' && active.workerId === w.id,
           done: visual.done,
           folded: false,
-          childCount: 0
+          childCount: 0,
+          isMain: false,
+          working: visual.dotColor === 'var(--status-ongoing)'
         };
         full.push(wRow);
         mini.push(wRow);
