@@ -9,6 +9,7 @@
 
   interface Props {
     orch: Orchestrator | null;
+    canCreateOrch?: boolean;
     messages: RawChatMessage[];
     archives: ArchivedSession[];
     mode: 'transcript' | 'terminal';
@@ -18,12 +19,14 @@
     onAllow: () => void;
     onDeny: () => void;
     onOpenTerminal: () => void;
+    onOpenNewOrch?: () => void;
     onConfirmSwitch: () => void;
     onCancelSwitch: () => void;
   }
 
   let {
     orch,
+    canCreateOrch = false,
     messages,
     archives,
     mode,
@@ -33,6 +36,7 @@
     onAllow,
     onDeny,
     onOpenTerminal,
+    onOpenNewOrch,
     onConfirmSwitch,
     onCancelSwitch
   }: Props = $props();
@@ -55,7 +59,7 @@
       <button type="button" class="pandora-btn-sec" onclick={onOpenTerminal}>Lihat terminal</button>
     </div>
   {:else}
-    <ChatEmpty disabled={!orch} onPickSuggestion={onSend} />
+    <ChatEmpty disabled={!orch} {canCreateOrch} onPickSuggestion={onSend} {onOpenNewOrch} />
   {/if}
 {:else}
   <div class="thread">
