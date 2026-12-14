@@ -1,40 +1,14 @@
-import {
-  coreCall,
-  coreConnect,
-  coreRestart,
-  hasTauriRuntime,
-  subscribeCoreEvents,
-  type CoreEvent
-} from '$lib/ipc/client';
+import * as ipc from '$lib/ipc/client';
 import type { RendererPreference } from '$lib/terminal/renderer';
-import {
-  applyCoreEvent,
-  computeWorkerSummary,
-  createInitialCoreModel,
-  hasUnreadAlerts,
-  type AgentInfo,
-  type CoreModel,
-  type NotificationItem,
-  type Orchestrator,
-  type PageId,
-  type PaneInfo,
-  type ProjectInfo,
-  type TaskItem,
-  type WorkerRecord
-} from './coreLogic';
+import * as logic from './coreLogic';
 import { closeTabInList, openTabInList, type TabRef } from './tabLogic';
 import { notifyOsIfBlurred } from './homeLogic';
-import { bypassSettingKey, loadBypassMap, mergeAgentList } from './settingsLogic';
-
-interface SidebarLayout {
-  sideMini?: boolean;
-  folded?: Record<number, boolean>;
-  activeProjectId?: number | null;
-}
+import * as prefs from './corePrefs';
+import * as actions from './coreActions';
 
 class CoreStore {
-  model = $state<CoreModel>(createInitialCoreModel());
-  page = $state<PageId>('home');
+  model = $state<logic.CoreModel>(logic.createInitialCoreModel());
+  page = $state<logic.PageId>('home');
   activeProjectId = $state<number | null>(null);
   activeOrchId = $state<number | null>(null);
   activeWorkerId = $state<number | null>(null);
@@ -48,11 +22,11 @@ class CoreStore {
   private initialized = false;
 
   get summary() {
-    return computeWorkerSummary(this.model);
+    return logic.computeWorkerSummary(this.model);
   }
 
   get hasAlert() {
-    return hasUnreadAlerts(this.model);
+    return logic.hasUnreadAlerts(this.model);
   }
 
   get activeProject() {
@@ -81,7 +55,7 @@ class CoreStore {
     return null;
   }
 
-  setPage(next: PageId) {
+  setPage(next: logic.PageId) {
     this.page = next;
     if (next === 'chat' && this.activeOrchId != null) {
       this.openTabs = openTabInList(this.openTabs, { kind: 'orch', id: this.activeOrchId });
@@ -151,11 +125,11 @@ class CoreStore {
   async init() {
     if (this.initialized) return;
     this.initialized = true;
-    if (!hasTauriRuntime()) {
+    if (!ipc.hasTauriRuntime()) {
       this.model = { ...this.model, connection: 'disconnected', error: 'Mode pratinjau browser' };
       return;
     }
-    this.unlisten = await subscribeCoreEvents((ev) => this.handleEvent(ev));
+    this.unlisten = await ipc.subscribeCoreEvents((ev) => this.handleEvent(ev));
     await this.connectAndSync();
   }
 
@@ -168,7 +142,7 @@ class CoreStore {
   async connectAndSync() {
     this.model = { ...this.model, connection: 'connecting', error: '' };
     try {
-      const status = await coreConnect();
+      const status = await ipc.coreConnect();
       this.model = { ...this.model, connection: 'connected', status, error: '' };
       await Promise.all([
         this.refreshSnapshot(),
@@ -186,150 +160,86 @@ class CoreStore {
   }
 
   async refreshSnapshot() {
-    const [projects, panes, agents, notifications] = await Promise.all([
-      coreCall<ProjectInfo[]>('project.list'),
-      coreCall<PaneInfo[]>('pane.list'),
-      coreCall<AgentInfo[]>('agent.list'),
-      coreCall<NotificationItem[]>('notification.list', { unread_only: false, limit: 100 })
-    ]);
-    const orchGroups = await Promise.all(
-      projects.map((p) => coreCall<Orchestrator[]>('orch.list', { project_id: p.id }))
-    );
-    const orchestrators = orchGroups.flat();
-    const [taskGroups, workerGroups] = await Promise.all([
-      Promise.all(
-        orchestrators.map((o) => coreCall<TaskItem[]>('task.list', { orchestrator_id: o.id }))
-      ),
-      Promise.all(
-        orchestrators.map((o) => coreCall<WorkerRecord[]>('worker.list', { orchestrator_id: o.id }))
-      )
-    ]);
-    this.model = {
-      ...this.model,
-      projects,
-      orchestrators,
-      tasks: taskGroups.flat(),
-      workers: workerGroups.flat(),
-      panes,
-      notifications,
-      agents
-    };
-    if (this.activeProjectId == null && projects.length > 0) this.activeProjectId = projects[0].id;
-    if (this.activeOrchId == null && orchestrators.length > 0) {
-      const match = orchestrators.find((o) => o.project_id === this.activeProjectId);
-      this.activeOrchId = (match ?? orchestrators[0]).id;
+    const snap = await actions.fetchSnapshot();
+    this.model = { ...this.model, ...snap };
+    if (this.activeProjectId == null && snap.projects.length > 0) {
+      this.activeProjectId = snap.projects[0].id;
+    }
+    if (this.activeOrchId == null && snap.orchestrators.length > 0) {
+      const match = snap.orchestrators.find((o) => o.project_id === this.activeProjectId);
+      this.activeOrchId = (match ?? snap.orchestrators[0]).id;
       this.openTabs = openTabInList(this.openTabs, { kind: 'orch', id: this.activeOrchId });
     }
   }
 
   async loadRendererSetting() {
-    if (!hasTauriRuntime()) return;
-    try {
-      const res = await coreCall<{ value: unknown }>('setting.get', { key: 'terminal.renderer' });
-      if (res.value === 'webgl' || res.value === 'dom' || res.value === 'auto') {
-        this.rendererPref = res.value;
-      }
-    } catch {
-      // Keep default renderer preference
-    }
+    const pref = await prefs.loadRendererSetting();
+    if (pref) this.rendererPref = pref;
   }
 
   async loadBypassSettings() {
-    if (!hasTauriRuntime()) return;
-    const ids = mergeAgentList(this.model.agents).map((a) => a.id);
-    this.bypassByAgent = await loadBypassMap(ids);
+    const map = await prefs.loadBypassSettings(this.model.agents);
+    if (map) this.bypassByAgent = map;
   }
 
   async setAgentBypass(agentId: string, enabled: boolean) {
     this.bypassByAgent = { ...this.bypassByAgent, [agentId]: enabled };
-    if (!hasTauriRuntime()) return;
-    await coreCall('setting.set', { key: bypassSettingKey(agentId), value: enabled });
+    await prefs.setAgentBypass(agentId, enabled);
   }
 
   async loadSidebarLayout() {
-    if (!hasTauriRuntime()) return;
-    try {
-      const res = await coreCall<{ data: SidebarLayout | null }>('layout.get', { name: 'sidebar' });
-      if (!res.data) return;
-      if (typeof res.data.sideMini === 'boolean') this.sideMini = res.data.sideMini;
-      if (res.data.folded && typeof res.data.folded === 'object') this.folded = res.data.folded;
-      if (typeof res.data.activeProjectId === 'number') {
-        this.activeProjectId = res.data.activeProjectId;
-      }
-    } catch {
-      // Layout defaults stay active
-    }
+    const data = await prefs.loadSidebarLayout();
+    if (!data) return;
+    if (typeof data.sideMini === 'boolean') this.sideMini = data.sideMini;
+    if (data.folded && typeof data.folded === 'object') this.folded = data.folded;
+    if (typeof data.activeProjectId === 'number') this.activeProjectId = data.activeProjectId;
   }
 
   async saveSidebarLayout() {
-    if (!hasTauriRuntime()) return;
-    try {
-      await coreCall('layout.set', {
-        name: 'sidebar',
-        data: {
-          sideMini: this.sideMini,
-          folded: this.folded,
-          activeProjectId: this.activeProjectId
-        }
-      });
-    } catch {
-      // Best-effort persistence
-    }
+    await prefs.saveSidebarLayout({
+      sideMini: this.sideMini,
+      folded: this.folded,
+      activeProjectId: this.activeProjectId
+    });
   }
 
-  async addProject(path: string, name?: string): Promise<ProjectInfo> {
-    const project = await coreCall<ProjectInfo>('project.add', {
-      path,
-      name: name?.trim() ? name.trim() : null
-    });
+  async addProject(path: string, name?: string): Promise<logic.ProjectInfo> {
+    const project = await actions.addProject(path, name);
     await this.refreshSnapshot();
     this.selectProject(project.id);
     return project;
   }
 
-  async createOrchestrator(projectId: number, agent: string, title: string): Promise<Orchestrator> {
-    const orch = await coreCall<Orchestrator>('orch.create', {
-      project_id: projectId,
-      agent,
-      title,
-      start: false
-    });
-    const agentInfo = this.model.agents.find((a) => a.id === agent);
-    if (agentInfo?.installed) {
-      try {
-        await coreCall('orch.start', { orchestrator_id: orch.id });
-      } catch {
-        // Keep created worktree even if agent fails to launch
-      }
-    }
+  async createOrchestrator(
+    projectId: number,
+    agent: string,
+    title: string
+  ): Promise<logic.Orchestrator> {
+    const installed = Boolean(this.model.agents.find((a) => a.id === agent)?.installed);
+    const orch = await actions.createOrchestrator(projectId, agent, title, installed);
     await this.refreshSnapshot();
     this.openOrchestrator(orch.id);
     return orch;
   }
 
   async startOrchPane(orchId: number) {
-    await coreCall('orch.start', { orchestrator_id: orchId });
+    await actions.startOrchPane(orchId);
     await this.refreshSnapshot();
   }
 
   async createTask(orchestratorId: number, title: string, spec: string, agent: string | null) {
-    const task = await coreCall<TaskItem>('task.create', {
-      orchestrator_id: orchestratorId,
-      title,
-      spec,
-      agent
-    });
+    const task = await actions.createTask(orchestratorId, title, spec, agent);
     await this.refreshSnapshot();
     return task;
   }
 
   async dispatchTask(taskId: number, agent: string | null = null) {
-    await coreCall('task.dispatch', { task_id: taskId, agent });
+    await actions.dispatchTask(taskId, agent);
     await this.refreshSnapshot();
   }
 
   async setTaskStatus(taskId: number, status: string) {
-    await coreCall('task.set_status', { task_id: taskId, status });
+    await actions.setTaskStatus(taskId, status);
     await this.refreshSnapshot();
   }
 
@@ -341,14 +251,13 @@ class CoreStore {
         ids.includes(n.id) ? { ...n, read: true } : n
       )
     };
-    if (!hasTauriRuntime()) return;
-    await coreCall('notification.mark_read', { ids });
+    await actions.markNotificationsRead(ids);
   }
 
   async restartCore() {
     this.model = { ...this.model, connection: 'restarting', error: '' };
     try {
-      const status = await coreRestart();
+      const status = await ipc.coreRestart();
       this.model = {
         ...this.model,
         connection: 'connected',
@@ -367,10 +276,10 @@ class CoreStore {
     }
   }
 
-  private handleEvent(ev: CoreEvent) {
-    this.model = applyCoreEvent(this.model, ev);
+  private handleEvent(ev: ipc.CoreEvent) {
+    this.model = logic.applyCoreEvent(this.model, ev);
     if (ev.topic === 'notification') {
-      const item = ev.data as unknown as NotificationItem;
+      const item = ev.data as unknown as logic.NotificationItem;
       if (item && typeof item.title === 'string') void notifyOsIfBlurred(item);
     }
     if (
