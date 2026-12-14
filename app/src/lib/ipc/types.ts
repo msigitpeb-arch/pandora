@@ -42,7 +42,8 @@ export type SessionItem =
   | { item_id: string; seq: number; kind: 'plan'; entries: PlanEntry[] }
   | { item_id: string; seq: number; kind: 'turn_end'; stop_reason: string; duration_ms: number }
   | { item_id: string; seq: number; kind: 'error'; message: string }
-  | { item_id: string; seq: number; kind: 'exited'; code?: number };
+  | { item_id: string; seq: number; kind: 'exited'; code?: number }
+  | { item_id: string; seq: number; kind: 'agent_switch'; from: string; to: string };
 
 export interface ModelOption {
   id: string;
@@ -60,4 +61,29 @@ export interface SessionHistoryResponse {
 
 export interface SessionSendResponse {
   item_id: string;
+}
+
+export interface SwitchSessionAgentParams {
+  orchestrator_id: number;
+  agent: string;
+  model?: string;
+  effort?: string;
+}
+
+export interface SwitchSessionAgentResponse {
+  ok: boolean;
+}
+
+export interface DiscoveredWorktree {
+  path: string;
+  branch: string;
+}
+
+export interface DiscoveredWorktreeGroup {
+  root: string;
+  worktrees: DiscoveredWorktree[];
+}
+
+export interface DiscoveredWorktreesResponse {
+  groups: DiscoveredWorktreeGroup[];
 }

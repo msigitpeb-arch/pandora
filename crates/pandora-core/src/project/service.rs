@@ -26,7 +26,7 @@ pub struct ProjectBranches {
 }
 
 pub struct ProjectService<'a> {
-    store: &'a Store,
+    pub(super) store: &'a Store,
     data_dir: &'a Path,
 }
 
@@ -221,7 +221,7 @@ impl<'a> ProjectService<'a> {
         repo::diff_summary(&wt)
     }
 
-    fn require_project(&self, id: i64) -> Result<Project, CoreError> {
+    pub(super) fn require_project(&self, id: i64) -> Result<Project, CoreError> {
         self.store
             .get_project(id)?
             .ok_or_else(|| CoreError::Invalid(format!("no such project: {id}")))

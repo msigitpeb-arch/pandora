@@ -20,6 +20,7 @@ export interface Orchestrator {
   project_id: number;
   number: number;
   slug: string | null;
+  title?: string | null;
   agent: string;
   open_in?: 'chat' | 'terminal';
   worktree_path: string | null;
@@ -69,6 +70,7 @@ export interface AgentChatModel {
 export interface AgentChatInfo {
   protocol: 'acp' | 'claude_stream';
   models: AgentChatModel[];
+  effort_values?: AgentChatModel[];
   ack_required: boolean;
   ack: boolean;
 }

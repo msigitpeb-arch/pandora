@@ -9,6 +9,7 @@ const MIGRATIONS: &[(i64, &str)] = &[
     (4, include_str!("migrations/0004_chat_archive.sql")),
     (5, include_str!("migrations/0005_notification.sql")),
     (6, include_str!("migrations/0006_chat_session.sql")),
+    (7, include_str!("migrations/0007_orch_title.sql")),
 ];
 
 pub fn migration_count() -> i64 {

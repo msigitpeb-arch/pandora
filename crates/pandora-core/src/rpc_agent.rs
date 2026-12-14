@@ -9,12 +9,13 @@ use serde_json::json;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
-use crate::agents::{
-    build_args, detect, spec::Protocol, AgentSpec, ChatMode, LaunchOptions, Registry,
-};
+use crate::agents::{build_args, detect, AgentSpec, ChatMode, LaunchOptions, Registry};
 use crate::chat::ChatService;
 use crate::pty::{PtyManager, SpawnSpec};
 use crate::rpc_pane::resolve_spawn_cwd;
+use crate::session::models_cache::{
+    build_agent_chat_info, read_models_cache, AgentChatInfo, ModelsCache,
+};
 use crate::status::{StatusRules, StatusTracker};
 use crate::store::Store;
 use crate::CoreError;
@@ -43,20 +44,6 @@ struct ParsedStartParams {
 #[derive(Deserialize)]
 struct StatusParams {
     pane_id: u64,
-}
-
-#[derive(Serialize)]
-struct AgentChatModel {
-    id: String,
-    name: String,
-}
-
-#[derive(Serialize)]
-struct AgentChatInfo {
-    protocol: Protocol,
-    models: Vec<AgentChatModel>,
-    ack_required: bool,
-    ack: bool,
 }
 
 #[derive(Serialize)]
@@ -98,7 +85,8 @@ async fn handle_list(registry: &Registry, store: &Store, req_id: u64) -> Respons
         .cloned()
         .map(|spec| {
             let ack = read_structured_ack(store, &spec.id);
-            spawn_detect(spec, ack)
+            let cache = read_models_cache(store, &spec.id);
+            spawn_detect(spec, ack, cache)
         })
         .collect();
     let mut items = Vec::with_capacity(handles.len());
@@ -121,7 +109,11 @@ fn read_structured_ack(store: &Store, agent_id: &str) -> bool {
     )
 }
 
-fn spawn_detect(spec: AgentSpec, ack: bool) -> JoinHandle<AgentListItem> {
+fn spawn_detect(
+    spec: AgentSpec,
+    ack: bool,
+    cache: Option<ModelsCache>,
+) -> JoinHandle<AgentListItem> {
     tokio::task::spawn_blocking(move || {
         let det = detect(&spec);
         let structured = spec.structured.is_some();
@@ -131,19 +123,7 @@ fn spawn_detect(spec: AgentSpec, ack: bool) -> JoinHandle<AgentListItem> {
             .as_ref()
             .map(|e| e.values.clone())
             .unwrap_or_default();
-        let chat = spec.structured.as_ref().map(|s| AgentChatInfo {
-            protocol: s.protocol,
-            models: s
-                .models
-                .iter()
-                .map(|m| AgentChatModel {
-                    id: m.id.clone(),
-                    name: m.name.clone(),
-                })
-                .collect(),
-            ack_required: s.protocol == Protocol::ClaudeStream,
-            ack,
-        });
+        let chat = build_agent_chat_info(&spec, ack, cache.as_ref());
         AgentListItem {
             id: spec.id,
             name: spec.name,

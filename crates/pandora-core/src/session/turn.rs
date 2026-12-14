@@ -70,6 +70,20 @@ impl TurnBuffer {
         Ok(item.item_id)
     }
 
+    pub fn push_agent_switch(
+        &mut self,
+        store: &Store,
+        events: &broadcast::Sender<Event>,
+        from: String,
+        to: String,
+    ) -> Result<String, CoreError> {
+        let idx = self.push_item(ItemKind::AgentSwitch { from, to });
+        let item = self.items[idx].clone();
+        persist_item(store, self.orch_id, &item)?;
+        emit_item(events, self.orch_id, &item);
+        Ok(item.item_id)
+    }
+
     pub fn fail_turn(&mut self, store: &Store, events: &broadcast::Sender<Event>, message: String) {
         self.flush_turn(store, events);
         self.apply_simple(store, events, ItemKind::Error { message });

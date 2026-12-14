@@ -4,15 +4,18 @@ mod acp_parse;
 pub mod adapter;
 pub mod claude;
 mod claude_map;
+mod context;
 mod history;
 pub mod item;
 pub mod jsonrpc;
 mod lifecycle;
 mod manager;
+pub(crate) mod models_cache;
 mod paths;
 pub mod process;
 pub mod rpc;
 mod stderr;
+mod switch;
 mod turn;
 mod turn_items;
 

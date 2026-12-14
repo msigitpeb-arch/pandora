@@ -1,0 +1,94 @@
+use serde::{Deserialize, Serialize};
+
+use super::adapter::{ModelOption, SessionCapabilities};
+use crate::agents::spec::Protocol;
+use crate::agents::AgentSpec;
+use crate::store::Store;
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub(crate) struct ModelsCache {
+    pub models: Vec<ModelOption>,
+    pub effort_values: Vec<ModelOption>,
+}
+
+#[derive(Serialize)]
+pub(crate) struct AgentChatInfo {
+    pub protocol: Protocol,
+    pub models: Vec<ModelOption>,
+    pub effort_values: Vec<ModelOption>,
+    pub ack_required: bool,
+    pub ack: bool,
+}
+
+pub(crate) fn save_models_cache(store: &Store, agent_id: &str, caps: &SessionCapabilities) {
+    if caps.models.is_empty() && caps.effort_values.is_empty() {
+        return;
+    }
+    let cache = ModelsCache {
+        models: caps.models.clone(),
+        effort_values: caps.effort_values.clone(),
+    };
+    if let Ok(val) = serde_json::to_value(cache) {
+        let _ = store.set_setting(&format!("agent.{agent_id}.models_cache"), &val);
+    }
+}
+
+pub(crate) fn read_models_cache(store: &Store, agent_id: &str) -> Option<ModelsCache> {
+    let val = store
+        .get_setting(&format!("agent.{agent_id}.models_cache"))
+        .ok()??;
+    serde_json::from_value(val).ok()
+}
+
+pub(crate) fn build_agent_chat_info(
+    spec: &AgentSpec,
+    ack: bool,
+    cache: Option<&ModelsCache>,
+) -> Option<AgentChatInfo> {
+    let s = spec.structured.as_ref()?;
+    let models = if !s.models.is_empty() {
+        s.models
+            .iter()
+            .map(|m| ModelOption {
+                id: m.id.clone(),
+                name: m.name.clone(),
+            })
+            .collect()
+    } else {
+        cache.map(|c| c.models.clone()).unwrap_or_default()
+    };
+    let effort_values = resolve_effort_values(spec, cache);
+    Some(AgentChatInfo {
+        protocol: s.protocol,
+        models,
+        effort_values,
+        ack_required: s.protocol == Protocol::ClaudeStream,
+        ack,
+    })
+}
+
+fn resolve_effort_values(spec: &AgentSpec, cache: Option<&ModelsCache>) -> Vec<ModelOption> {
+    if let Some(cached) = cache.filter(|c| !c.effort_values.is_empty()) {
+        return cached.effort_values.clone();
+    }
+    spec.effort
+        .as_ref()
+        .map(|e| {
+            e.values
+                .iter()
+                .map(|v| ModelOption {
+                    id: v.clone(),
+                    name: capitalize_first(v),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn capitalize_first(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(c) => c.to_uppercase().collect::<String>() + chars.as_str(),
+        None => String::new(),
+    }
+}
