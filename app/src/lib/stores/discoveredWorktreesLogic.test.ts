@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatDiscoveredBannerLabel,
   parseShowDiscoveredSetting,
   shouldShowDiscoveredBanner,
   shouldShowDiscoveredRows,
@@ -50,5 +51,11 @@ describe('discoveredWorktreesLogic', () => {
     expect(shouldShowDiscoveredRows('shown', 0)).toBe(false);
     expect(shouldShowDiscoveredRows('hidden', 2)).toBe(false);
     expect(shouldShowDiscoveredRows(null, 2)).toBe(false);
+  });
+
+  it('formats compact banner labels for hidden and shown states', () => {
+    expect(formatDiscoveredBannerLabel(1, null)).toBe('1 worktree disembunyikan');
+    expect(formatDiscoveredBannerLabel(3, 'hidden')).toBe('3 worktree disembunyikan');
+    expect(formatDiscoveredBannerLabel(2, 'shown')).toBe('2 worktree ditampilkan');
   });
 });

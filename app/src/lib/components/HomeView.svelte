@@ -45,7 +45,9 @@
   <section class="hero">
     <div class="logo-box" aria-hidden="true">P</div>
     <h1>Pandora</h1>
-    <p class="lead">Tambahkan project untuk mulai.</p>
+    <p class="lead">
+      {hasProjects ? 'Pilih workspace atau buat yang baru.' : 'Tambahkan project untuk mulai.'}
+    </p>
 
     <div class="cta">
       <button type="button" class="btn-sec" onclick={onOpenAddProject}>
