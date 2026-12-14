@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TabAddMenu from '$lib/components/TabAddMenu.svelte';
   import type { TabRef, TabView } from '$lib/stores/tabLogic';
 
   interface Props {
@@ -6,9 +7,12 @@
     showTermToggle: boolean;
     showOrchTerm: boolean;
     canNewTab: boolean;
+    hasActiveOrch: boolean;
     onPick: (ref: TabRef) => void;
     onClose: (ref: TabRef) => void;
     onNewTab: () => void;
+    onNewShell: () => void;
+    onOpenDiff: () => void;
     onToggleTerm: () => void;
   }
 
@@ -17,11 +21,32 @@
     showTermToggle,
     showOrchTerm,
     canNewTab,
+    hasActiveOrch,
     onPick,
     onClose,
     onNewTab,
+    onNewShell,
+    onOpenDiff,
     onToggleTerm
   }: Props = $props();
+
+  let menuOpen = $state(false);
+  let addWrap: HTMLDivElement | undefined = $state();
+  let addBtn: HTMLButtonElement | undefined = $state();
+
+  $effect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (addWrap && !addWrap.contains(e.target as Node)) menuOpen = false;
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => window.removeEventListener('pointerdown', onPointerDown);
+  });
+
+  function closeMenu(refocus = false) {
+    menuOpen = false;
+    if (refocus) addBtn?.focus();
+  }
 </script>
 
 <div class="tabbar" role="region" aria-label="Bar tab">
@@ -49,16 +74,29 @@
     {/each}
   </div>
 
-  <button
-    type="button"
-    class="new-tab"
-    aria-label="Workspace baru"
-    title="Workspace baru"
-    disabled={!canNewTab}
-    onclick={onNewTab}
-  >
-    +
-  </button>
+  <div class="add-wrap" bind:this={addWrap}>
+    <button
+      type="button"
+      class="new-tab"
+      aria-label="Menu tambah tab"
+      aria-haspopup="menu"
+      aria-expanded={menuOpen}
+      title="Tambah"
+      disabled={!canNewTab}
+      bind:this={addBtn}
+      onclick={() => (menuOpen = !menuOpen)}
+    >
+      +
+    </button>
+    <TabAddMenu
+      open={menuOpen}
+      {hasActiveOrch}
+      onClose={() => closeMenu(true)}
+      onNewWorkspace={onNewTab}
+      {onNewShell}
+      {onOpenDiff}
+    />
+  </div>
 
   <div class="spacer"></div>
 
@@ -72,7 +110,7 @@
 <style>
   .tabbar {
     position: relative;
-    z-index: 1;
+    z-index: 5;
     height: var(--tabbar-h);
     flex: none;
     display: flex;
@@ -139,6 +177,10 @@
   .new-tab:hover:not(:disabled) {
     background: var(--hover);
     color: var(--text);
+  }
+  .add-wrap {
+    position: relative;
+    flex: none;
   }
   .spacer {
     flex: 1;

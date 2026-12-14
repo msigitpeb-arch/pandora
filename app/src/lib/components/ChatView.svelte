@@ -12,13 +12,11 @@
     canCreateOrch?: boolean;
     messages: RawChatMessage[];
     archives: ArchivedSession[];
-    mode: 'transcript' | 'terminal';
     blockedPrompt: string | null;
     switchPending: SwitchPending | null;
     onSend: (text: string) => void;
     onAllow: () => void;
     onDeny: () => void;
-    onOpenTerminal: () => void;
     onOpenNewOrch?: () => void;
     onConfirmSwitch: () => void;
     onCancelSwitch: () => void;
@@ -29,13 +27,11 @@
     canCreateOrch = false,
     messages,
     archives,
-    mode,
     blockedPrompt,
     switchPending,
     onSend,
     onAllow,
     onDeny,
-    onOpenTerminal,
     onOpenNewOrch,
     onConfirmSwitch,
     onCancelSwitch
@@ -51,16 +47,13 @@
 </script>
 
 {#if !orch || (allItems.length === 0 && !blockedPrompt && !showSwitch)}
-  {#if orch && orch.pane_id != null && mode === 'terminal'}
-    <div class="term-notice">
-      <p>
-        {agentName} memakai tampilan terminal langsung. Klik "Lihat terminal" untuk berinteraksi.
-      </p>
-      <button type="button" class="pandora-btn-sec" onclick={onOpenTerminal}>Lihat terminal</button>
-    </div>
-  {:else}
-    <ChatEmpty disabled={!orch} {canCreateOrch} onPickSuggestion={onSend} {onOpenNewOrch} />
-  {/if}
+  <ChatEmpty
+    disabled={!orch}
+    agentName={orch ? agentName : undefined}
+    {canCreateOrch}
+    onPickSuggestion={onSend}
+    {onOpenNewOrch}
+  />
 {:else}
   <div class="thread">
     <h1 class="visually-hidden">Chat {orch.slug ?? `O${orch.number}`}</h1>
@@ -97,21 +90,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
-  }
-  .term-notice {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-3);
-    color: var(--muted);
-    text-align: center;
-    padding: 24px;
-  }
-  .term-notice p {
-    margin: 0;
-    max-width: 440px;
   }
   .perm-bar {
     display: flex;

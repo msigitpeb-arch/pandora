@@ -7,10 +7,11 @@
   interface Props {
     orch: Orchestrator;
     rendererPref: RendererPreference;
+    showInput?: boolean;
     onStartPane: (orchId: number) => Promise<void>;
   }
 
-  let { orch, rendererPref, onStartPane }: Props = $props();
+  let { orch, rendererPref, showInput = true, onStartPane }: Props = $props();
   let draft = $state('');
   let starting = $state(false);
   let startError = $state('');
@@ -60,18 +61,20 @@
     </div>
   {/if}
 
-  <form class="prompt-row" onsubmit={submitLine}>
-    <span aria-hidden="true">&gt;</span>
-    <label for="pandora-term-o" class="visually-hidden">Input terminal orchestrator</label>
-    <input
-      id="pandora-term-o"
-      bind:value={draft}
-      placeholder="Ketik ke terminal lalu Enter"
-      autocomplete="off"
-      disabled={orch.pane_id == null}
-      onkeydown={handleKeyDown}
-    />
-  </form>
+  {#if showInput}
+    <form class="prompt-row" onsubmit={submitLine}>
+      <span aria-hidden="true">&gt;</span>
+      <label for="pandora-term-o" class="visually-hidden">Input terminal orchestrator</label>
+      <input
+        id="pandora-term-o"
+        bind:value={draft}
+        placeholder="Ketik ke terminal lalu Enter"
+        autocomplete="off"
+        disabled={orch.pane_id == null}
+        onkeydown={handleKeyDown}
+      />
+    </form>
+  {/if}
 </div>
 
 <style>
