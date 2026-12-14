@@ -8,6 +8,7 @@
 
   interface Props {
     menuItems: string[];
+    menuActive?: boolean;
     agentMenuOpen: boolean;
     orchCode: string;
     otherAgents: AgentChoice[];
@@ -15,15 +16,26 @@
     onPickAgent: (agentId: string) => void;
   }
 
-  let { menuItems, agentMenuOpen, orchCode, otherAgents, onPickMenu, onPickAgent }: Props =
-    $props();
+  let {
+    menuItems,
+    menuActive = false,
+    agentMenuOpen,
+    orchCode,
+    otherAgents,
+    onPickMenu,
+    onPickAgent
+  }: Props = $props();
 </script>
 
-{#if menuItems.length > 0}
+{#if menuActive}
   <div class="popover" role="listbox" aria-label="Saran ketik" transition:pop={{ side: 'bottom' }}>
-    {#each menuItems as item (item)}
-      <button type="button" class="pop-item mono" onclick={() => onPickMenu(item)}>{item}</button>
-    {/each}
+    {#if menuItems.length > 0}
+      {#each menuItems as item (item)}
+        <button type="button" class="pop-item mono" onclick={() => onPickMenu(item)}>{item}</button>
+      {/each}
+    {:else}
+      <div class="pop-empty">Tidak ada perintah atau skill yang cocok</div>
+    {/if}
   </div>
 {/if}
 
@@ -76,5 +88,10 @@
   }
   .pop-item:hover {
     background: var(--hover);
+  }
+  .pop-empty {
+    padding: 8px 10px;
+    font-size: 12.5px;
+    color: var(--faint);
   }
 </style>

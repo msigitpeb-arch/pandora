@@ -22,7 +22,9 @@ class SessionStore {
   stateByOrch = $state<Record<number, SessionState>>({});
   metaByOrch = $state<Record<number, SessionMeta>>({});
   pendingSwitchByOrch = $state<Record<number, PendingAgentSwitch | null>>({});
+  stoppingByOrch = $state<Record<number, boolean>>({});
   userStartMsByItemId = $state<Record<string, number>>({});
+  private queuedTextByOrch: Record<number, string> = {};
   private unlisten: (() => void) | null = null;
 
   init() {
@@ -73,6 +75,10 @@ class SessionStore {
 
   async send(orchId: number, text: string) {
     if (!hasTauriRuntime()) return;
+    if (this.stoppingByOrch[orchId]) {
+      this.queuedTextByOrch[orchId] = text;
+      return;
+    }
     const pending = this.pendingSwitchByOrch[orchId];
     if (pending) {
       await this.switchAgent(orchId, pending.agent, pending.model, pending.effort);
@@ -89,7 +95,13 @@ class SessionStore {
 
   async cancel(orchId: number) {
     if (!hasTauriRuntime()) return;
-    await coreCall('session.cancel', { orchestrator_id: orchId });
+    this.stoppingByOrch = { ...this.stoppingByOrch, [orchId]: true };
+    try {
+      await coreCall('session.cancel', { orchestrator_id: orchId });
+    } catch (err) {
+      this.stoppingByOrch = { ...this.stoppingByOrch, [orchId]: false };
+      throw err;
+    }
   }
 
   async answerPermission(orchId: number, requestId: string, optionId?: string) {
@@ -139,6 +151,16 @@ class SessionStore {
       const state = ev.data.state as SessionState | undefined;
       if (!Number.isFinite(orchId) || !state) return;
       this.stateByOrch = { ...this.stateByOrch, [orchId]: state };
+      if (state === 'idle' || state === 'exited') {
+        if (this.stoppingByOrch[orchId]) {
+          this.stoppingByOrch = { ...this.stoppingByOrch, [orchId]: false };
+        }
+        const queued = this.queuedTextByOrch[orchId];
+        if (queued) {
+          delete this.queuedTextByOrch[orchId];
+          void this.send(orchId, queued);
+        }
+      }
     }
   }
 }

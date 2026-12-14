@@ -19,6 +19,7 @@ export type ActivityItem =
 
 export interface SessionChatConfig {
   busy: boolean;
+  stopping?: boolean;
   models: ModelOption[];
   currentModel: string | null;
   effortValues: ModelOption[];
@@ -183,10 +184,12 @@ export function buildSessionChatConfig(
   currentEffort: string | null,
   state: SessionState | undefined,
   onCancel: () => void,
-  onSetModel: (model?: string, effort?: string) => void
+  onSetModel: (model?: string, effort?: string) => void,
+  stopping = false
 ): SessionChatConfig {
   return {
     busy: isSessionBusy(state),
+    stopping,
     models,
     currentModel,
     effortValues,

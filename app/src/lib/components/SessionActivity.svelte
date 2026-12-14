@@ -1,7 +1,6 @@
 <script lang="ts">
   import { ChevronRight } from '@lucide/svelte';
   import ActivityStep from '$lib/components/ActivityStep.svelte';
-  import Spinner from '$lib/components/Spinner.svelte';
   import ToolGroup from '$lib/components/ToolGroup.svelte';
   import type { SessionItem, SessionState } from '$lib/ipc/types';
   import type { ActivityItem } from '$lib/stores/sessionLogic';
@@ -88,9 +87,6 @@
     aria-expanded={activity.length > 0 ? open : undefined}
     onclick={() => activity.length > 0 && (toggled = toggleCollapseState(toggled, running))}
   >
-    {#if statusDisplay.showSpinner && !statusDisplay.sub}
-      <Spinner size={14} />
-    {/if}
     <span>{statusDisplay.primary}</span>
     {#if activity.length > 0}
       <span class="chev" class:open aria-hidden="true">
@@ -122,13 +118,6 @@
       </div>
     </div>
   {/if}
-
-  {#if statusDisplay.showSpinner && statusDisplay.sub && !hasAnswer}
-    <div class="sub-wait">
-      <Spinner size={14} />
-      <span>{statusDisplay.sub}</span>
-    </div>
-  {/if}
 </div>
 
 <style>
@@ -144,6 +133,7 @@
     gap: 6px;
     min-height: 28px;
     font-size: 13px;
+    font-variant-numeric: tabular-nums;
     color: var(--muted);
   }
   .act-toggle:hover {

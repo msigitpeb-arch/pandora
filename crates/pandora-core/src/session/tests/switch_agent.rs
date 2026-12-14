@@ -74,10 +74,12 @@ async fn switch_agent_agy_to_opencode_preserves_context_and_original_user_item()
     )));
 
     let sent_prompt = send_and_capture_prompt(&mgr, orch_id, "lanjut ya").await;
-    assert!(sent_prompt.starts_with("Lanjutan percakapan"));
+    assert!(sent_prompt.starts_with("[Konteks percakapan dari agent sebelumnya]\n"));
     assert!(sent_prompt.contains("User: halo agy"));
     assert!(sent_prompt.contains("Agent (agy): hai user"));
-    assert!(sent_prompt.contains("Pesan baru:\nlanjut ya"));
+    assert!(
+        sent_prompt.contains("\n[Akhir konteks percakapan sebelumnya]\n\nPesan baru:\nlanjut ya")
+    );
     assert_eq!(last_user_text(&mgr.store, orch_id), "lanjut ya");
     assert_eq!(
         mgr.store
@@ -150,10 +152,11 @@ async fn switch_while_working_returns_error() {
 }
 
 #[tokio::test]
-async fn switch_context_truncates_history_over_12000_chars_from_oldest() {
+async fn switch_context_keeps_first_user_and_last_pair_and_truncates_long_messages() {
     let (mgr, orch_id, cr1, cw1, mut fake1) = split_acp_pair("agy");
-    let old_msg = format!("OLD_{}", "a".repeat(7_000));
-    let recent_msg = format!("RECENT_{}", "b".repeat(7_000));
+    let first_msg = format!("FIRST_{}", "a".repeat(9_000));
+    let mid_msg = format!("MID_{}", "m".repeat(5_000));
+    let last_msg = format!("LAST_{}", "b".repeat(5_000));
     let t1 = tokio::spawn(async move {
         fake1.handshake("s1").await;
         let p1 = fake1.read_rpc().await;
@@ -162,11 +165,16 @@ async fn switch_context_truncates_history_over_12000_chars_from_oldest() {
         let p2 = fake1.read_rpc().await;
         fake1.send_text_chunk("r2").await;
         fake1.end_turn(&p2["id"], "end_turn").await;
+        let p3 = fake1.read_rpc().await;
+        fake1.send_text_chunk("r3").await;
+        fake1.end_turn(&p3["id"], "end_turn").await;
     });
     mgr.attach_duplex(orch_id, cr1, cw1).await.unwrap();
-    mgr.send(orch_id, old_msg).await.unwrap();
+    mgr.send(orch_id, first_msg).await.unwrap();
     wait_for_idle(&mgr, orch_id).await;
-    mgr.send(orch_id, recent_msg).await.unwrap();
+    mgr.send(orch_id, mid_msg).await.unwrap();
+    wait_for_idle(&mgr, orch_id).await;
+    mgr.send(orch_id, last_msg).await.unwrap();
     t1.await.unwrap();
     wait_for_idle(&mgr, orch_id).await;
 
@@ -174,7 +182,10 @@ async fn switch_context_truncates_history_over_12000_chars_from_oldest() {
         .await
         .unwrap();
     let sent_prompt = send_and_capture_prompt(&mgr, orch_id, "baru").await;
-    assert!(!sent_prompt.contains("OLD_"));
-    assert!(sent_prompt.contains("RECENT_"));
+    assert!(sent_prompt.contains("FIRST_"));
+    assert!(sent_prompt.contains("[…dipotong]"));
+    assert!(!sent_prompt.contains("MID_"));
+    assert!(sent_prompt.contains("LAST_"));
+    assert!(sent_prompt.contains("Agent (agy): r3"));
     assert!(sent_prompt.chars().count() < MAX_CONTEXT_CHARS + 200);
 }

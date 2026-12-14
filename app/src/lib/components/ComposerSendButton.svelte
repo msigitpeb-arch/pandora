@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowUp } from '@lucide/svelte';
+  import { ArrowUp, Square } from '@lucide/svelte';
 
   interface Props {
     showStop: boolean;
@@ -15,12 +15,12 @@
   <button
     type="button"
     class="send-btn"
-    aria-label="Hentikan"
-    title="Hentikan"
+    aria-label="Hentikan agent"
+    title="Hentikan agent"
     {disabled}
     onclick={() => onCancel?.()}
   >
-    <span class="stop-sq" aria-hidden="true"></span>
+    <Square size={12} fill="currentColor" strokeWidth={1.75} aria-hidden="true" />
   </button>
 {:else}
   <button
@@ -52,11 +52,5 @@
   .send-btn:disabled {
     opacity: 0.4;
     cursor: not-allowed;
-  }
-  .stop-sq {
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
-    background: #ffffff;
   }
 </style>
