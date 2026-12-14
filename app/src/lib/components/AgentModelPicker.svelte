@@ -90,6 +90,15 @@
     return () => window.removeEventListener('pointerdown', onPointerDown);
   });
 
+  function selectAgent(id: string) {
+    selectedAgentId = id;
+    if (layout !== 'dialog' || id === currentAgent) return;
+    const entry = allEntries.find((e) => e.id === id);
+    if (entry && !entry.ackMissing) {
+      onSelectOtherAgent(createPendingSwitch(entry, entry.models[0], undefined));
+    }
+  }
+
   function pickModel(entry: PickerAgentEntry, model: ModelOption) {
     if (entry.ackMissing || (layout === 'composer' && !entry.hasChat)) return;
     if (entry.id === currentAgent) {
@@ -131,7 +140,7 @@
       {activeModel}
       {activeEfforts}
       {activeEffort}
-      onSelectAgent={(id) => (selectedAgentId = id)}
+      onSelectAgent={selectAgent}
       onPickModel={pickModel}
       onPickEffort={pickEffort}
     />

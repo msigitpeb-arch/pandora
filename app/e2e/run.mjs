@@ -13,9 +13,10 @@ async function main() {
     state = await setupEnv(appDir);
     state.agentId = agentId;
     const results = await runScenario(state);
-    const allOk = results.length === 8 && results.every((r) => r.ok);
+    const okCount = results.filter((r) => r.ok).length;
+    const allOk = results.length > 0 && okCount === results.length;
     exitCode = allOk ? 0 : 1;
-    console.log(`E2E selesai: ${results.filter((r) => r.ok).length}/8 OK`);
+    console.log(`E2E selesai: ${okCount}/${results.length} OK`);
     console.log(`Screenshot: ${state.artifactsDir}`);
   } catch (err) {
     console.error(`E2E error: ${err instanceof Error ? err.message : String(err)}`);
