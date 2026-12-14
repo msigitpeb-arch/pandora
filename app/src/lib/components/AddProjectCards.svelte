@@ -1,32 +1,48 @@
 <script lang="ts">
-  import { Folder, Globe, Plus } from '@lucide/svelte';
+  import { FolderOpen, Globe, Plus } from '@lucide/svelte';
   import Spinner from '$lib/components/Spinner.svelte';
+  import { addProjectStatusLabel, type AddProjectStage } from '$lib/stores/addProjectLogic';
 
   interface Props {
-    scanning: boolean;
+    stage: AddProjectStage;
     onPickFolder: () => void;
     onPickClone: () => void;
     onPickCreate: () => void;
   }
 
-  let { scanning, onPickFolder, onPickClone, onPickCreate }: Props = $props();
+  let { stage, onPickFolder, onPickClone, onPickCreate }: Props = $props();
+  let cardsEl: HTMLDivElement | undefined = $state();
+  const busy = $derived(stage !== 'idle');
+
+  function handleKeydown(e: KeyboardEvent) {
+    if (busy || !cardsEl) return;
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const btns = Array.from(cardsEl.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+    if (btns.length === 0) return;
+    e.preventDefault();
+    const idx = btns.indexOf(document.activeElement as HTMLButtonElement);
+    const step = e.key === 'ArrowDown' ? 1 : -1;
+    const next = idx === -1 ? 0 : (idx + step + btns.length) % btns.length;
+    btns[next].focus();
+  }
 </script>
 
-<div class="cards" class:dimmed={scanning}>
-  <button type="button" class="big-card" disabled={scanning} onclick={onPickFolder}>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div bind:this={cardsEl} class="cards" class:dimmed={busy} onkeydown={handleKeydown}>
+  <button type="button" class="big-card" disabled={busy} onclick={onPickFolder}>
     <span class="card-icon" aria-hidden="true">
-      <Folder size={18} strokeWidth={1.75} />
+      <FolderOpen size={16} strokeWidth={1.75} />
     </span>
     <span class="card-copy">
       <span class="card-title">Pilih folder</span>
-      <span class="card-sub">Project lokal, repo Git, atau folder berisi banyak repo</span>
+      <span class="card-sub">Project lokal atau repo Git</span>
     </span>
   </button>
 
   <p class="group-label">CARA LAIN</p>
 
   <div class="group-card">
-    <button type="button" class="row-card" disabled={scanning} onclick={onPickClone}>
+    <button type="button" class="row-card" disabled={busy} onclick={onPickClone}>
       <span class="card-icon" aria-hidden="true">
         <Globe size={16} strokeWidth={1.75} />
       </span>
@@ -38,22 +54,22 @@
 
     <div class="sep" aria-hidden="true"></div>
 
-    <button type="button" class="row-card" disabled={scanning} onclick={onPickCreate}>
+    <button type="button" class="row-card" disabled={busy} onclick={onPickCreate}>
       <span class="card-icon" aria-hidden="true">
         <Plus size={16} strokeWidth={1.75} />
       </span>
       <span class="card-copy">
-        <span class="card-title">Project baru</span>
+        <span class="card-title">Buat project baru</span>
         <span class="card-sub">Mulai dari folder kosong</span>
       </span>
     </button>
   </div>
 </div>
 
-{#if scanning}
+{#if busy}
   <div class="scan-bar" role="status">
-    <Spinner size={14} delayed />
-    <span>Memindai repository…</span>
+    <Spinner size={14} delayed={stage === 'scanning'} />
+    <span>{addProjectStatusLabel(stage)}</span>
   </div>
 {/if}
 
@@ -73,11 +89,12 @@
   .big-card,
   .row-card {
     width: 100%;
+    min-height: 52px;
     display: flex;
     align-items: center;
     gap: 12px;
     text-align: left;
-    padding: 14px;
+    padding: 10px 14px;
     background: var(--field);
     transition: background 100ms;
   }
@@ -138,7 +155,7 @@
   }
 
   .card-sub {
-    font-size: 12.5px;
+    font-size: 12px;
     color: var(--muted);
   }
 

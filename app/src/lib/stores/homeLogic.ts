@@ -1,5 +1,10 @@
 import { hasTauriRuntime } from '$lib/ipc/client';
-import { formatClockTime, type CoreModel, type NotificationItem } from './coreLogic';
+import {
+  formatClockTime,
+  type AgentInfo,
+  type CoreModel,
+  type NotificationItem
+} from './coreLogic';
 import { taskDotColor } from './workflowLogic';
 
 export interface ActiveWorkspaceRow {
@@ -50,6 +55,44 @@ export function formatHomeDate(date = new Date()): string {
   }
 }
 
+function resolveOrchDotStatus(
+  orch: CoreModel['orchestrators'][number],
+  workers: CoreModel['workers'],
+  tasks: CoreModel['tasks'],
+  paneStates: CoreModel['paneStates'],
+  termCount: number
+): string {
+  const hasBlockedPane =
+    (orch.pane_id != null && paneStates[orch.pane_id] === 'blocked') ||
+    workers.some((w) => w.pane_id != null && paneStates[w.pane_id] === 'blocked');
+  if (tasks.some((t) => t.status === 'needs_you') || hasBlockedPane) return 'needs_you';
+  if (tasks.some((t) => t.status === 'review')) return 'review';
+  if (tasks.some((t) => t.status === 'on_going') || termCount > 0) return 'on_going';
+  return 'ready';
+}
+
+function buildOrchWorkspaceRow(
+  orch: CoreModel['orchestrators'][number],
+  model: CoreModel,
+  projectName: string
+): ActiveWorkspaceRow {
+  const workers = model.workers.filter((w) => w.orchestrator_id === orch.id);
+  const termCount =
+    (orch.pane_id != null ? 1 : 0) + workers.filter((w) => w.pane_id != null).length;
+  const tasks = model.tasks.filter((t) => t.orchestrator_id === orch.id);
+  const dotStatus = resolveOrchDotStatus(orch, workers, tasks, model.paneStates, termCount);
+  return {
+    key: `orch-${orch.id}`,
+    kind: 'orch',
+    projectId: orch.project_id,
+    orchId: orch.id,
+    projectName,
+    meta: `O${orch.number} · ${orch.agent} · ${termCount} terminal`,
+    termCount,
+    dotColor: taskDotColor(dotStatus)
+  };
+}
+
 export function buildActiveWorkspaces(model: CoreModel): ActiveWorkspaceRow[] {
   const projectMap = new Map(model.projects.map((p) => [p.id, p]));
   const rows: ActiveWorkspaceRow[] = [];
@@ -57,34 +100,8 @@ export function buildActiveWorkspaces(model: CoreModel): ActiveWorkspaceRow[] {
 
   for (const orch of model.orchestrators) {
     coveredProjects.add(orch.project_id);
-    const project = projectMap.get(orch.project_id);
-    const workers = model.workers.filter((w) => w.orchestrator_id === orch.id);
-    const termCount =
-      (orch.pane_id != null ? 1 : 0) + workers.filter((w) => w.pane_id != null).length;
-    const tasks = model.tasks.filter((t) => t.orchestrator_id === orch.id);
-    let dotStatus = 'ready';
-    if (
-      tasks.some((t) => t.status === 'needs_you') ||
-      (orch.pane_id != null && model.paneStates[orch.pane_id] === 'blocked') ||
-      workers.some((w) => w.pane_id != null && model.paneStates[w.pane_id] === 'blocked')
-    ) {
-      dotStatus = 'needs_you';
-    } else if (tasks.some((t) => t.status === 'review')) {
-      dotStatus = 'review';
-    } else if (tasks.some((t) => t.status === 'on_going') || termCount > 0) {
-      dotStatus = 'on_going';
-    }
-
-    rows.push({
-      key: `orch-${orch.id}`,
-      kind: 'orch',
-      projectId: orch.project_id,
-      orchId: orch.id,
-      projectName: project?.name ?? `Project #${orch.project_id}`,
-      meta: `O${orch.number} · ${orch.agent} · ${termCount} terminal`,
-      termCount,
-      dotColor: taskDotColor(dotStatus)
-    });
+    const projectName = projectMap.get(orch.project_id)?.name ?? `Project #${orch.project_id}`;
+    rows.push(buildOrchWorkspaceRow(orch, model, projectName));
   }
 
   for (const project of model.projects) {
@@ -187,6 +204,18 @@ export function buildNotificationRows(
       };
     })
     .filter((row) => (filter === 'action' ? row.needsAction : true));
+}
+
+export function findMissingDefaultAgent(
+  agents: AgentInfo[],
+  defaultAgent: string | null
+): AgentInfo | null {
+  if (agents.length === 0) return null;
+  if (defaultAgent) {
+    const match = agents.find((a) => a.id === defaultAgent);
+    return match && !match.installed ? match : null;
+  }
+  return agents.every((a) => !a.installed) ? agents[0] : null;
 }
 
 export async function notifyOsIfBlurred(item: NotificationItem): Promise<boolean> {

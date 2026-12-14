@@ -56,7 +56,8 @@ export async function handleProjectChangedEvent(
 export async function loadDiscoveredForProject(
   target: ProjectStoreTarget,
   projectId: number,
-  force = false
+  force = false,
+  rethrow = false
 ): Promise<void> {
   if (!ipc.hasTauriRuntime()) return;
   if (!force && projectId in target.discoveredByProject) return;
@@ -69,8 +70,9 @@ export async function loadDiscoveredForProject(
   try {
     const res = await actions.loadDiscoveredWorktrees(projectId);
     target.discoveredByProject = { ...target.discoveredByProject, [projectId]: res.groups };
-  } catch {
+  } catch (err) {
     target.discoveredByProject = { ...target.discoveredByProject, [projectId]: [] };
+    if (rethrow) throw err;
   }
 }
 
@@ -79,7 +81,7 @@ export async function updateShowDiscovered(
   projectId: number,
   value: 'hidden' | 'shown'
 ): Promise<void> {
-  target.showDiscoveredByProject = { ...target.showDiscoveredByProject, [projectId]: value };
   await actions.saveShowDiscoveredSetting(projectId, value);
-  if (value === 'shown') await loadDiscoveredForProject(target, projectId, true);
+  target.showDiscoveredByProject = { ...target.showDiscoveredByProject, [projectId]: value };
+  if (value === 'shown') await loadDiscoveredForProject(target, projectId, true, true);
 }

@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { PanelLeft, Search } from '@lucide/svelte';
   import SidebarDiscoveredBanner from '$lib/components/SidebarDiscoveredBanner.svelte';
+  import SidebarDropOverlay from '$lib/components/SidebarDropOverlay.svelte';
+  import SidebarHeader from '$lib/components/SidebarHeader.svelte';
   import SidebarList from '$lib/components/SidebarList.svelte';
   import SidebarProject from '$lib/components/SidebarProject.svelte';
   import type { DiscoveredWorktree, DiscoveredWorktreeGroup } from '$lib/ipc/types';
@@ -22,11 +23,12 @@
     onCollapse: () => void;
     onOpenSearch: () => void;
     onOpenAddProject: () => void;
+    onAddProjectPath?: (path: string) => Promise<ProjectInfo>;
     onSelectProject: (id: number) => void;
     onOpenNewOrch: (projectId?: number, baseBranch?: string) => void;
     onToggleFold: (orchId: number) => void;
     onOpenRow: (row: SidebarRow) => void;
-    onSetShowDiscovered: (projectId: number, value: 'hidden' | 'shown') => void;
+    onSetShowDiscovered: (projectId: number, value: 'hidden' | 'shown') => Promise<void> | void;
     onRemoveProject: (projectId: number) => void;
   }
 
@@ -39,6 +41,7 @@
     onCollapse,
     onOpenSearch,
     onOpenAddProject,
+    onAddProjectPath,
     onSelectProject,
     onOpenNewOrch,
     onToggleFold,
@@ -47,7 +50,9 @@
     onRemoveProject
   }: Props = $props();
 
+  let sidebarEl: HTMLElement | undefined = $state();
   let projectFolded = $state(false);
+
   const summary = $derived(summarizeDiscoveredWorktrees(discoveredGroups));
   const showBanner = $derived(
     Boolean(activeProject) && shouldShowDiscoveredBanner(showDiscovered, summary.total)
@@ -57,23 +62,8 @@
   );
 </script>
 
-<aside class="sidebar" aria-label="Project dan workspace">
-  <div class="top-row">
-    <button type="button" class="search-btn" aria-label="Cari (Ctrl K)" onclick={onOpenSearch}>
-      <Search size={16} strokeWidth={1.75} aria-hidden="true" />
-      <span class="search-text">Cari</span>
-      <kbd class="kbd">Ctrl K</kbd>
-    </button>
-    <button
-      type="button"
-      class="collapse-btn"
-      aria-label="Perkecil sidebar"
-      title="Perkecil sidebar"
-      onclick={onCollapse}
-    >
-      <PanelLeft size={16} strokeWidth={1.75} aria-hidden="true" />
-    </button>
-  </div>
+<aside bind:this={sidebarEl} class="sidebar" aria-label="Project dan workspace">
+  <SidebarHeader {onOpenSearch} {onCollapse} />
 
   <SidebarProject
     {projects}
@@ -98,16 +88,27 @@
     />
   {/if}
 
+  <SidebarDropOverlay targetEl={sidebarEl} {onAddProjectPath} />
+
   {#if projects.length === 0}
     <p class="empty-ws">Belum ada workspace</p>
-  {:else if !projectFolded}
-    <SidebarList
-      {rows}
-      {discoveredItems}
-      {onToggleFold}
-      {onOpenRow}
-      onOpenDiscovered={(wt) => onOpenNewOrch(activeProject?.id, wt.branch)}
-    />
+  {:else}
+    <div
+      class="proj-collapse"
+      class:open={!projectFolded}
+      data-open={!projectFolded}
+      inert={projectFolded}
+    >
+      <div class="proj-collapse-inner">
+        <SidebarList
+          {rows}
+          {discoveredItems}
+          {onToggleFold}
+          {onOpenRow}
+          onOpenDiscovered={(wt) => onOpenNewOrch(activeProject?.id, wt.branch)}
+        />
+      </div>
+    </div>
   {/if}
 
   <div class="spacer"></div>
@@ -116,6 +117,7 @@
 
 <style>
   .sidebar {
+    position: relative;
     width: var(--sidebar-w);
     flex: none;
     background: var(--side);
@@ -125,57 +127,6 @@
     flex-direction: column;
     gap: 6px;
     min-height: 0;
-  }
-  .top-row {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-  .search-btn {
-    flex: 1;
-    min-width: 0;
-    height: 34px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: var(--bg);
-    border: 1px solid var(--line-strong);
-    border-radius: 10px;
-    color: var(--faint);
-    padding: 0 10px;
-    font-size: 13px;
-    font-family: inherit;
-    text-align: left;
-  }
-  .search-btn:hover {
-    border-color: var(--muted);
-    color: var(--text);
-  }
-  .search-text {
-    flex: 1;
-  }
-  .kbd {
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    color: var(--muted);
-    border: 1px solid var(--line-strong);
-    border-radius: 5px;
-    padding: 0 5px;
-    background: var(--side);
-  }
-  .collapse-btn {
-    width: 32px;
-    height: 32px;
-    flex: none;
-    border-radius: 8px;
-    color: var(--muted);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .collapse-btn:hover {
-    background: var(--hover);
-    color: var(--text);
   }
   .empty-ws {
     margin: 36px 0 0;
@@ -192,5 +143,29 @@
     color: var(--faint);
     padding: 6px;
     line-height: 1.5;
+  }
+  .proj-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    min-height: 0;
+    transition:
+      grid-template-rows var(--dur-row) var(--ease-out-expo),
+      opacity var(--dur-row) var(--ease-out-expo);
+  }
+  .proj-collapse.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  .proj-collapse-inner {
+    overflow: hidden;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .proj-collapse {
+      transition: none;
+    }
   }
 </style>

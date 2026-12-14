@@ -3,11 +3,11 @@
   import AddProjectClone from '$lib/components/AddProjectClone.svelte';
   import AddProjectLocal from '$lib/components/AddProjectLocal.svelte';
   import AddProjectNew from '$lib/components/AddProjectNew.svelte';
-  import type { AddProjectView } from '$lib/stores/addProjectLogic';
+  import type { AddProjectStage, AddProjectView } from '$lib/stores/addProjectLogic';
 
   interface Props {
     view: AddProjectView;
-    scanning: boolean;
+    stage: AddProjectStage;
     busy: boolean;
     canBrowse: boolean;
     path: string;
@@ -25,7 +25,7 @@
 
   let {
     view,
-    scanning,
+    stage,
     busy,
     canBrowse,
     path,
@@ -45,7 +45,7 @@
 {#if view === 'cards'}
   <p class="pandora-modal-desc">Tambahkan project untuk mulai bekerja.</p>
   <AddProjectCards
-    {scanning}
+    {stage}
     {onPickFolder}
     onPickClone={() => onPickMode('clone')}
     onPickCreate={() => onPickMode('create')}

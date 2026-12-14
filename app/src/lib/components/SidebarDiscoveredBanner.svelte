@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ChevronRight, X } from '@lucide/svelte';
+  import SidebarDiscoveredList from '$lib/components/SidebarDiscoveredList.svelte';
   import {
     formatDiscoveredBannerLabel,
     type DiscoveredBannerSummary,
@@ -9,8 +10,8 @@
   interface Props {
     summary: DiscoveredBannerSummary;
     showDiscovered?: ShowDiscoveredSetting;
-    onHide: () => void;
-    onShow: () => void;
+    onHide: () => Promise<void> | void;
+    onShow: () => Promise<void> | void;
   }
 
   let { summary, showDiscovered = null, onHide, onShow }: Props = $props();
@@ -43,28 +44,7 @@
 
   <div class="pandora-collapse" class:open={expanded} data-open={expanded} inert={!expanded}>
     <div class="pandora-collapse-inner">
-      <div class="banner-body">
-        {#each summary.groups as group (group.root)}
-          <div class="group">
-            <div class="group-head">
-              <span class="group-root">{group.root}</span>
-              <span class="badge">{group.count}</span>
-            </div>
-            <ul class="branches">
-              {#each group.branches as branch (branch)}
-                <li>{branch}</li>
-              {/each}
-            </ul>
-          </div>
-        {/each}
-
-        <p class="hint">Bisa diubah nanti dari menu project.</p>
-
-        <div class="actions">
-          <button type="button" class="btn-sm" onclick={onHide}>Tetap sembunyikan</button>
-          <button type="button" class="btn-sm" onclick={onShow}>Tampilkan worktree</button>
-        </div>
-      </div>
+      <SidebarDiscoveredList {summary} {onHide} {onShow} />
     </div>
   </div>
 </div>
@@ -91,7 +71,7 @@
     align-items: center;
     gap: 4px;
     text-align: left;
-    font-size: 12px;
+    font-size: var(--text-2xs);
     color: var(--muted);
     padding: 2px 0;
   }
@@ -130,74 +110,5 @@
   .close-btn:hover {
     background: var(--hover);
     color: var(--text);
-  }
-
-  .banner-body {
-    margin-top: 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .group-head {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .group-root {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-  }
-
-  .badge {
-    font-size: 11px;
-    color: var(--muted);
-    background: var(--field);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-pill);
-    padding: 0 6px;
-    flex: none;
-  }
-
-  .branches {
-    margin: 4px 0 0;
-    padding-left: 16px;
-    font-size: 13px;
-    color: var(--text-body);
-  }
-
-  .hint {
-    margin: 0;
-    padding: 6px 8px;
-    background: var(--field);
-    border-radius: 6px;
-    font-size: 12px;
-    color: var(--muted);
-  }
-
-  .actions {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-
-  .btn-sm {
-    height: 26px;
-    padding: 0 10px;
-    border-radius: var(--radius-sm);
-    background: var(--field);
-    border: 1px solid var(--line-strong);
-    color: var(--text);
-    font-size: 12px;
-  }
-
-  .btn-sm:hover {
-    background: var(--hover);
   }
 </style>

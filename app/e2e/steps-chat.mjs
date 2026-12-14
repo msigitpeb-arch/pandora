@@ -25,6 +25,7 @@ async function stepAddProjectDialog({ page, artifactsDir }) {
   await page.locator('.home').getByRole('button', { name: 'Tambah project' }).click();
   const dialog = page.getByRole('dialog', { name: 'Tambah project' });
   await dialog.waitFor({ state: 'visible', timeout: 10000 });
+  await page.waitForTimeout(300);
   await saveStepShot(page, artifactsDir, '2a', 'dialog-tambah-project');
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden', timeout: 5000 });
@@ -50,6 +51,7 @@ async function stepAddProjectCliAndBanner(ctx) {
 async function stepShowDiscoveredWorktree({ page }) {
   const sidebar = page.getByRole('complementary', { name: 'Project dan workspace' });
   await sidebar.getByRole('button', { name: /\d+ worktree disembunyikan/ }).click();
+  await page.waitForTimeout(300);
   await sidebar.getByRole('button', { name: 'Tampilkan worktree' }).click();
   await sidebar.getByRole('button', { name: 'fitur-lain', exact: true }).waitFor({
     state: 'visible',
@@ -61,11 +63,13 @@ async function stepCreateChatWorkspace({ page, artifactsDir, agentId }) {
   await page.keyboard.press('Control+n');
   const dialog = page.getByRole('dialog', { name: 'Buat workspace' });
   await dialog.waitFor({ state: 'visible', timeout: 10000 });
+  await page.waitForTimeout(300);
   await saveStepShot(page, artifactsDir, '5a', 'dialog-buat-workspace');
 
   await dialog.getByRole('button', { name: 'Pilih agent dan model', exact: true }).click();
   const picker = dialog.getByRole('dialog', { name: 'Pilih agent dan model' });
   await picker.waitFor({ state: 'visible', timeout: 5000 });
+  await page.waitForTimeout(300);
   await saveStepShot(page, artifactsDir, '5b', 'picker-agent');
 
   await selectAgentInDialog(dialog, agentId);
@@ -116,6 +120,7 @@ async function stepComposerModelPicker({ page, artifactsDir }) {
   await page.getByRole('button', { name: 'Pilih model', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Pilih agent dan model' });
   await picker.waitFor({ state: 'visible', timeout: 10000 });
+  await page.waitForTimeout(300);
   await saveStepShot(page, artifactsDir, '8a', 'picker-model-composer');
   await picker.press('Escape');
   await picker.waitFor({ state: 'hidden', timeout: 5000 });
@@ -147,10 +152,12 @@ async function stepToolCommandAndExpand({ page, artifactsDir }) {
   await saveStepShot(page, artifactsDir, '9b', 'selesai-perintah');
 
   await doneBtn.click();
+  await page.waitForTimeout(300);
   const toolHead = turn2.getByRole('button', { name: /perintah/ }).first();
   await toolHead.waitFor({ state: 'visible', timeout: 10000 });
   if ((await toolHead.getAttribute('aria-expanded')) !== 'true') {
     await toolHead.click();
+    await page.waitForTimeout(300);
   }
 }
 

@@ -114,11 +114,12 @@
         onCollapse={() => coreStore.toggleSidebar()}
         onOpenSearch={handleSearchTrigger}
         onOpenAddProject={() => (addProjectOpen = true)}
+        onAddProjectPath={(path) => coreStore.addProject(path)}
         onSelectProject={(id) => coreStore.selectProject(id)}
         onOpenNewOrch={openNewOrchDialog}
         onToggleFold={(id) => coreStore.toggleFoldOrch(id)}
         onOpenRow={handleOpenRow}
-        onSetShowDiscovered={(id, val) => void coreStore.setShowDiscovered(id, val)}
+        onSetShowDiscovered={(id, val) => coreStore.setShowDiscovered(id, val)}
         onRemoveProject={(id) => void coreStore.removeProject(id)}
       />
     {/if}

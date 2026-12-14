@@ -1,13 +1,16 @@
 <script lang="ts">
   import { ArrowLeft, X } from '@lucide/svelte';
   import AddProjectBody from '$lib/components/AddProjectBody.svelte';
+  import Spinner from '$lib/components/Spinner.svelte';
   import { hasTauriRuntime } from '$lib/ipc/client';
   import {
     addProjectSubmitLabel,
     addProjectTitle,
     folderBasename,
+    formatAddProjectError,
     validateAddProject,
     type AddProjectMode,
+    type AddProjectStage,
     type AddProjectView
   } from '$lib/stores/addProjectLogic';
   import { pickFolder } from '$lib/stores/coreActions';
@@ -31,10 +34,11 @@
   let parentDir = $state('');
   let name = $state('');
   let busy = $state(false);
-  let scanning = $state(false);
+  let stage = $state<AddProjectStage>('idle');
   let error = $state('');
 
   const canBrowse = hasTauriRuntime();
+  const isLocked = $derived(busy || stage !== 'idle');
   const submitLabel = $derived(
     view === 'cards' ? '' : addProjectSubmitLabel(view as AddProjectMode, busy)
   );
@@ -48,7 +52,7 @@
       parentDir = '';
       name = '';
       error = '';
-      scanning = false;
+      stage = 'idle';
       busy = false;
       dialogEl.showModal();
     } else if (!open && dialogEl.open) {
@@ -57,7 +61,7 @@
   });
 
   function onBackdrop(e: MouseEvent) {
-    if (!scanning && !busy && dialogEl && isDialogBackdropClick(dialogEl, e)) onClose();
+    if (!isLocked && dialogEl && isDialogBackdropClick(dialogEl, e)) onClose();
   }
 
   async function handlePickFolderCard() {
@@ -67,19 +71,23 @@
       return;
     }
     try {
+      stage = 'picking';
       const picked = await pickFolder();
       if (!picked) return;
-      scanning = true;
+      stage = 'scanning';
       const proj = await onAdd(picked);
+      stage = 'opening';
       toastStore.push({
         title: 'Project ditambahkan',
         detail: proj.name || folderBasename(picked)
       });
       onClose();
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      const msg = formatAddProjectError(err);
+      error = msg;
+      toastStore.push({ variant: 'error', title: 'Project gagal ditambahkan', detail: msg });
     } finally {
-      scanning = false;
+      stage = 'idle';
     }
   }
 
@@ -111,10 +119,15 @@
       else if (mode === 'clone')
         proj = await onClone(url.trim(), parentDir.trim(), name.trim() || undefined);
       else proj = await onCreate(parentDir.trim(), name.trim());
-      toastStore.push({ title: 'Project ditambahkan', detail: proj.name });
+      toastStore.push({
+        title: 'Project ditambahkan',
+        detail: mode === 'clone' ? 'Repo di-clone' : proj.name
+      });
       onClose();
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      const msg = formatAddProjectError(err);
+      error = msg;
+      toastStore.push({ variant: 'error', title: 'Project gagal ditambahkan', detail: msg });
     } finally {
       busy = false;
     }
@@ -124,7 +137,7 @@
 <dialog
   bind:this={dialogEl}
   class="pandora-modal add-proj-dialog"
-  closedby={scanning || busy ? 'none' : 'any'}
+  closedby={isLocked ? 'none' : 'any'}
   aria-labelledby="pandora-add-project-title"
   onclose={onClose}
   onclick={onBackdrop}
@@ -150,7 +163,7 @@
         type="button"
         class="pandora-modal-close"
         aria-label="Tutup dialog"
-        disabled={scanning || busy}
+        disabled={isLocked}
         onclick={onClose}
       >
         <X size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -159,7 +172,7 @@
 
     <AddProjectBody
       {view}
-      {scanning}
+      {stage}
       {busy}
       {canBrowse}
       {path}
@@ -187,7 +200,12 @@
         <button type="button" class="pandora-btn-sec" disabled={busy} onclick={onClose}>
           Batal
         </button>
-        <button type="submit" class="pandora-btn-pri" disabled={busy}>{submitLabel}</button>
+        <button type="submit" class="pandora-btn-pri submit-btn" disabled={busy}>
+          {#if busy}
+            <Spinner size={14} />
+          {/if}
+          <span>{submitLabel}</span>
+        </button>
       </div>
     {/if}
   </form>
@@ -213,5 +231,11 @@
   .back-btn:hover:not(:disabled) {
     background: var(--hover);
     color: var(--text);
+  }
+
+  .submit-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
   }
 </style>

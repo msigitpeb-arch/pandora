@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialCoreModel, type CoreModel } from './coreLogic';
-import { buildActiveWorkspaces, buildAttentionItems, buildNotificationRows } from './homeLogic';
+import {
+  buildActiveWorkspaces,
+  buildAttentionItems,
+  buildNotificationRows,
+  findMissingDefaultAgent
+} from './homeLogic';
 
 function sampleModel(): CoreModel {
   const m = createInitialCoreModel();
@@ -113,5 +118,24 @@ describe('homeLogic', () => {
     const actionOnly = buildNotificationRows(m, 'action');
     expect(actionOnly).toHaveLength(1);
     expect(actionOnly[0].actionLabel).toBe('Balas');
+  });
+
+  it('detects missing default agent only when agent list is present', () => {
+    expect(findMissingDefaultAgent([], 'claude')).toBeNull();
+    const agents = [
+      {
+        id: 'claude',
+        name: 'Claude Code',
+        verified: true,
+        installed: false,
+        version: null,
+        matches: true
+      },
+      { id: 'codex', name: 'Codex', verified: true, installed: true, version: '1.0', matches: true }
+    ];
+    expect(findMissingDefaultAgent(agents, 'claude')?.id).toBe('claude');
+    expect(findMissingDefaultAgent(agents, 'codex')).toBeNull();
+    expect(findMissingDefaultAgent(agents, null)).toBeNull();
+    expect(findMissingDefaultAgent([agents[0]], null)?.id).toBe('claude');
   });
 });
