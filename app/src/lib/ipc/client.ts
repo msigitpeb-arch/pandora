@@ -12,6 +12,7 @@ export interface CoreStatus {
   pid: number;
   started_at: number;
   uptime_secs: number;
+  data_dir?: string;
 }
 
 export function hasTauriRuntime(): boolean {

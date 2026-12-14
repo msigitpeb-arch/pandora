@@ -189,6 +189,7 @@ fn status_response(state: &CoreState, id: u64) -> Response {
             "pid": state.pid,
             "started_at": started_at,
             "uptime_secs": uptime_secs,
+            "data_dir": state.data_dir,
         }),
     )
 }

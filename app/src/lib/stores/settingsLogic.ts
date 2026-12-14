@@ -114,6 +114,44 @@ export function bypassSettingKey(agentId: string): string {
   return `agent.bypass.${agentId}`;
 }
 
+export function extractAgentVersion(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const match = /\bv?(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)/.exec(trimmed);
+  if (match) return match[1];
+  const firstToken = trimmed.split(/\s+/)[0];
+  return firstToken || null;
+}
+
+export function agentStatusInfo(agent: AgentInfo): { text: string; mismatch: boolean } {
+  if (!agent.installed) return { text: 'tidak terdeteksi di PATH', mismatch: false };
+  if (!agent.matches) return { text: 'versi tidak cocok / bukan CLI resmi', mismatch: true };
+  return { text: 'terdeteksi di PATH', mismatch: false };
+}
+
+export function formatDefaultSkillsDir(dataDir?: string): string {
+  if (!dataDir) return 'data_dir/skills';
+  const sep = dataDir.includes('\\') ? '\\' : '/';
+  return `${dataDir.replace(/[\\/]+$/, '')}${sep}skills`;
+}
+
+export async function loadBypassMap(agentIds: string[]): Promise<Record<string, boolean>> {
+  const entries = await Promise.all(
+    agentIds.map(async (id) => {
+      try {
+        const res = await coreCall<{ value: unknown }>('setting.get', {
+          key: bypassSettingKey(id)
+        });
+        return [id, res.value === true] as const;
+      } catch {
+        return [id, false] as const;
+      }
+    })
+  );
+  return Object.fromEntries(entries);
+}
+
 export function mergeAgentList(detected: AgentInfo[]): AgentInfo[] {
   if (detected.length === 0) return DEFAULT_AGENTS;
   const byId = new Map(detected.map((a) => [a.id, a]));
