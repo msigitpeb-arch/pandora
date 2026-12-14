@@ -1,0 +1,46 @@
+<script lang="ts">
+  import AddProjectDialog from '$lib/components/AddProjectDialog.svelte';
+  import JumpPalette from '$lib/components/JumpPalette.svelte';
+  import NewOrchDialog from '$lib/components/NewOrchDialog.svelte';
+  import { coreStore } from '$lib/stores/core.svelte';
+
+  interface Props {
+    newOrchOpen: boolean;
+    addProjectOpen: boolean;
+    paletteOpen: boolean;
+    onCloseNewOrch: () => void;
+    onCloseAddProject: () => void;
+    onClosePalette: () => void;
+  }
+
+  let {
+    newOrchOpen,
+    addProjectOpen,
+    paletteOpen,
+    onCloseNewOrch,
+    onCloseAddProject,
+    onClosePalette
+  }: Props = $props();
+</script>
+
+<NewOrchDialog
+  open={newOrchOpen}
+  project={coreStore.activeProject}
+  projects={coreStore.model.projects}
+  orchestrators={coreStore.model.orchestrators}
+  agents={coreStore.model.agents}
+  onClose={onCloseNewOrch}
+  onAddProject={(path, name) => coreStore.addProject(path, name)}
+  onCreate={(projectId, agent, title, opts) =>
+    coreStore.createOrchestrator(projectId, agent, title, opts)}
+/>
+
+<AddProjectDialog
+  open={addProjectOpen}
+  onClose={onCloseAddProject}
+  onAdd={(path, name) => coreStore.addProject(path, name)}
+  onClone={(url, parentDir, name) => coreStore.cloneProject(url, parentDir, name)}
+  onCreate={(parentDir, name) => coreStore.createProject(parentDir, name)}
+/>
+
+<JumpPalette open={paletteOpen} onClose={onClosePalette} />

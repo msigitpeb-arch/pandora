@@ -6,6 +6,7 @@
   "permissions": [
     "core:event:default",
     "core:window:allow-is-focused",
-    "core:window:allow-set-title"
+    "core:window:allow-set-title",
+    "dialog:allow-open"
   ]
 }

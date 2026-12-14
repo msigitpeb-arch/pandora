@@ -18,6 +18,19 @@ struct AddProjectParams {
 }
 
 #[derive(Deserialize)]
+struct CloneProjectParams {
+    url: String,
+    parent_dir: PathBuf,
+    name: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct CreateProjectParams {
+    parent_dir: PathBuf,
+    name: String,
+}
+
+#[derive(Deserialize)]
 struct IdParams {
     id: i64,
 }
@@ -55,6 +68,8 @@ pub async fn dispatch(
 ) -> Option<bool> {
     let resp = match req.method.as_str() {
         "project.add" => handle_add(store, data_dir, req).await,
+        "project.clone" => handle_clone(store, data_dir, req).await,
+        "project.create" => handle_create(store, data_dir, req).await,
         "project.list" => handle_list(store, data_dir, req).await,
         "project.remove" => handle_remove(store, data_dir, req).await,
         "project.branches" => handle_branches(store, data_dir, req).await,
@@ -93,6 +108,30 @@ async fn handle_add(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Respo
     };
     run_service(store, data_dir, req.id, move |svc| {
         let project = svc.add_project_with_name(&params.path, params.name.as_deref())?;
+        serde_json::to_value(project).map_err(|e| CoreError::Invalid(e.to_string()))
+    })
+    .await
+}
+
+async fn handle_clone(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
+    let params: CloneProjectParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    run_service(store, data_dir, req.id, move |svc| {
+        let project = svc.clone_project(&params.url, &params.parent_dir, params.name.as_deref())?;
+        serde_json::to_value(project).map_err(|e| CoreError::Invalid(e.to_string()))
+    })
+    .await
+}
+
+async fn handle_create(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
+    let params: CreateProjectParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    run_service(store, data_dir, req.id, move |svc| {
+        let project = svc.create_project(&params.parent_dir, &params.name)?;
         serde_json::to_value(project).map_err(|e| CoreError::Invalid(e.to_string()))
     })
     .await

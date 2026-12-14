@@ -232,14 +232,28 @@ class CoreStore {
     return project;
   }
 
+  async cloneProject(url: string, parentDir: string, name?: string): Promise<logic.ProjectInfo> {
+    const project = await actions.cloneProject(url, parentDir, name);
+    await this.refreshSnapshot();
+    this.selectProject(project.id);
+    return project;
+  }
+
+  async createProject(parentDir: string, name: string): Promise<logic.ProjectInfo> {
+    const project = await actions.createProject(parentDir, name);
+    await this.refreshSnapshot();
+    this.selectProject(project.id);
+    return project;
+  }
+
   async createOrchestrator(
     projectId: number,
     agent: string,
     title: string,
-    base?: string
+    opts: actions.CreateOrchOptions = {}
   ): Promise<logic.Orchestrator> {
     const installed = Boolean(this.model.agents.find((a) => a.id === agent)?.installed);
-    const orch = await actions.createOrchestrator(projectId, agent, title, installed, base);
+    const orch = await actions.createOrchestrator(projectId, agent, title, installed, opts);
     await this.refreshSnapshot();
     this.openOrchestrator(orch.id);
     return orch;

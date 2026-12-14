@@ -1,3 +1,4 @@
+import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { coreCall, hasTauriRuntime } from '$lib/ipc/client';
 import type {
   AgentInfo,
@@ -71,6 +72,12 @@ export async function fetchBranchOptions(
   }
 }
 
+export async function pickFolder(): Promise<string | null> {
+  if (!hasTauriRuntime()) return null;
+  const selected = await openDialog({ directory: true, multiple: false });
+  return typeof selected === 'string' && selected ? selected : null;
+}
+
 export async function addProject(path: string, name?: string): Promise<ProjectInfo> {
   return coreCall<ProjectInfo>('project.add', {
     path,
@@ -78,21 +85,52 @@ export async function addProject(path: string, name?: string): Promise<ProjectIn
   });
 }
 
+export async function cloneProject(
+  url: string,
+  parentDir: string,
+  name?: string
+): Promise<ProjectInfo> {
+  return coreCall<ProjectInfo>('project.clone', {
+    url: url.trim(),
+    parent_dir: parentDir.trim(),
+    name: name?.trim() ? name.trim() : null
+  });
+}
+
+export async function createProject(parentDir: string, name: string): Promise<ProjectInfo> {
+  return coreCall<ProjectInfo>('project.create', {
+    parent_dir: parentDir.trim(),
+    name: name.trim()
+  });
+}
+
+export interface CreateOrchOptions {
+  base?: string;
+  openIn?: 'chat' | 'terminal';
+  model?: string;
+  effort?: string;
+}
+
 export async function createOrchestrator(
   projectId: number,
   agent: string,
   title: string,
   installed: boolean,
-  base?: string
+  opts: CreateOrchOptions = {}
 ): Promise<Orchestrator> {
-  const orch = await coreCall<Orchestrator>('orch.create', {
+  const openIn = opts.openIn ?? 'terminal';
+  const payload: Record<string, unknown> = {
     project_id: projectId,
     agent,
     title,
-    base: base?.trim() ? base.trim() : null,
-    start: false
-  });
-  if (installed) {
+    base: opts.base?.trim() ? opts.base.trim() : null,
+    start: false,
+    open_in: openIn
+  };
+  if (opts.model?.trim()) payload.model = opts.model.trim();
+  if (opts.effort?.trim()) payload.effort = opts.effort.trim();
+  const orch = await coreCall<Orchestrator>('orch.create', payload);
+  if (installed && openIn === 'terminal') {
     try {
       await coreCall('orch.start', { orchestrator_id: orch.id });
     } catch {

@@ -28,6 +28,8 @@ struct CreateOrchParams {
     #[serde(default)]
     start: bool,
     open_in: Option<String>,
+    model: Option<String>,
+    effort: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -100,6 +102,14 @@ async fn handle_orch_create(state: &CoreState, req: &Request) -> Response {
             return map_core_error(req.id, err);
         }
         orch.open_in = open_in;
+    }
+    if let Err(err) = save_orch_prefs(
+        &state.store,
+        orch.id,
+        p.model.as_deref(),
+        p.effort.as_deref(),
+    ) {
+        return map_core_error(req.id, err);
     }
     if p.start && orch.open_in == "terminal" {
         match start_orchestrator_from_state(state, orch.id, StartOrchOptions::default()).await {
@@ -233,18 +243,41 @@ pub(crate) async fn start_orchestrator_with(
     orchestrator_id: i64,
     opts: StartOrchOptions,
 ) -> Result<u64, CoreError> {
-    let cfg = build_orch_start_config(store, pty, orchestrator_id, opts)?;
+    let cfg = build_orch_start_config(store, registry, pty, orchestrator_id, opts)?;
     let pane_id = start_agent_pane(registry, pty, status, chat, cfg).await?;
     store.set_orchestrator_pane(orchestrator_id, Some(pane_id as i64))?;
     wake.register_pane(orchestrator_id, pane_id);
     Ok(pane_id)
 }
 
+fn save_orch_prefs(
+    store: &Store,
+    orch_id: i64,
+    model: Option<&str>,
+    effort: Option<&str>,
+) -> Result<(), CoreError> {
+    if let Some(m) = model.map(str::trim).filter(|s| !s.is_empty()) {
+        store.set_setting(&format!("orch.{orch_id}.model"), &json!(m))?;
+    }
+    if let Some(e) = effort.map(str::trim).filter(|s| !s.is_empty()) {
+        store.set_setting(&format!("orch.{orch_id}.effort"), &json!(e))?;
+    }
+    Ok(())
+}
+
+fn read_str_setting(store: &Store, key: &str) -> Option<String> {
+    match store.get_setting(key) {
+        Ok(Some(serde_json::Value::String(s))) if !s.trim().is_empty() => Some(s),
+        _ => None,
+    }
+}
+
 fn build_orch_start_config(
     store: &Store,
+    registry: &Registry,
     pty: &PtyManager,
     orchestrator_id: i64,
-    opts: StartOrchOptions,
+    mut opts: StartOrchOptions,
 ) -> Result<AgentStartConfig, CoreError> {
     let orch = store
         .get_orchestrator(orchestrator_id)?
@@ -260,6 +293,13 @@ fn build_orch_start_config(
         .worktree_path
         .map(PathBuf::from)
         .ok_or_else(|| CoreError::Invalid("orchestrator has no worktree".into()))?;
+    let spec = registry.get(&orch.agent);
+    if opts.model.is_none() && spec.is_some_and(|s| s.model.is_some()) {
+        opts.model = read_str_setting(store, &format!("orch.{}.model", orch.id));
+    }
+    if opts.effort.is_none() && spec.is_some_and(|s| s.effort.is_some()) {
+        opts.effort = read_str_setting(store, &format!("orch.{}.effort", orch.id));
+    }
     let default_bypass = resolve_agent_bypass(store, &orch.agent);
     let (cols, rows, launch_opts) = opts.normalized(default_bypass);
     Ok(AgentStartConfig {
@@ -298,3 +338,7 @@ pub(super) fn map_core_error(id: u64, err: CoreError) -> Response {
     };
     Response::err(id, ErrorBody::new(code, err.to_string()))
 }
+
+#[cfg(test)]
+#[path = "rpc_tests.rs"]
+mod tests;

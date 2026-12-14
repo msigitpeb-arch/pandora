@@ -72,3 +72,15 @@ export async function saveLastAgentSetting(agentId: string): Promise<void> {
     // Best-effort persistence
   }
 }
+
+export async function loadAgentOpenInSetting(agentId: string): Promise<string | null> {
+  if (!hasTauriRuntime()) return null;
+  try {
+    const res = await coreCall<{ value: unknown }>('setting.get', {
+      key: `agent.open_in.${agentId}`
+    });
+    return typeof res.value === 'string' && res.value.trim() ? res.value : null;
+  } catch {
+    return null;
+  }
+}

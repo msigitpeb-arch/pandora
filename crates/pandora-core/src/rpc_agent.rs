@@ -9,7 +9,9 @@ use serde_json::json;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
-use crate::agents::{build_args, detect, AgentSpec, ChatMode, LaunchOptions, Registry};
+use crate::agents::{
+    build_args, detect, spec::Protocol, AgentSpec, ChatMode, LaunchOptions, Registry,
+};
 use crate::chat::ChatService;
 use crate::pty::{PtyManager, SpawnSpec};
 use crate::rpc_pane::resolve_spawn_cwd;
@@ -44,6 +46,20 @@ struct StatusParams {
 }
 
 #[derive(Serialize)]
+struct AgentChatModel {
+    id: String,
+    name: String,
+}
+
+#[derive(Serialize)]
+struct AgentChatInfo {
+    protocol: Protocol,
+    models: Vec<AgentChatModel>,
+    ack_required: bool,
+    ack: bool,
+}
+
+#[derive(Serialize)]
 struct AgentListItem {
     id: String,
     name: String,
@@ -54,6 +70,7 @@ struct AgentListItem {
     structured: bool,
     models_flag: bool,
     effort_values: Vec<String>,
+    chat: Option<AgentChatInfo>,
 }
 
 pub async fn dispatch(
@@ -66,7 +83,7 @@ pub async fn dispatch(
     out_tx: &mpsc::Sender<Message>,
 ) -> Option<bool> {
     let resp = match req.method.as_str() {
-        "agent.list" => handle_list(registry, req.id).await,
+        "agent.list" => handle_list(registry, store, req.id).await,
         "agent.start" => handle_start(registry, pty, status, chat, store, req).await,
         "agent.status" => handle_status(status, req),
         _ => return None,
@@ -74,12 +91,15 @@ pub async fn dispatch(
     Some(out_tx.send(Message::Response(resp)).await.is_ok())
 }
 
-async fn handle_list(registry: &Registry, req_id: u64) -> Response {
+async fn handle_list(registry: &Registry, store: &Store, req_id: u64) -> Response {
     let handles: Vec<_> = registry
         .list()
         .into_iter()
         .cloned()
-        .map(spawn_detect)
+        .map(|spec| {
+            let ack = read_structured_ack(store, &spec.id);
+            spawn_detect(spec, ack)
+        })
         .collect();
     let mut items = Vec::with_capacity(handles.len());
     for handle in handles {
@@ -94,7 +114,14 @@ async fn handle_list(registry: &Registry, req_id: u64) -> Response {
     }
 }
 
-fn spawn_detect(spec: AgentSpec) -> JoinHandle<AgentListItem> {
+fn read_structured_ack(store: &Store, agent_id: &str) -> bool {
+    matches!(
+        store.get_setting(&format!("agent.structured_ack.{agent_id}")),
+        Ok(Some(serde_json::Value::Bool(true)))
+    )
+}
+
+fn spawn_detect(spec: AgentSpec, ack: bool) -> JoinHandle<AgentListItem> {
     tokio::task::spawn_blocking(move || {
         let det = detect(&spec);
         let structured = spec.structured.is_some();
@@ -104,6 +131,19 @@ fn spawn_detect(spec: AgentSpec) -> JoinHandle<AgentListItem> {
             .as_ref()
             .map(|e| e.values.clone())
             .unwrap_or_default();
+        let chat = spec.structured.as_ref().map(|s| AgentChatInfo {
+            protocol: s.protocol,
+            models: s
+                .models
+                .iter()
+                .map(|m| AgentChatModel {
+                    id: m.id.clone(),
+                    name: m.name.clone(),
+                })
+                .collect(),
+            ack_required: s.protocol == Protocol::ClaudeStream,
+            ack,
+        });
         AgentListItem {
             id: spec.id,
             name: spec.name,
@@ -114,6 +154,7 @@ fn spawn_detect(spec: AgentSpec) -> JoinHandle<AgentListItem> {
             structured,
             models_flag,
             effort_values,
+            chat,
         }
     })
 }
@@ -309,42 +350,5 @@ fn map_core_error(id: u64, err: CoreError) -> Response {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn start_params_reads_agent_bypass_only_when_true() {
-        let store = Store::open_in_memory().unwrap();
-        let req = Request::new(1, "agent.start", json!({ "agent": "claude" }));
-
-        let p = parse_start_params(&store, &req).unwrap();
-        assert!(!p.opts.bypass);
-
-        store
-            .set_setting("agent.bypass.claude", &json!("true"))
-            .unwrap();
-        assert!(!parse_start_params(&store, &req).unwrap().opts.bypass);
-
-        store
-            .set_setting("agent.bypass.claude", &json!(false))
-            .unwrap();
-        assert!(!parse_start_params(&store, &req).unwrap().opts.bypass);
-
-        store
-            .set_setting("agent.bypass.claude", &json!(true))
-            .unwrap();
-        assert!(parse_start_params(&store, &req).unwrap().opts.bypass);
-
-        let override_req = Request::new(
-            2,
-            "agent.start",
-            json!({ "agent": "claude", "bypass": false }),
-        );
-        assert!(
-            !parse_start_params(&store, &override_req)
-                .unwrap()
-                .opts
-                .bypass
-        );
-    }
-}
+#[path = "rpc_agent_tests.rs"]
+mod tests;

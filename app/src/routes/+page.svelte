@@ -1,14 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import AddProjectDialog from '$lib/components/AddProjectDialog.svelte';
   import AgentsView from '$lib/components/AgentsView.svelte';
   import HomeView from '$lib/components/HomeView.svelte';
-  import JumpPalette from '$lib/components/JumpPalette.svelte';
-  import NewOrchDialog from '$lib/components/NewOrchDialog.svelte';
   import NotifView from '$lib/components/NotifView.svelte';
   import RailNav from '$lib/components/RailNav.svelte';
   import RightPanel from '$lib/components/RightPanel.svelte';
   import SettingsView from '$lib/components/SettingsView.svelte';
+  import ShellDialogs from '$lib/components/ShellDialogs.svelte';
   import Sidebar from '$lib/components/Sidebar.svelte';
   import SidebarMini from '$lib/components/SidebarMini.svelte';
   import SkillsView from '$lib/components/SkillsView.svelte';
@@ -17,28 +15,17 @@
   import WorkspaceMain from '$lib/components/WorkspaceMain.svelte';
   import { chatStore } from '$lib/stores/chat.svelte';
   import { coreStore } from '$lib/stores/core.svelte';
-  import type { PageId } from '$lib/stores/coreLogic';
+  import { PAGE_META } from '$lib/stores/pageMeta';
   import { sessionStore } from '$lib/stores/session.svelte';
+  import { handleGlobalKeydown } from '$lib/stores/shortcuts';
   import { buildSidebarRows, type SidebarRow } from '$lib/stores/sidebarLogic';
-
-  const pageMeta: Record<PageId, { title: string; subtitle: string }> = {
-    home: { title: 'Beranda', subtitle: 'Ringkasan workspace dan perhatian akan hadir di sini.' },
-    chat: { title: 'Workspace', subtitle: 'Pilih atau mulai orchestrator untuk memulai.' },
-    worker: { title: 'Worker', subtitle: 'Terminal worker akan tampil di sini.' },
-    shell: { title: 'Terminal shell', subtitle: 'Terminal shell di worktree aktif.' },
-    flow: { title: 'Workflow', subtitle: 'Board task per project akan hadir di sini.' },
-    notif: { title: 'Notifikasi', subtitle: 'Peringatan dan permintaan izin akan hadir di sini.' },
-    skills: { title: 'Skills', subtitle: 'Pengelolaan skill lokal tiap agent akan hadir di sini.' },
-    agents: { title: 'Agent', subtitle: 'Status deteksi CLI resmi akan hadir di sini.' },
-    settings: { title: 'Pengaturan', subtitle: 'Preferensi terminal, lampiran, dan core.' }
-  };
 
   let newOrchOpen = $state(false);
   let addProjectOpen = $state(false);
   let paletteOpen = $state(false);
   let rightTab = $state<'files' | 'changes' | 'tasks'>('files');
 
-  const activeMeta = $derived(pageMeta[coreStore.page]);
+  const activeMeta = $derived(PAGE_META[coreStore.page]);
   const workPage = $derived(
     coreStore.page === 'chat' || coreStore.page === 'worker' || coreStore.page === 'shell'
   );
@@ -76,12 +63,8 @@
     void coreStore.init();
     chatStore.init();
     sessionStore.init();
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        handleSearchTrigger();
-      }
-    };
+    const onKey = (e: KeyboardEvent) =>
+      handleGlobalKeydown(e, handleSearchTrigger, () => (newOrchOpen = true));
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
@@ -181,25 +164,14 @@
     onReconnect={() => void coreStore.connectAndSync()}
   />
 
-  <NewOrchDialog
-    open={newOrchOpen}
-    project={coreStore.activeProject}
-    projects={coreStore.model.projects}
-    orchestrators={coreStore.model.orchestrators}
-    agents={coreStore.model.agents}
-    onClose={() => (newOrchOpen = false)}
-    onAddProject={(path, name) => coreStore.addProject(path, name)}
-    onCreate={(projectId, agent, title, base) =>
-      coreStore.createOrchestrator(projectId, agent, title, base)}
+  <ShellDialogs
+    {newOrchOpen}
+    {addProjectOpen}
+    {paletteOpen}
+    onCloseNewOrch={() => (newOrchOpen = false)}
+    onCloseAddProject={() => (addProjectOpen = false)}
+    onClosePalette={() => (paletteOpen = false)}
   />
-
-  <AddProjectDialog
-    open={addProjectOpen}
-    onClose={() => (addProjectOpen = false)}
-    onAdd={(path, name) => coreStore.addProject(path, name)}
-  />
-
-  <JumpPalette open={paletteOpen} onClose={() => (paletteOpen = false)} />
 </div>
 
 <style>

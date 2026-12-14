@@ -14,9 +14,16 @@ pub fn git(dir: &Path, args: &[&str]) -> Result<String, CoreError> {
         let msg = if stderr.is_empty() {
             format!("git {} failed with {}", args.join(" "), output.status)
         } else {
-            stderr
+            truncate_chars(&stderr, 2000)
         };
         return Err(CoreError::Git(msg));
     }
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+fn truncate_chars(s: &str, max_chars: usize) -> String {
+    match s.char_indices().nth(max_chars) {
+        Some((idx, _)) => s[..idx].to_owned(),
+        None => s.to_owned(),
+    }
 }
