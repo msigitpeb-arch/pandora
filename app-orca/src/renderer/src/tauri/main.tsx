@@ -1,0 +1,62 @@
+import '../assets/renderer.css'
+
+import { StrictMode, Suspense } from 'react'
+import { useTranslation } from 'react-i18next'
+import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
+import { useTranslate } from '@/i18n/use-translate'
+import { applyDocumentTheme } from '../app-shell/appearance/document-theme'
+import { getOrCreateRendererRoot } from '../app-shell/startup/react-renderer-root'
+import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
+import { I18nProvider } from '../i18n/I18nProvider'
+import { installOsFileDropCancellationGuard } from '../lib/files/drop/os-file-drop-cancellation-guard'
+import { installAppKeyboardRouter } from '../lib/keyboard/app-keyboard-router'
+import { installBodyOverlayAttributes } from '../lib/overlay-interaction/body-overlay-attributes'
+import { installTauriPreloadApi } from './tauri-preload-api'
+
+installTauriPreloadApi()
+
+const disposeOsFileDropGuard = installOsFileDropCancellationGuard()
+import.meta.hot?.dispose(disposeOsFileDropGuard)
+const disposeBodyOverlayAttributes = installBodyOverlayAttributes()
+import.meta.hot?.dispose(disposeBodyOverlayAttributes)
+installAppKeyboardRouter()
+applyDocumentTheme('system', { disableTransitions: false })
+
+const App = lazy(() => import('../App'))
+
+function TauriRoot(): React.JSX.Element {
+  const t = useTranslate()
+  useTranslation()
+  return (
+    <RecoverableRenderErrorBoundary
+      boundaryId="app.root"
+      surface="app-root"
+      title={t('app.recoverableError.rootTitle', 'Pandora hit a renderer error.')}
+      description={t(
+        'app.recoverableError.rootDescription',
+        'The app shell could not finish rendering. Retry to remount it, or relaunch Pandora if the error persists.'
+      )}
+    >
+      <Suspense fallback={<div className="min-h-dvh bg-background" />}>
+        <App />
+      </Suspense>
+    </RecoverableRenderErrorBoundary>
+  )
+}
+
+const rootElement = document.getElementById('root')
+if (!rootElement) {
+  throw new Error('Renderer root element not found.')
+}
+
+getOrCreateRendererRoot(rootElement, import.meta.hot?.data).render(
+  <StrictMode>
+    <I18nProvider>
+      <TauriRoot />
+    </I18nProvider>
+  </StrictMode>
+)
+
+void import('../lib/pane-manager/terminal-rendering/pane-webgl-renderer').then(
+  ({ primeTerminalWebglAddon }) => primeTerminalWebglAddon()
+)
