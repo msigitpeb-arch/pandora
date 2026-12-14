@@ -4,6 +4,8 @@
   --pane: #272727;
   --raised: #2e2e2e;
   --popover: #242424;
+  --surface-muted: #262626;
+  --effort-bg: color-mix(in srgb, var(--surface-muted) 55%, transparent);
   --field: #272727;
   --hover: #333333;
   --hover-accent: #404040;

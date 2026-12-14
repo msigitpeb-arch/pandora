@@ -1,7 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import PickerBody from '$lib/components/PickerBody.svelte';
-  import PickerEffort from '$lib/components/PickerEffort.svelte';
   import PickerFooter from '$lib/components/PickerFooter.svelte';
   import PickerSearch from '$lib/components/PickerSearch.svelte';
   import { pop } from '$lib/motion/transitions';
@@ -30,6 +29,7 @@
     pendingSwitch?: PendingAgentSwitch | null;
     onSelectSameAgent: (model?: string, effort?: string) => void;
     onSelectOtherAgent: (pending: PendingAgentSwitch) => void;
+    onConfirmSwitchAgent?: (pending: PendingAgentSwitch) => void;
     onCancelSwitch?: () => void;
     onRefreshAgents?: () => void;
     onClose: () => void;
@@ -47,6 +47,7 @@
     pendingSwitch = null,
     onSelectSameAgent,
     onSelectOtherAgent,
+    onConfirmSwitchAgent,
     onCancelSwitch,
     onRefreshAgents,
     onClose
@@ -57,6 +58,7 @@
   let popEl: HTMLDivElement | undefined = $state();
   let searchEl: HTMLInputElement | undefined = $state();
 
+  const searchingAll = $derived(query.trim().length > 0);
   const effectiveAgent = $derived(pendingSwitch?.agent ?? currentAgent);
   const allEntries = $derived(
     buildPickerEntries(agents, currentAgent, sessionModels, effortValues)
@@ -73,6 +75,15 @@
   const activeEfforts = $derived(activeEntry?.effortValues ?? []);
   const activeEffort = $derived(
     resolveActiveEffort(activeEntry, currentAgent, currentEffort, pendingSwitch)
+  );
+  const showSwitchAction = $derived(
+    layout === 'composer' &&
+      Boolean(
+        activeEntry &&
+        activeEntry.id !== currentAgent &&
+        !activeEntry.ackMissing &&
+        activeEntry.hasChat
+      )
   );
 
   $effect(() => {
@@ -102,6 +113,7 @@
 
   function pickModel(entry: PickerAgentEntry, model: ModelOption) {
     if (entry.ackMissing || (layout === 'composer' && !entry.hasChat)) return;
+    selectedAgentId = entry.id;
     if (entry.id === currentAgent) {
       onCancelSwitch?.();
       onSelectSameAgent(model.id, undefined);
@@ -120,6 +132,15 @@
       onSelectOtherAgent(createPendingSwitch(activeEntry, m, effortId));
     }
   }
+
+  function confirmSwitch() {
+    if (!activeEntry) return;
+    const m = activeEntry.models.find((x) => x.id === activeModel) ?? activeEntry.models[0];
+    const pending = createPendingSwitch(activeEntry, m, activeEffort ?? undefined);
+    if (onConfirmSwitchAgent) onConfirmSwitchAgent(pending);
+    else onSelectOtherAgent(pending);
+    onClose();
+  }
 </script>
 
 {#if open}
@@ -129,11 +150,16 @@
     role="dialog"
     aria-label="Pilih agent dan model"
     tabindex="-1"
-    transition:pop={{ side: 'bottom', duration: layout === 'composer' ? 150 : 0 }}
+    transition:pop={{ side: 'bottom', duration: 150 }}
     bind:this={popEl}
     onkeydown={(e) => handlePickerKeyDown(e, popEl, onClose)}
   >
-    <PickerSearch bind:query bind:inputEl={searchEl} {onRefreshAgents} />
+    <PickerSearch
+      bind:query
+      bind:inputEl={searchEl}
+      activeAgentName={activeEntry?.name}
+      {onRefreshAgents}
+    />
 
     <PickerBody
       {layout}
@@ -142,17 +168,19 @@
       {activeModel}
       {activeEfforts}
       {activeEffort}
+      {searchingAll}
       onSelectAgent={selectAgent}
       onPickModel={pickModel}
       onPickEffort={pickEffort}
     />
 
-    {#if layout === 'composer' && activeEfforts.length > 0 && !activeEntry?.ackMissing}
-      <PickerEffort efforts={activeEfforts} {activeEffort} onPickEffort={pickEffort} />
-    {/if}
-
-    {#if pendingSwitch}
-      <PickerFooter {pendingSwitch} onCancel={onCancelSwitch} />
+    {#if showSwitchAction}
+      <PickerFooter
+        targetAgentName={activeEntry?.name ?? ''}
+        hasPendingSwitch={Boolean(pendingSwitch)}
+        onConfirmSwitch={confirmSwitch}
+        {onCancelSwitch}
+      />
     {/if}
   </div>
 {/if}
@@ -162,7 +190,7 @@
     position: absolute;
     right: 0;
     bottom: 100%;
-    width: min(520px, 100%);
+    width: min(560px, 100%);
     margin-bottom: 8px;
     background: var(--popover);
     border: 1px solid var(--line-strong);

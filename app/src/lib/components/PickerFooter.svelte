@@ -1,33 +1,56 @@
 <script lang="ts">
-  import type { PendingAgentSwitch } from '$lib/stores/agentPickerLogic';
-
   interface Props {
-    pendingSwitch: PendingAgentSwitch;
-    onCancel?: () => void;
+    targetAgentName: string;
+    hasPendingSwitch?: boolean;
+    onConfirmSwitch?: () => void;
+    onCancelSwitch?: () => void;
   }
 
-  let { pendingSwitch, onCancel }: Props = $props();
+  let {
+    targetAgentName,
+    hasPendingSwitch = false,
+    onConfirmSwitch,
+    onCancelSwitch
+  }: Props = $props();
 </script>
 
 <div class="switch-foot">
-  <span>Pindah ke {pendingSwitch.agentName} untuk pesan berikutnya</span>
-  <button type="button" class="cancel-sw" onclick={() => onCancel?.()}>Batal</button>
+  <button type="button" class="switch-btn" onclick={() => onConfirmSwitch?.()}>
+    Ganti ke {targetAgentName}
+  </button>
+  {#if hasPendingSwitch && onCancelSwitch}
+    <button type="button" class="cancel-sw" onclick={onCancelSwitch}>Batal</button>
+  {/if}
 </div>
 
 <style>
   .switch-foot {
+    height: 38px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 12px;
+    padding: 0 10px;
     border-top: 1px solid var(--line);
     background: var(--side);
-    font-size: 12.5px;
+    font-size: 12px;
     color: var(--muted);
   }
+  .switch-btn {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .switch-btn:hover {
+    background: var(--accent-hover);
+  }
   .cancel-sw {
-    padding: 4px 10px;
+    height: 26px;
+    padding: 0 10px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--line-strong);
     color: var(--text);

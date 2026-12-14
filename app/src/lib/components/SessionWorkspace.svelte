@@ -76,6 +76,7 @@
   {onOpenAttach}
   {onPickSwitchAgent}
   onSelectOtherAgent={(p) => sessionStore.setPendingSwitch(orch.id, p)}
+  onConfirmSwitchAgent={(p) => void sessionStore.switchAgent(orch.id, p.agent, p.model, p.effort)}
   onCancelSwitch={() => sessionStore.setPendingSwitch(orch.id, null)}
   onRefreshAgents={() => void coreStore.refreshSnapshot()}
   onSend={handleSendToSession}

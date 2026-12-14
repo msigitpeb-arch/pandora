@@ -14,10 +14,9 @@
     agents: AgentInfo[];
     onPick: (ref: TabRef) => void;
     onClose: (ref: TabRef) => void;
-    onNewTab: () => void;
+    onReorder?: (fromIndex: number, toIndex: number) => void;
     onNewOrchForAgent: (agentId: string, openIn: 'chat' | 'terminal') => void;
     onNewShell: () => void;
-    onOpenSettings: () => void;
     onOpenAgents: () => void;
     onToggleTerm: () => void;
   }
@@ -31,10 +30,9 @@
     agents,
     onPick,
     onClose,
-    onNewTab,
+    onReorder,
     onNewOrchForAgent,
     onNewShell,
-    onOpenSettings,
     onOpenAgents,
     onToggleTerm
   }: Props = $props();
@@ -42,6 +40,10 @@
   let menuOpen = $state(false);
   let addWrap: HTMLDivElement | undefined = $state();
   let addBtn: HTMLButtonElement | undefined = $state();
+  let listEl: HTMLDivElement | undefined = $state();
+  let dragIndex = $state<number | null>(null);
+  let dragStartX = 0;
+  let didDrag = $state(false);
 
   $effect(() => {
     if (!menuOpen) return;
@@ -56,12 +58,57 @@
     menuOpen = false;
     if (refocus) addBtn?.focus();
   }
+
+  function handleTabPointerDown(index: number, e: PointerEvent) {
+    if (e.button !== 0 || !onReorder) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('.tab-close')) return;
+    dragIndex = index;
+    dragStartX = e.clientX;
+    didDrag = false;
+
+    const onMove = (ev: PointerEvent) => {
+      if (dragIndex == null || !listEl) return;
+      if (!didDrag && Math.abs(ev.clientX - dragStartX) < 5) return;
+      didDrag = true;
+      const pills = [...listEl.querySelectorAll<HTMLElement>('.tab-pill')];
+      for (let i = 0; i < pills.length; i++) {
+        const rect = pills[i].getBoundingClientRect();
+        if (ev.clientX >= rect.left && ev.clientX <= rect.right && i !== dragIndex) {
+          onReorder(dragIndex, i);
+          dragIndex = i;
+          break;
+        }
+      }
+    };
+
+    const onUp = () => {
+      dragIndex = null;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }
 </script>
 
 <div class="tabbar" role="region" aria-label="Bar tab">
-  <div class="tablist" role="tablist" aria-label="Tab terbuka">
-    {#each tabs as tab (tab.key)}
-      <TabPill {tab} {onPick} {onClose} />
+  <div class="tablist" role="tablist" aria-label="Tab terbuka" bind:this={listEl}>
+    {#each tabs as tab, idx (tab.key)}
+      <TabPill
+        {tab}
+        index={idx}
+        dragging={didDrag && dragIndex === idx}
+        onPick={(ref) => {
+          if (!didDrag) onPick(ref);
+          didDrag = false;
+        }}
+        {onClose}
+        onPointerDownTab={handleTabPointerDown}
+      />
     {/each}
   </div>
 
@@ -82,12 +129,12 @@
     <TabAddMenu
       open={menuOpen}
       {hasActiveOrch}
+      {tabs}
       {agents}
       onClose={() => closeMenu(true)}
-      onNewWorkspace={onNewTab}
+      {onPick}
       {onNewOrchForAgent}
       {onNewShell}
-      {onOpenSettings}
       {onOpenAgents}
     />
   </div>
@@ -125,9 +172,9 @@
     border: none;
     background: transparent;
     color: var(--muted);
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
+    width: 26px;
+    height: 26px;
+    border-radius: var(--radius-md);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -150,7 +197,7 @@
     border: 1px solid var(--line-strong);
     color: var(--text-body);
     border-radius: var(--radius-pill);
-    padding: 5px 12px;
+    padding: 4px 10px;
     font-size: 12px;
     font-family: inherit;
   }

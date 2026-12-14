@@ -14,9 +14,44 @@ export interface PickerAgentEntry {
   id: string;
   name: string;
   hasChat: boolean;
+  hasTerminal: boolean;
   ackMissing: boolean;
   models: ModelOption[];
   effortValues: ModelOption[];
+}
+
+export const PICKER_MODEL_LIMIT = 6;
+
+function normalizeModelLabel(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s._]+/g, '-');
+}
+
+export function shouldShowModelId(model: ModelOption): boolean {
+  return normalizeModelLabel(model.id) !== normalizeModelLabel(model.name);
+}
+
+export function splitVisibleModels(
+  models: ModelOption[],
+  expanded: boolean,
+  limit = PICKER_MODEL_LIMIT
+): { visible: ModelOption[]; hiddenCount: number } {
+  if (expanded || models.length <= limit) {
+    return { visible: models, hiddenCount: 0 };
+  }
+  return {
+    visible: models.slice(0, limit),
+    hiddenCount: models.length - limit
+  };
+}
+
+export function pickerSearchPlaceholder(query: string, activeAgentName?: string): string {
+  if (query.trim().length > 0 || !activeAgentName) {
+    return 'Cari semua agent dan model…';
+  }
+  return `Cari model ${activeAgentName}…`;
 }
 
 const EFFORT_SHORT: Record<string, string> = {
@@ -94,6 +129,7 @@ export function buildPickerEntries(
       id: a.id,
       name: AGENT_DISPLAY_NAMES[a.id] ?? a.name,
       hasChat,
+      hasTerminal: a.installed,
       ackMissing,
       models,
       effortValues

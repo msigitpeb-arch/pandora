@@ -1,17 +1,28 @@
 <script lang="ts">
-  import { Plus, Settings, Terminal } from '@lucide/svelte';
+  import { SquareTerminal } from '@lucide/svelte';
 
   interface Props {
     hasActiveOrch: boolean;
     onNewShell: () => void;
-    onOpenSettings: () => void;
-    onNewWorkspace: () => void;
   }
 
-  let { hasActiveOrch, onNewShell, onOpenSettings, onNewWorkspace }: Props = $props();
+  let { hasActiveOrch, onNewShell }: Props = $props();
+  let rowEl: HTMLDivElement | undefined = $state();
+
+  function handleKeyDown(e: KeyboardEvent) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (!rowEl) return;
+    const btns = [...rowEl.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+    if (btns.length <= 1) return;
+    e.preventDefault();
+    const idx = btns.indexOf(document.activeElement as HTMLButtonElement);
+    const step = e.key === 'ArrowRight' ? 1 : -1;
+    const next = idx < 0 ? 0 : (idx + step + btns.length) % btns.length;
+    btns[next].focus();
+  }
 </script>
 
-<div class="quick-row">
+<div class="quick-row" role="none" bind:this={rowEl} onkeydown={handleKeyDown}>
   <button
     type="button"
     role="menuitem"
@@ -21,52 +32,30 @@
     aria-label="Terminal baru"
     onclick={onNewShell}
   >
-    <Terminal size={16} strokeWidth={1.75} aria-hidden="true" />
-    <span>Terminal</span>
-  </button>
-
-  <button
-    type="button"
-    role="menuitem"
-    class="quick-btn"
-    aria-label="Pengaturan"
-    onclick={onOpenSettings}
-  >
-    <Settings size={16} strokeWidth={1.75} aria-hidden="true" />
-    <span>Pengaturan</span>
-  </button>
-
-  <button
-    type="button"
-    role="menuitem"
-    class="quick-btn"
-    aria-label="Buat workspace"
-    onclick={onNewWorkspace}
-  >
-    <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
-    <span>Workspace</span>
+    <SquareTerminal size={16} strokeWidth={1.75} aria-hidden="true" />
+    <span>Terminal baru</span>
   </button>
 </div>
 
 <style>
   .quick-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    display: flex;
     gap: 4px;
   }
 
   .quick-btn {
+    flex: 1;
     height: 32px;
-    padding: 0 6px;
+    padding: 0 10px;
     border-radius: var(--radius-sm);
     background: var(--field);
     border: 1px solid var(--line);
     color: var(--text);
-    font-size: 12px;
+    font-size: 12.5px;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
+    gap: 6px;
     transition: background 100ms;
   }
 
