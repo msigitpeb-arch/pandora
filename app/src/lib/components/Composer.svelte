@@ -120,8 +120,11 @@
       <textarea
         id="pandora-input"
         rows="1"
+        disabled={!orch}
         bind:value={draft}
-        placeholder="Tanya apa saja, @ untuk file, / untuk perintah"
+        placeholder={orch
+          ? 'Tanya apa saja, @ untuk file, / untuk perintah'
+          : 'Pilih atau buat orchestrator dulu'}
         oninput={() => (error = '')}
         onkeydown={handleKeyDown}
       ></textarea>
@@ -210,6 +213,10 @@
   textarea:focus-visible {
     outline: none;
     box-shadow: none;
+  }
+  textarea:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
   }
   .meta-row {
     display: flex;
