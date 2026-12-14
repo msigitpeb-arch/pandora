@@ -1,8 +1,22 @@
 <script lang="ts">
+  import NewOrchAgentFields from '$lib/components/NewOrchAgentFields.svelte';
+  import NewOrchFooter from '$lib/components/NewOrchFooter.svelte';
   import ProjectPicker from '$lib/components/ProjectPicker.svelte';
-  import { fetchBranchOptions } from '$lib/stores/coreActions';
+  import type { CreateOrchOptions } from '$lib/stores/coreActions';
   import type { AgentInfo, Orchestrator, ProjectInfo } from '$lib/stores/coreLogic';
-  import { loadLastAgentSetting, saveLastAgentSetting } from '$lib/stores/corePrefs';
+  import {
+    loadAgentOpenInSetting,
+    loadLastAgentSetting,
+    saveLastAgentSetting
+  } from '$lib/stores/corePrefs';
+  import { generateWorkspaceName, resolveDefaultOpenIn } from '$lib/stores/nameLogic';
+  import {
+    isDialogBackdropClick,
+    loadProjectBranches,
+    pickInitialProjectValue,
+    resolveInitialAgent,
+    submitNewOrch
+  } from '$lib/stores/newOrchLogic';
   import {
     AGENT_DISPLAY_NAMES,
     nextOrchNumber,
@@ -17,7 +31,12 @@
     agents: AgentInfo[];
     onClose: () => void;
     onAddProject: (path: string, name?: string) => Promise<ProjectInfo>;
-    onCreate: (projectId: number, agent: string, title: string, base?: string) => Promise<unknown>;
+    onCreate: (
+      projectId: number,
+      agent: string,
+      title: string,
+      opts: CreateOrchOptions
+    ) => Promise<unknown>;
   }
 
   let { open, project, projects, orchestrators, agents, onClose, onAddProject, onCreate }: Props =
@@ -30,35 +49,38 @@
   let selectedBranch = $state('');
   let loadingBranches = $state(false);
   let title = $state('');
+  let placeholderName = $state(generateWorkspaceName());
   let selectedAgent = $state('claude');
+  let openIn = $state<'chat' | 'terminal'>('terminal');
+  let model = $state('');
+  let effort = $state('');
   let busy = $state(false);
   let error = $state('');
   let hasFailed = $state(false);
 
   const isNewProject = $derived(selectedProjectValue === '__new__');
-  const agentOptions = $derived(
-    agents.length > 0
-      ? agents.map((a) => ({ id: a.id, label: a.name }))
-      : Object.entries(AGENT_DISPLAY_NAMES).map(([id, label]) => ({ id, label }))
-  );
+  const effectiveTitle = $derived(title.trim() || placeholderName);
   const branchPreview = $derived(
     slugifyBranchPreview(
-      title,
+      effectiveTitle,
       isNewProject ? 1 : nextOrchNumber(orchestrators, Number(selectedProjectValue))
     )
   );
-  const submitDisabled = $derived(busy || !title.trim() || (isNewProject && !newPath.trim()));
+  const submitDisabled = $derived(busy || (isNewProject && !newPath.trim()));
+
+  async function syncAgentDefaults(agentId: string) {
+    model = '';
+    effort = '';
+    const savedOpenIn = await loadAgentOpenInSetting(agentId);
+    openIn = resolveDefaultOpenIn(
+      agents.find((a) => a.id === agentId),
+      savedOpenIn
+    );
+  }
 
   async function loadBranchesFor(val: string) {
-    if (val === '__new__') {
-      branches = [];
-      selectedBranch = '';
-      return;
-    }
-    const id = Number(val);
-    const fallback = projects.find((p) => p.id === id)?.branch ?? 'main';
-    loadingBranches = true;
-    const res = await fetchBranchOptions(id, fallback);
+    loadingBranches = val !== '__new__';
+    const res = await loadProjectBranches(val, projects);
     branches = res.branches;
     selectedBranch = res.current;
     loadingBranches = false;
@@ -66,21 +88,21 @@
 
   async function initDialogState() {
     title = '';
+    placeholderName = generateWorkspaceName();
     newPath = '';
     newName = '';
     error = '';
     hasFailed = false;
-    selectedProjectValue = project
-      ? String(project.id)
-      : projects[0]
-        ? String(projects[0].id)
-        : '__new__';
+    selectedProjectValue = pickInitialProjectValue(project, projects);
     void loadBranchesFor(selectedProjectValue);
     const saved = await loadLastAgentSetting();
-    if (saved && agentOptions.some((a) => a.id === saved)) selectedAgent = saved;
-    else if (!agentOptions.some((a) => a.id === selectedAgent)) {
-      selectedAgent = agentOptions[0]?.id ?? 'claude';
-    }
+    selectedAgent = resolveInitialAgent(
+      agents,
+      saved,
+      selectedAgent,
+      Object.keys(AGENT_DISPLAY_NAMES)
+    );
+    await syncAgentDefaults(selectedAgent);
   }
 
   $effect(() => {
@@ -94,30 +116,28 @@
   });
 
   function onBackdrop(e: MouseEvent) {
-    if (e.target !== dialogEl || !dialogEl) return;
-    const r = dialogEl.getBoundingClientRect();
-    if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)
-      onClose();
+    if (dialogEl && isDialogBackdropClick(dialogEl, e)) onClose();
   }
 
   async function runSubmit() {
-    const cleanTitle = title.trim();
-    if (!cleanTitle || (isNewProject && !newPath.trim())) return;
+    if (isNewProject && !newPath.trim()) return;
     busy = true;
     error = '';
     try {
-      let targetProjectId: number;
-      let baseBranch: string | undefined = selectedBranch || undefined;
-      if (isNewProject) {
-        const added = await onAddProject(newPath.trim(), newName.trim() || undefined);
-        selectedProjectValue = String(added.id);
-        targetProjectId = added.id;
-        baseBranch = undefined;
-      } else {
-        targetProjectId = Number(selectedProjectValue);
-      }
-      await saveLastAgentSetting(selectedAgent);
-      await onCreate(targetProjectId, selectedAgent, cleanTitle, baseBranch);
+      const opts = {
+        isNewProject,
+        newPath,
+        newName,
+        selectedProjectValue,
+        selectedBranch,
+        selectedAgent,
+        effectiveTitle,
+        openIn,
+        model,
+        effort
+      };
+      const deps = { onAddProject, saveLastAgent: saveLastAgentSetting, onCreate };
+      selectedProjectValue = String(await submitNewOrch(opts, deps));
       onClose();
     } catch (err) {
       hasFailed = true;
@@ -172,57 +192,28 @@
       onSelectBranch={(val) => (selectedBranch = val)}
     />
     <div class="pandora-field">
-      <label for="new-ws-title">Nama</label>
+      <label for="new-ws-title">Nama (opsional)</label>
       <input
         id="new-ws-title"
         bind:value={title}
-        placeholder="Mis. Fitur scraping"
+        placeholder={placeholderName}
         autocomplete="off"
       />
     </div>
-    <div class="pandora-field">
-      <label for="new-ws-agent">Agent</label>
-      <select id="new-ws-agent" bind:value={selectedAgent}>
-        {#each agentOptions as opt (opt.id)}<option value={opt.id}>{opt.label}</option>{/each}
-      </select>
-    </div>
-    <details class="advanced">
-      <summary>Advanced</summary>
-      <p class="adv-preview">Branch baru: <span class="meta-mono">{branchPreview}</span></p>
-    </details>
-    {#if error}<p class="pandora-err" role="alert">{error}</p>{/if}
-    <div class="pandora-modal-actions">
-      <button type="button" class="pandora-btn-sec" onclick={onClose}>Batal</button>
-      <button type="submit" class="pandora-btn-pri" disabled={submitDisabled}>
-        {busy ? 'Membuat…' : hasFailed ? 'Coba lagi' : 'Buat workspace'}
-      </button>
-    </div>
+    <NewOrchAgentFields
+      {agents}
+      {selectedAgent}
+      {openIn}
+      {model}
+      {effort}
+      onSelectAgent={(id) => {
+        selectedAgent = id;
+        void syncAgentDefaults(id);
+      }}
+      onSelectOpenIn={(mode) => (openIn = mode)}
+      onSelectModel={(val) => (model = val)}
+      onSelectEffort={(val) => (effort = val)}
+    />
+    <NewOrchFooter {branchPreview} {error} {busy} {hasFailed} {submitDisabled} {onClose} />
   </form>
 </dialog>
-
-<style>
-  .advanced {
-    border-top: 1px solid var(--line);
-    padding-top: 10px;
-    font-size: 13px;
-    color: var(--muted);
-  }
-  .advanced summary {
-    cursor: pointer;
-    user-select: none;
-  }
-  .advanced summary:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-    box-shadow: var(--focus-ring);
-    border-radius: 4px;
-  }
-  .adv-preview {
-    margin: 8px 0 0;
-  }
-  .meta-mono {
-    font-family: var(--font-mono);
-    font-size: 12.5px;
-    color: var(--text);
-  }
-</style>

@@ -1,0 +1,97 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { AgentInfo, ProjectInfo } from '$lib/stores/coreLogic';
+import { pickInitialProjectValue, resolveInitialAgent, submitNewOrch } from './newOrchLogic';
+
+const proj = (id: number): ProjectInfo => ({
+  id,
+  name: `p${id}`,
+  path: `/p${id}`,
+  created_at: 0,
+  branch: 'main',
+  dirty: false
+});
+
+const agent = (id: string): AgentInfo => ({
+  id,
+  name: id,
+  verified: true,
+  installed: true,
+  version: null,
+  matches: true,
+  effort_values: []
+});
+
+describe('newOrchLogic', () => {
+  it('picks active project, then first project, else __new__', () => {
+    expect(pickInitialProjectValue(proj(2), [proj(1), proj(2)])).toBe('2');
+    expect(pickInitialProjectValue(null, [proj(1)])).toBe('1');
+    expect(pickInitialProjectValue(null, [])).toBe('__new__');
+  });
+
+  it('resolves initial agent from saved, current, or fallback', () => {
+    const list = [agent('codex'), agent('gemini')];
+    expect(resolveInitialAgent(list, 'gemini', 'claude', ['claude'])).toBe('gemini');
+    expect(resolveInitialAgent(list, 'missing', 'codex', ['claude'])).toBe('codex');
+    expect(resolveInitialAgent(list, null, 'claude', ['claude'])).toBe('codex');
+    expect(resolveInitialAgent([], null, 'claude', ['agy'])).toBe('agy');
+  });
+
+  it('submits existing project with base branch and settings', async () => {
+    const onAddProject = vi.fn();
+    const saveLastAgent = vi.fn().mockResolvedValue(undefined);
+    const onCreate = vi.fn().mockResolvedValue(undefined);
+    const id = await submitNewOrch(
+      {
+        isNewProject: false,
+        newPath: '',
+        newName: '',
+        selectedProjectValue: '5',
+        selectedBranch: 'dev',
+        selectedAgent: 'claude',
+        effectiveTitle: 'swift-fox',
+        openIn: 'chat',
+        model: 'sonnet',
+        effort: ''
+      },
+      { onAddProject, saveLastAgent, onCreate }
+    );
+    expect(id).toBe(5);
+    expect(onAddProject).not.toHaveBeenCalled();
+    expect(saveLastAgent).toHaveBeenCalledWith('claude');
+    expect(onCreate).toHaveBeenCalledWith(5, 'claude', 'swift-fox', {
+      base: 'dev',
+      openIn: 'chat',
+      model: 'sonnet',
+      effort: undefined
+    });
+  });
+
+  it('adds new project first when isNewProject is true', async () => {
+    const onAddProject = vi.fn().mockResolvedValue(proj(9));
+    const saveLastAgent = vi.fn().mockResolvedValue(undefined);
+    const onCreate = vi.fn().mockResolvedValue(undefined);
+    const id = await submitNewOrch(
+      {
+        isNewProject: true,
+        newPath: ' D:\\repo ',
+        newName: ' ',
+        selectedProjectValue: '__new__',
+        selectedBranch: 'ignored',
+        selectedAgent: 'codex',
+        effectiveTitle: 'calm-owl',
+        openIn: 'terminal',
+        model: '',
+        effort: 'high'
+      },
+      { onAddProject, saveLastAgent, onCreate }
+    );
+    expect(id).toBe(9);
+    expect(onAddProject).toHaveBeenCalledWith('D:\\repo', undefined);
+    expect(onCreate).toHaveBeenCalledWith(9, 'codex', 'calm-owl', {
+      base: undefined,
+      openIn: 'terminal',
+      model: undefined,
+      effort: 'high'
+    });
+  });
+});

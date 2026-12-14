@@ -61,6 +61,18 @@ export interface NotificationItem {
   created_at: number;
 }
 
+export interface AgentChatModel {
+  id: string;
+  name: string;
+}
+
+export interface AgentChatInfo {
+  protocol: 'acp' | 'claude_stream';
+  models: AgentChatModel[];
+  ack_required: boolean;
+  ack: boolean;
+}
+
 export interface AgentInfo {
   id: string;
   name: string;
@@ -68,6 +80,10 @@ export interface AgentInfo {
   installed: boolean;
   version: string | null;
   matches: boolean;
+  structured?: boolean;
+  models_flag?: boolean;
+  effort_values?: string[];
+  chat?: AgentChatInfo | null;
 }
 
 export interface WorkerRecord {
