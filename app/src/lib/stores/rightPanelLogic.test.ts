@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { TaskItem, WorkerRecord } from './coreLogic';
-import { buildFileTreeRows, buildOrchTaskRows, visibleTreeRows } from './rightPanelLogic';
+import {
+  buildFileTreeRows,
+  buildOrchTaskRows,
+  clampRightPanelWidth,
+  visibleTreeRows
+} from './rightPanelLogic';
 
 describe('rightPanelLogic', () => {
   it('builds sorted folder-first file tree and respects collapsed folders', () => {
@@ -57,5 +62,12 @@ describe('rightPanelLogic', () => {
       statusLabel: 'Needs you',
       workerId: 50
     });
+  });
+
+  it('clamps right panel width between 260 and 560', () => {
+    expect(clampRightPanelWidth(120)).toBe(260);
+    expect(clampRightPanelWidth(340)).toBe(340);
+    expect(clampRightPanelWidth(900)).toBe(560);
+    expect(clampRightPanelWidth(Number.NaN)).toBe(340);
   });
 });

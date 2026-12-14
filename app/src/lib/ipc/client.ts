@@ -34,6 +34,15 @@ export async function coreRestart(): Promise<CoreStatus> {
   return invoke<CoreStatus>('core_restart');
 }
 
+export async function openExternalUrl(url: string): Promise<void> {
+  if (!url) return;
+  if (hasTauriRuntime()) {
+    await invoke('open_external_url', { url });
+    return;
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
 export async function subscribeCoreEvents(
   handler: (event: CoreEvent) => void
 ): Promise<UnlistenFn> {

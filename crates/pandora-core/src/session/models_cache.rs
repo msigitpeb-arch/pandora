@@ -107,6 +107,7 @@ mod tests {
             version_pattern: String::new(),
             default_args: vec![],
             verified: true,
+            docs_url: String::new(),
             notes: String::new(),
             model: None,
             effort: None,

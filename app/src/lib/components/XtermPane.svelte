@@ -10,6 +10,7 @@
     resolveRenderer,
     type RendererPreference
   } from '$lib/terminal/renderer';
+  import { TERMINAL_OPTIONS } from '$lib/terminal/theme';
 
   interface Props {
     paneId: number;
@@ -24,18 +25,7 @@
   onMount(() => {
     if (!container) return;
 
-    const term = new Terminal({
-      fontFamily: "'Geist Mono', ui-monospace, monospace",
-      fontSize: 13,
-      lineHeight: 1.6,
-      cursorBlink: true,
-      theme: {
-        background: '#0a0a09',
-        foreground: '#d4d2cb',
-        cursor: '#edebe5',
-        selectionBackground: '#33322d'
-      }
-    });
+    const term = new Terminal(TERMINAL_OPTIONS);
     const fitAddon = new FitAddon();
     term.loadAddon(fitAddon);
     term.open(container);

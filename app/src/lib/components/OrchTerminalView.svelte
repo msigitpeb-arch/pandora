@@ -8,10 +8,11 @@
     orch: Orchestrator;
     rendererPref: RendererPreference;
     showInput?: boolean;
+    splitHeader?: string | null;
     onStartPane: (orchId: number) => Promise<void>;
   }
 
-  let { orch, rendererPref, showInput = true, onStartPane }: Props = $props();
+  let { orch, rendererPref, showInput = true, splitHeader = null, onStartPane }: Props = $props();
   let draft = $state('');
   let starting = $state(false);
   let startError = $state('');
@@ -45,6 +46,9 @@
 </script>
 
 <div class="orch-term">
+  {#if splitHeader}
+    <div class="pane-head">{splitHeader}</div>
+  {/if}
   {#if orch.pane_id != null}
     {#key orch.pane_id}
       <XtermPane paneId={orch.pane_id} {rendererPref} />
@@ -84,6 +88,18 @@
     display: flex;
     flex-direction: column;
     background: var(--bg);
+  }
+  .pane-head {
+    height: var(--pane-header-h);
+    flex: none;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--side);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
   }
   .offline {
     flex: 1;

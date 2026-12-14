@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ExternalLink } from '@lucide/svelte';
   import type { AgentInfo } from '$lib/stores/coreLogic';
   import { agentMonogram, agentStatusInfo, extractAgentVersion } from '$lib/stores/settingsLogic';
   import AgentChatSettings from './AgentChatSettings.svelte';
@@ -14,6 +15,7 @@
     onChangeOpenIn,
     onToggleAck,
     onOpenAckDialog,
+    onOpenDocs,
     onLaunch
   }: {
     agent: AgentInfo;
@@ -25,11 +27,22 @@
     onChangeOpenIn: (mode: 'chat' | 'terminal') => void;
     onToggleAck: () => void;
     onOpenAckDialog: () => void;
+    onOpenDocs: () => void;
     onLaunch: () => void;
   } = $props();
 
   const version = $derived(extractAgentVersion(agent.version));
   const status = $derived(agentStatusInfo(agent));
+  const modelSummary = $derived(
+    agent.chat?.models?.length
+      ? agent.chat.models.map((m) => m.name).join(', ')
+      : agent.models_flag
+        ? 'Didukung (--model)'
+        : 'Default CLI'
+  );
+  const effortSummary = $derived(
+    agent.effort_values?.length ? agent.effort_values.join(', ') : 'Tidak tersedia'
+  );
 </script>
 
 <article class="card">
@@ -51,7 +64,15 @@
   <dl class="facts">
     <div>
       <dt>Login</dt>
-      <dd>Dikelola CLI</dd>
+      <dd>Login dikelola CLI resmi</dd>
+    </div>
+    <div>
+      <dt>Model</dt>
+      <dd>{modelSummary}</dd>
+    </div>
+    <div>
+      <dt>Effort</dt>
+      <dd>{effortSummary}</dd>
     </div>
     <div>
       <dt>Deteksi status</dt>
@@ -59,30 +80,31 @@
     </div>
   </dl>
 
-  <SettingSwitch
-    label="Bypass izin"
-    checked={bypassEnabled}
-    disabled={!agent.installed}
-    amber={true}
-    onToggle={onToggleBypass}
-  />
+  {#if agent.installed}
+    <SettingSwitch
+      label="Bypass izin"
+      checked={bypassEnabled}
+      amber={true}
+      onToggle={onToggleBypass}
+    />
 
-  {#if bypassEnabled}
-    <p class="warn" role="alert">
-      Bypass aktif: perintah jalan tanpa izin. Hanya untuk folder sandbox.
-    </p>
+    {#if bypassEnabled}
+      <p class="warn" role="alert">
+        Bypass aktif: perintah jalan tanpa izin. Hanya untuk folder sandbox.
+      </p>
+    {/if}
+
+    <AgentChatSettings {agent} {openIn} {onChangeOpenIn} {onToggleAck} {onOpenAckDialog} />
+
+    <button type="button" class="open-btn" disabled={busy && tauriRuntime} onclick={onLaunch}>
+      Buka terminal {agent.id}
+    </button>
+  {:else if agent.docs_url}
+    <button type="button" class="open-btn" onclick={onOpenDocs}>
+      <ExternalLink size={14} strokeWidth={1.75} aria-hidden="true" />
+      <span>Docs</span>
+    </button>
   {/if}
-
-  <AgentChatSettings {agent} {openIn} {onChangeOpenIn} {onToggleAck} {onOpenAckDialog} />
-
-  <button
-    type="button"
-    class="open-btn"
-    disabled={busy || (tauriRuntime && !agent.installed)}
-    onclick={onLaunch}
-  >
-    Buka terminal {agent.id}
-  </button>
 </article>
 
 <style>
@@ -161,10 +183,12 @@
   }
   dt {
     color: var(--faint);
+    flex-shrink: 0;
   }
   dd {
     margin: 0;
     color: var(--text-body);
+    text-align: right;
   }
   .warn {
     margin: 0;
@@ -182,6 +206,10 @@
     border: 1px solid var(--line);
     color: var(--text);
     font-size: 12.5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
   }
   .open-btn:hover:not(:disabled) {
     background: var(--hover);

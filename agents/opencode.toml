@@ -6,6 +6,7 @@ version_pattern = "^opencode v"
 default_args = []
 verified = true
 chat = "terminal"
+docs_url = "https://opencode.ai/docs"
 notes = "TUI interaktif tidak punya flag model/effort; hanya opencode run; path [skills] belum terverifikasi"
 
 [bypass]

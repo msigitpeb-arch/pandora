@@ -165,6 +165,33 @@ async function stepToolCommandAndExpand({ page, artifactsDir }) {
   }
 }
 
+async function stepSettingsAndAgents({ page, artifactsDir }) {
+  const rail = page.getByRole('navigation', { name: 'Navigasi utama' });
+  await rail.getByRole('button', { name: 'Pengaturan', exact: true }).click();
+  await page.getByRole('heading', { name: 'Pengaturan' }).waitFor({
+    state: 'visible',
+    timeout: 10000
+  });
+  await page.waitForTimeout(300);
+  await saveStepShot(page, artifactsDir, '10a', 'pengaturan');
+
+  await rail.getByRole('button', { name: 'Agent', exact: true }).click();
+  await page.getByRole('heading', { name: 'Agent' }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByText('Mendeteksi agent terpasang…').waitFor({ state: 'hidden', timeout: 15000 });
+  await saveStepShot(page, artifactsDir, '10b', 'agent');
+
+  await rail.getByRole('button', { name: 'Workspace', exact: true }).click();
+  const changesTab = page
+    .getByRole('complementary', { name: 'Panel project' })
+    .getByRole('tab', { name: 'Perubahan', exact: true });
+  await changesTab.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+  if (await changesTab.isVisible().catch(() => false)) {
+    await changesTab.click();
+    await page.waitForTimeout(300);
+    await saveStepShot(page, artifactsDir, '10c', 'panel-kanan');
+  }
+}
+
 export async function runChatScenario(ctx) {
   const steps = [
     [1, 'beranda-core-jalan', 'Core jalan dan beranda', stepCoreAndHome],
@@ -180,7 +207,8 @@ export async function runChatScenario(ctx) {
     [6, 'kirim-dan-selesai', 'Kirim PANDORA_OK dan tunggu selesai', stepSendAndWaitPing],
     [7, 'judul-tab', 'Judul tab dari pesan pertama', stepCheckTabTitle],
     [8, 'picker-model', 'Picker model di composer', stepComposerModelPicker],
-    [9, 'blok-tool-terbuka', 'Perintah git status dan buka blok tool', stepToolCommandAndExpand]
+    [9, 'blok-tool-terbuka', 'Perintah git status dan buka blok tool', stepToolCommandAndExpand],
+    [10, 'pengaturan-dan-agent', 'Pengaturan dan halaman Agent', stepSettingsAndAgents]
   ];
 
   const results = [];

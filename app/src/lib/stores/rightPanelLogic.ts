@@ -1,6 +1,27 @@
 import type { TaskItem, WorkerRecord } from './coreLogic';
 import { taskDotColor } from './workflowLogic';
 
+export const RIGHT_PANEL_MIN = 260;
+export const RIGHT_PANEL_MAX = 560;
+export const RIGHT_PANEL_DEFAULT = 340;
+const RIGHT_PANEL_STORAGE_KEY = 'pandora.right_panel.width';
+
+export function clampRightPanelWidth(width: number): number {
+  if (!Number.isFinite(width)) return RIGHT_PANEL_DEFAULT;
+  return Math.min(RIGHT_PANEL_MAX, Math.max(RIGHT_PANEL_MIN, Math.round(width)));
+}
+
+export function loadRightPanelWidth(): number {
+  if (typeof window === 'undefined') return RIGHT_PANEL_DEFAULT;
+  const raw = Number(window.localStorage.getItem(RIGHT_PANEL_STORAGE_KEY));
+  return Number.isFinite(raw) && raw > 0 ? clampRightPanelWidth(raw) : RIGHT_PANEL_DEFAULT;
+}
+
+export function saveRightPanelWidth(width: number): void {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(RIGHT_PANEL_STORAGE_KEY, String(clampRightPanelWidth(width)));
+}
+
 export interface DiffEntry {
   file: string;
   add: number;
