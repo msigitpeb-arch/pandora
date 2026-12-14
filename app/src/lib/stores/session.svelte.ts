@@ -46,7 +46,7 @@ class SessionStore {
       [orchId]: {
         models: hist.models,
         current_model: hist.current_model,
-        effort_values: hist.effort_values,
+        effort_values: hist.effort_values.map((e) => e.id),
         current_effort: hist.current_effort
       }
     };

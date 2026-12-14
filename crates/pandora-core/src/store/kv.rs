@@ -73,4 +73,10 @@ impl Store {
             None => Ok(None),
         }
     }
+
+    pub fn delete_setting(&self, key: &str) -> Result<(), CoreError> {
+        let conn = self.lock()?;
+        conn.execute("DELETE FROM setting WHERE key = ?1", [key])?;
+        Ok(())
+    }
 }

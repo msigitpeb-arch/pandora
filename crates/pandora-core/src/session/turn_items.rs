@@ -4,6 +4,7 @@ use pandora_proto::Event;
 use tokio::sync::broadcast;
 
 use super::item::{emit_item, persist_item, ItemKind, PlanEntry, ToolStatus};
+use super::paths::relativize_tool_title;
 use super::turn::TurnBuffer;
 use crate::store::Store;
 
@@ -113,6 +114,7 @@ impl TurnBuffer {
         status: ToolStatus,
         detail: Option<String>,
     ) {
+        let title = self.relativize_title(title);
         let idx = self.push_item(ItemKind::Tool {
             tool_id,
             title,
@@ -143,12 +145,20 @@ impl TurnBuffer {
         let Some(idx) = found else {
             return;
         };
+        let new_title = new_title.map(|t| self.relativize_title(t));
         mutate_tool_item(&mut self.items[idx].kind, new_status, new_detail, new_title);
         let item = &self.items[idx];
         if item.kind.is_final_for_persist() {
             let _ = persist_item(store, self.orch_id, item);
         }
         emit_item(events, self.orch_id, item);
+    }
+
+    fn relativize_title(&self, title: String) -> String {
+        match &self.worktree_path {
+            Some(wt) => relativize_tool_title(&title, wt),
+            None => title,
+        }
     }
 
     pub(super) fn apply_plan(

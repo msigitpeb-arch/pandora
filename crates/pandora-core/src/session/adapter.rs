@@ -15,7 +15,7 @@ pub struct ModelOption {
 pub struct SessionCapabilities {
     pub models: Vec<ModelOption>,
     pub current_model: Option<String>,
-    pub effort_values: Vec<String>,
+    pub effort_values: Vec<ModelOption>,
     pub current_effort: Option<String>,
     pub supports_dynamic_model: bool,
     pub supports_dynamic_effort: bool,

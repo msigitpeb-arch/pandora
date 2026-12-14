@@ -12,7 +12,7 @@ pub struct SessionHistory {
     pub state: SessionState,
     pub models: Vec<ModelOption>,
     pub current_model: Option<String>,
-    pub effort_values: Vec<String>,
+    pub effort_values: Vec<ModelOption>,
     pub current_effort: Option<String>,
 }
 
@@ -59,11 +59,19 @@ pub(super) async fn load_session_history(
     })
 }
 
-fn spec_defaults(mgr: &SessionManager, agent: &str) -> (Vec<ModelOption>, Vec<String>) {
+fn spec_defaults(mgr: &SessionManager, agent: &str) -> (Vec<ModelOption>, Vec<ModelOption>) {
     let spec = mgr.registry.get(agent);
     let efforts = spec
         .and_then(|s| s.effort.as_ref())
-        .map(|e| e.values.clone())
+        .map(|e| {
+            e.values
+                .iter()
+                .map(|v| ModelOption {
+                    id: v.clone(),
+                    name: v.clone(),
+                })
+                .collect()
+        })
         .unwrap_or_default();
     let models = spec
         .and_then(|s| s.structured.as_ref())

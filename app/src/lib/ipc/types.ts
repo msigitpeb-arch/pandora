@@ -54,7 +54,7 @@ export interface SessionHistoryResponse {
   state: SessionState;
   models: ModelOption[];
   current_model: string | null;
-  effort_values: string[];
+  effort_values: ModelOption[];
   current_effort: string | null;
 }
 

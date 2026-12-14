@@ -1,4 +1,5 @@
 pub mod acp;
+mod acp_config;
 mod acp_parse;
 pub mod adapter;
 pub mod claude;
@@ -7,9 +8,11 @@ mod history;
 pub mod item;
 pub mod jsonrpc;
 mod lifecycle;
-pub mod manager;
+mod manager;
+mod paths;
 pub mod process;
 pub mod rpc;
+mod stderr;
 mod turn;
 mod turn_items;
 

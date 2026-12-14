@@ -1,3 +1,4 @@
+mod acp_config_and_errors;
 mod acp_flow;
 mod claude_flow;
 mod orch_open_in;
@@ -159,10 +160,11 @@ pub(super) async fn wait_for_blocked(mgr: &SessionManager, orch_id: i64) -> Stri
 fn structured_launch_args_respect_bypass_setting() {
     let reg = Registry::builtin().unwrap();
     let agy = reg.get("agy").unwrap();
-    let without = build_structured_args(agy, None, None, false).unwrap();
+    let without =
+        build_structured_args(agy, Some("gemini-4-hydrogen"), Some("medium"), false).unwrap();
     assert_eq!(without, vec!["acp"]);
-    assert!(!without.contains(&"--dangerously-skip-permissions".to_owned()));
 
-    let with_bypass = build_structured_args(agy, None, None, true).unwrap();
-    assert!(with_bypass.contains(&"--dangerously-skip-permissions".to_owned()));
+    let with_bypass =
+        build_structured_args(agy, Some("gemini-4-hydrogen"), Some("medium"), true).unwrap();
+    assert_eq!(with_bypass, vec!["acp", "--dangerously-skip-permissions"]);
 }

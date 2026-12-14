@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::time::Instant;
 
 use pandora_proto::Event;
@@ -12,6 +13,7 @@ use crate::CoreError;
 
 pub struct TurnBuffer {
     pub(super) orch_id: i64,
+    pub(super) worktree_path: Option<PathBuf>,
     next_seq: i64,
     pub(super) items: Vec<SessionItem>,
     pub(super) turn_indices: Vec<usize>,
@@ -19,12 +21,20 @@ pub struct TurnBuffer {
     pub(super) last_emit: HashMap<String, Instant>,
     pub(super) dirty_emit: HashMap<String, usize>,
     pub(super) keyed_items: HashMap<String, usize>,
+    turn_active: bool,
+    turn_started_at: Option<Instant>,
 }
 
 impl TurnBuffer {
-    pub fn new(orch_id: i64, items: Vec<SessionItem>, max_seq: i64) -> Self {
+    pub fn new(
+        orch_id: i64,
+        worktree_path: Option<PathBuf>,
+        items: Vec<SessionItem>,
+        max_seq: i64,
+    ) -> Self {
         Self {
             orch_id,
+            worktree_path,
             next_seq: max_seq,
             items,
             turn_indices: Vec::new(),
@@ -32,7 +42,13 @@ impl TurnBuffer {
             last_emit: HashMap::new(),
             dirty_emit: HashMap::new(),
             keyed_items: HashMap::new(),
+            turn_active: false,
+            turn_started_at: None,
         }
+    }
+
+    pub fn is_turn_active(&self) -> bool {
+        self.turn_active
     }
 
     pub fn items(&self) -> Vec<SessionItem> {
@@ -45,11 +61,28 @@ impl TurnBuffer {
         events: &broadcast::Sender<Event>,
         text: String,
     ) -> Result<String, CoreError> {
+        self.turn_active = true;
+        self.turn_started_at = Some(Instant::now());
         let idx = self.push_item(ItemKind::User { text });
         let item = self.items[idx].clone();
         persist_item(store, self.orch_id, &item)?;
         emit_item(events, self.orch_id, &item);
         Ok(item.item_id)
+    }
+
+    pub fn fail_turn(&mut self, store: &Store, events: &broadcast::Sender<Event>, message: String) {
+        self.flush_turn(store, events);
+        self.apply_simple(store, events, ItemKind::Error { message });
+        if self.turn_active {
+            let duration_ms = self.elapsed_turn_ms();
+            let _ = self.apply_turn_end(store, events, "error".into(), duration_ms);
+        }
+    }
+
+    fn elapsed_turn_ms(&self) -> u64 {
+        self.turn_started_at
+            .map(|t| t.elapsed().as_millis() as u64)
+            .unwrap_or(0)
     }
 
     pub fn apply_event(
@@ -68,6 +101,10 @@ impl TurnBuffer {
                 stop_reason,
                 duration_ms,
             } => self.apply_turn_end(store, events, stop_reason, duration_ms),
+            AdapterEvent::Error { message } => {
+                self.fail_turn(store, events, message);
+                Some(SessionState::Idle)
+            }
             AdapterEvent::Exited { code } => self.apply_exited(store, events, code),
             AdapterEvent::InitModel { .. } => None,
             other => {
@@ -109,9 +146,6 @@ impl TurnBuffer {
                 title,
             } => self.apply_tool_update(store, events, &tool_id, status, detail, title),
             AdapterEvent::Plan { entries } => self.apply_plan(events, entries),
-            AdapterEvent::Error { message } => {
-                self.apply_simple(store, events, ItemKind::Error { message })
-            }
             _ => {}
         }
     }
@@ -150,6 +184,11 @@ impl TurnBuffer {
         stop_reason: String,
         duration_ms: u64,
     ) -> Option<SessionState> {
+        if !self.turn_active {
+            return Some(SessionState::Idle);
+        }
+        self.turn_active = false;
+        self.turn_started_at = None;
         self.flush_turn(store, events);
         self.apply_simple(
             store,
@@ -168,7 +207,15 @@ impl TurnBuffer {
         events: &broadcast::Sender<Event>,
         code: Option<i32>,
     ) -> Option<SessionState> {
-        self.flush_turn(store, events);
+        if self.turn_active {
+            let msg = match code {
+                Some(c) => format!("agent exited with code {c}"),
+                None => "agent exited unexpectedly".into(),
+            };
+            self.fail_turn(store, events, msg);
+        } else {
+            self.flush_turn(store, events);
+        }
         self.apply_simple(store, events, ItemKind::Exited { code });
         Some(SessionState::Exited)
     }

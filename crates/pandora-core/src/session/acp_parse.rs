@@ -55,32 +55,36 @@ fn apply_config_option(opt: &Value, caps: &mut SessionCapabilities, ids: &mut Ac
         .get("currentValue")
         .and_then(|v| v.as_str())
         .map(str::to_owned);
-    let values = opt.get("options").and_then(|v| v.as_array());
+    let options = opt
+        .get("options")
+        .and_then(|v| v.as_array())
+        .map(|arr| arr.iter().filter_map(parse_config_choice).collect())
+        .unwrap_or_default();
     if cat == "model" {
-        ids.model_config_id = Some(cfg_id.to_owned());
-        caps.supports_dynamic_model = true;
-        if caps.current_model.is_none() {
-            caps.current_model = current;
-        }
-        if caps.models.is_empty() {
-            if let Some(arr) = values {
-                caps.models = arr.iter().filter_map(parse_config_model).collect();
-            }
-        }
+        apply_model_config(cfg_id, current, options, caps, ids);
     } else if cat == "thought_level" || cat == "effort" {
         ids.effort_config_id = Some(cfg_id.to_owned());
         caps.supports_dynamic_effort = true;
         caps.current_effort = current;
-        if let Some(arr) = values {
-            caps.effort_values = arr
-                .iter()
-                .filter_map(|v| v.get("value").and_then(|s| s.as_str()).map(str::to_owned))
-                .collect();
-        }
+        caps.effort_values = options;
     }
 }
 
-fn parse_config_model(v: &Value) -> Option<ModelOption> {
+fn apply_model_config(
+    cfg_id: &str,
+    current: Option<String>,
+    options: Vec<ModelOption>,
+    caps: &mut SessionCapabilities,
+    ids: &mut AcpConfigIds,
+) {
+    ids.model_config_id = Some(cfg_id.to_owned());
+    ids.uses_set_model = false;
+    caps.supports_dynamic_model = true;
+    caps.current_model = current;
+    caps.models = options;
+}
+
+fn parse_config_choice(v: &Value) -> Option<ModelOption> {
     let id = v.get("value").and_then(|s| s.as_str())?;
     let name = v.get("name").and_then(|s| s.as_str()).unwrap_or(id);
     Some(ModelOption {
