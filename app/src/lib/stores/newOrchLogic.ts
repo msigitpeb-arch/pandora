@@ -5,7 +5,7 @@ export async function loadProjectBranches(
   val: string,
   projects: ProjectInfo[]
 ): Promise<{ branches: string[]; current: string }> {
-  if (val === '__new__') return { branches: [], current: '' };
+  if (!val || val === '__new__') return { branches: [], current: '' };
   const id = Number(val);
   const fallback = projects.find((p) => p.id === id)?.branch ?? 'main';
   return fetchBranchOptions(id, fallback);
@@ -23,7 +23,7 @@ export function pickInitialProjectValue(
 ): string {
   if (project) return String(project.id);
   if (projects[0]) return String(projects[0].id);
-  return '__new__';
+  return '';
 }
 
 export function resolveInitialAgent(
@@ -79,6 +79,57 @@ export interface SubmitNewOrchDeps {
     title: string,
     opts: CreateOrchOptions
   ) => Promise<unknown>;
+}
+
+export function isSubmitShortcut(e: { ctrlKey: boolean; metaKey: boolean; key: string }): boolean {
+  return (e.ctrlKey || e.metaKey) && e.key === 'Enter';
+}
+
+export function buildCreateOrchOptions(
+  selectedBranch: string,
+  openIn: 'chat' | 'terminal',
+  model: string,
+  effort: string,
+  title: string
+): CreateOrchOptions {
+  return {
+    base: selectedBranch || undefined,
+    openIn,
+    model: model || undefined,
+    effort: effort || undefined,
+    titleAuto: !title.trim()
+  };
+}
+
+export function submitExistingOrch(
+  input: {
+    selectedProjectValue: string;
+    selectedBranch: string;
+    selectedAgent: string;
+    effectiveTitle: string;
+    title: string;
+    openIn: 'chat' | 'terminal';
+    model: string;
+    effort: string;
+  },
+  deps: SubmitNewOrchDeps
+): Promise<number> {
+  return submitNewOrch(
+    {
+      isNewProject: false,
+      newPath: '',
+      newName: '',
+      selectedProjectValue: input.selectedProjectValue,
+      selectedBranch: input.selectedBranch,
+      selectedAgent: input.selectedAgent,
+      effectiveTitle: input.effectiveTitle,
+      titleAuto: !input.title.trim(),
+      openIn: input.openIn,
+      model: input.model,
+      effort: input.effort
+    },
+    deps
+  );
 }
 
 export async function submitNewOrch(

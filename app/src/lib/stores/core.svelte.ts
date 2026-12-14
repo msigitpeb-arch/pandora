@@ -31,6 +31,7 @@ class CoreStore {
   activeOrchId = $state<number | null>(null);
   activeWorkerId = $state<number | null>(null);
   activeShellPaneId = $state<number | null>(null);
+  onOpenPending: ((id: number) => void) | null = null;
   shellOrchByPane = $state<Record<number, number>>({});
   openTabs = $state<TabRef[]>([]);
   showOrchTerm = $state(false);
@@ -126,24 +127,22 @@ class CoreStore {
     this.page = 'shell';
   }
 
-  closeTab(ref: TabRef) {
-    const res = closeTabInList(this.openTabs, ref, this.activeTab);
+  closeTab(ref: TabRef, activeOverride?: TabRef | null) {
+    const active = activeOverride !== undefined ? activeOverride : this.activeTab;
+    const res = closeTabInList(this.openTabs, ref, active);
     this.openTabs = res.tabs;
     if (ref.kind === 'shell') {
-      const next = { ...this.shellOrchByPane };
-      delete next[ref.id];
-      this.shellOrchByPane = next;
+      const { [ref.id]: _, ...rest } = this.shellOrchByPane;
+      this.shellOrchByPane = rest;
       void actions.killPane(ref.id).catch(() => {});
     }
-    if (res.nextActive) {
-      if (res.nextActive.kind === 'orch') this.openOrchestrator(res.nextActive.id);
-      else if (res.nextActive.kind === 'worker') this.openWorker(res.nextActive.id);
-      else this.openShell(res.nextActive.id);
-    } else if (this.activeOrchId != null) {
-      this.openOrchestrator(this.activeOrchId);
-    } else {
-      this.page = 'home';
-    }
+    const next = res.nextActive;
+    if (next?.kind === 'orch') this.openOrchestrator(next.id);
+    else if (next?.kind === 'worker') this.openWorker(next.id);
+    else if (next?.kind === 'pending') this.onOpenPending?.(next.id);
+    else if (next) this.openShell(next.id);
+    else if (this.activeOrchId != null) this.openOrchestrator(this.activeOrchId);
+    else this.page = 'home';
   }
 
   toggleOrchTerm() {
@@ -272,12 +271,13 @@ class CoreStore {
     projectId: number,
     agent: string,
     title: string,
-    opts: actions.CreateOrchOptions = {}
+    opts: actions.CreateOrchOptions = {},
+    hooks: { onSent?: () => void; onCreated?: () => void; skipOpen?: boolean } = {}
   ): Promise<logic.Orchestrator> {
     const installed = Boolean(this.model.agents.find((a) => a.id === agent)?.installed);
-    const orch = await actions.createOrchestrator(projectId, agent, title, installed, opts);
+    const orch = await actions.createOrchestrator(projectId, agent, title, installed, opts, hooks);
     await this.refreshSnapshot();
-    this.openOrchestrator(orch.id);
+    if (!hooks.skipOpen) this.openOrchestrator(orch.id);
     return orch;
   }
 

@@ -1,6 +1,12 @@
-import type { CoreModel, PaneInfo, TaskItem, WorkerRecord } from './coreLogic';
+import type { CoreModel, Orchestrator, PaneInfo, TaskItem, WorkerRecord } from './coreLogic';
 
-export type TabKind = 'orch' | 'worker' | 'shell';
+export type TabKind = 'orch' | 'worker' | 'shell' | 'pending';
+
+export interface PendingTabMeta {
+  label: string;
+  agent?: string;
+  working: boolean;
+}
 
 export interface TabRef {
   kind: TabKind;
@@ -44,52 +50,89 @@ export function closeTabInList(
   return { tabs: nextTabs, nextActive: nextTabs[nextIdx] };
 }
 
+export function replaceTabInList(tabs: TabRef[], from: TabRef, to: TabRef): TabRef[] {
+  const withoutTarget = tabs.filter((t) => !sameTab(t, to));
+  const idx = withoutTarget.findIndex((t) => sameTab(t, from));
+  if (idx < 0) return openTabInList(withoutTarget, to);
+  return withoutTarget.map((t, i) => (i === idx ? to : t));
+}
+
+function buildPendingTab(
+  id: number,
+  active: boolean,
+  pendingTabs: Record<number, PendingTabMeta>
+): TabView {
+  const meta = pendingTabs[id];
+  return {
+    key: `pending-${id}`,
+    kind: 'pending',
+    id,
+    label: meta?.label || 'Workspace baru',
+    active,
+    agent: meta?.agent,
+    working: meta?.working ?? true
+  };
+}
+
+function buildOrchTab(
+  id: number,
+  active: boolean,
+  orch: Orchestrator | undefined,
+  sessionStates: Record<number, string>,
+  livePanes: Set<number>
+): TabView {
+  const title = orch?.title?.trim();
+  const label = orch ? title || `O${orch.number} · ${orch.agent}` : `O${id}`;
+  const st = orch ? sessionStates[orch.id] : undefined;
+  const working = Boolean(
+    st === 'working' || st === 'starting' || (orch?.pane_id != null && livePanes.has(orch.pane_id))
+  );
+  return { key: `orch-${id}`, kind: 'orch', id, label, active, agent: orch?.agent, working };
+}
+
+function buildShellTab(
+  id: number,
+  active: boolean,
+  shellOrchByPane: Record<number, number>
+): TabView {
+  const num = shellOrchByPane[id];
+  const label = num != null ? `Shell · O${num}` : `Shell · #${id}`;
+  return { key: `shell-${id}`, kind: 'shell', id, label, active };
+}
+
+function buildWorkerTab(id: number, active: boolean, worker: WorkerRecord | undefined): TabView {
+  const code = worker?.task_id ?? id;
+  const label = worker ? `T${code} · ${worker.agent}` : `T${id}`;
+  return {
+    key: `worker-${id}`,
+    kind: 'worker',
+    id,
+    label,
+    active,
+    agent: worker?.agent,
+    working: worker?.status === 'running'
+  };
+}
+
 export function buildTabViews(
   tabs: TabRef[],
   active: TabRef | null,
   model: CoreModel,
   shellOrchByPane: Record<number, number> = {},
-  sessionStates: Record<number, string> = {}
+  sessionStates: Record<number, string> = {},
+  pendingTabs: Record<number, PendingTabMeta> = {}
 ): TabView[] {
   const orchById = new Map(model.orchestrators.map((o) => [o.id, o]));
   const workerById = new Map(model.workers.map((w) => [w.id, w]));
   const livePanes = new Set(model.panes.filter((p) => p.status === 'running').map((p) => p.id));
   return tabs.map((t) => {
+    const isActive = sameTab(t, active);
+    if (t.kind === 'pending') return buildPendingTab(t.id, isActive, pendingTabs);
     if (t.kind === 'orch') {
-      const o = orchById.get(t.id);
-      const title = o?.title?.trim();
-      const label = o ? title || `O${o.number} · ${o.agent}` : `O${t.id}`;
-      const st = o ? sessionStates[o.id] : undefined;
-      const working = Boolean(
-        st === 'working' || st === 'starting' || (o?.pane_id != null && livePanes.has(o.pane_id))
-      );
-      return {
-        key: `orch-${t.id}`,
-        kind: 'orch',
-        id: t.id,
-        label,
-        active: sameTab(t, active),
-        agent: o?.agent,
-        working
-      };
+      return buildOrchTab(t.id, isActive, orchById.get(t.id), sessionStates, livePanes);
     }
-    if (t.kind === 'shell') {
-      const num = shellOrchByPane[t.id];
-      const label = num != null ? `Shell · O${num}` : `Shell · #${t.id}`;
-      return { key: `shell-${t.id}`, kind: 'shell', id: t.id, label, active: sameTab(t, active) };
-    }
-    const w = workerById.get(t.id);
-    const code = w?.task_id ?? t.id;
-    const label = w ? `T${code} · ${w.agent}` : `T${t.id}`;
-    return {
-      key: `worker-${t.id}`,
-      kind: 'worker',
-      id: t.id,
-      label,
-      active: sameTab(t, active),
-      agent: w?.agent,
-      working: w?.status === 'running'
-    };
+    if (t.kind === 'shell') return buildShellTab(t.id, isActive, shellOrchByPane);
+    return buildWorkerTab(t.id, isActive, workerById.get(t.id));
   });
 }
 

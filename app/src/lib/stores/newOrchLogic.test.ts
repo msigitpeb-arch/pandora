@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentInfo, ProjectInfo } from '$lib/stores/coreLogic';
 import {
+  buildCreateOrchOptions,
   buildSmartSuggestions,
+  isSubmitShortcut,
   pickInitialProjectValue,
   resolveInitialAgent,
+  submitExistingOrch,
   submitNewOrch
 } from './newOrchLogic';
 
@@ -27,10 +30,10 @@ const agent = (id: string): AgentInfo => ({
 });
 
 describe('newOrchLogic', () => {
-  it('picks active project, then first project, else __new__', () => {
+  it('picks active project, then first project, else empty string', () => {
     expect(pickInitialProjectValue(proj(2), [proj(1), proj(2)])).toBe('2');
     expect(pickInitialProjectValue(null, [proj(1)])).toBe('1');
-    expect(pickInitialProjectValue(null, [])).toBe('__new__');
+    expect(pickInitialProjectValue(null, [])).toBe('');
   });
 
   it('resolves initial agent in priority: default > last > first, ignoring unknown', () => {
@@ -115,5 +118,54 @@ describe('newOrchLogic', () => {
       { kind: 'branch', value: 'origin/fix-login', label: 'origin/fix-login' },
       { kind: 'create', value: 'fix-login', label: 'Buat branch baru fix-login' }
     ]);
+  });
+
+  it('detects Ctrl/Cmd+Enter submit shortcut and builds create options', () => {
+    expect(isSubmitShortcut({ ctrlKey: true, metaKey: false, key: 'Enter' })).toBe(true);
+    expect(isSubmitShortcut({ ctrlKey: false, metaKey: true, key: 'Enter' })).toBe(true);
+    expect(isSubmitShortcut({ ctrlKey: false, metaKey: false, key: 'Enter' })).toBe(false);
+    expect(isSubmitShortcut({ ctrlKey: true, metaKey: false, key: 'Escape' })).toBe(false);
+
+    expect(buildCreateOrchOptions('', 'terminal', '', '', '   ')).toEqual({
+      base: undefined,
+      openIn: 'terminal',
+      model: undefined,
+      effort: undefined,
+      titleAuto: true
+    });
+    expect(buildCreateOrchOptions('main', 'chat', 'sonnet', 'high', 'Custom')).toEqual({
+      base: 'main',
+      openIn: 'chat',
+      model: 'sonnet',
+      effort: 'high',
+      titleAuto: false
+    });
+  });
+
+  it('submits existing orchestrator with titleAuto derived from raw title', async () => {
+    const onAddProject = vi.fn();
+    const saveLastAgent = vi.fn().mockResolvedValue(undefined);
+    const onCreate = vi.fn().mockResolvedValue(undefined);
+    const id = await submitExistingOrch(
+      {
+        selectedProjectValue: '7',
+        selectedBranch: 'main',
+        selectedAgent: 'agy',
+        effectiveTitle: 'swift-fox',
+        title: '',
+        openIn: 'chat',
+        model: '',
+        effort: ''
+      },
+      { onAddProject, saveLastAgent, onCreate }
+    );
+    expect(id).toBe(7);
+    expect(onCreate).toHaveBeenCalledWith(7, 'agy', 'swift-fox', {
+      base: 'main',
+      openIn: 'chat',
+      model: undefined,
+      effort: undefined,
+      titleAuto: true
+    });
   });
 });

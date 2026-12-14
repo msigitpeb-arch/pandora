@@ -76,6 +76,10 @@ async function stepCreateChatWorkspace({ page, artifactsDir, agentId }) {
   await setDialogOpenIn(dialog, 'chat');
   await dialog.locator('button[type="submit"]').click();
   await dialog.waitFor({ state: 'hidden', timeout: 30000 });
+  const checklist = page.getByRole('region', { name: 'Menyiapkan workspace' });
+  if (await checklist.isVisible().catch(() => false)) {
+    await saveStepShot(page, artifactsDir, '5c', 'checklist');
+  }
   await page.getByRole('heading', { name: /Mulai chat dengan/ }).waitFor({
     state: 'visible',
     timeout: 15000

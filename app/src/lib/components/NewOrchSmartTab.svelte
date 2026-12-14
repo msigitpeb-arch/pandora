@@ -27,7 +27,7 @@
   <input
     type="text"
     value={smartQuery}
-    placeholder="Ketik nama, #1234, atau branch"
+    placeholder="Ketik nama atau branch"
     autocomplete="off"
     oninput={(e) => {
       smartQuery = (e.currentTarget as HTMLInputElement).value;

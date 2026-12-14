@@ -3,25 +3,9 @@
   import NewOrchFormBody from '$lib/components/NewOrchFormBody.svelte';
   import type { CreateOrchOptions } from '$lib/stores/coreActions';
   import type { AgentInfo, Orchestrator, ProjectInfo } from '$lib/stores/coreLogic';
-  import {
-    loadAgentOpenInSetting,
-    loadDefaultAgentSetting,
-    loadLastAgentSetting,
-    saveLastAgentSetting
-  } from '$lib/stores/corePrefs';
-  import { generateWorkspaceName, resolveDefaultOpenIn } from '$lib/stores/nameLogic';
-  import {
-    isDialogBackdropClick,
-    loadProjectBranches,
-    pickInitialProjectValue,
-    resolveInitialAgent,
-    submitNewOrch
-  } from '$lib/stores/newOrchLogic';
-  import {
-    AGENT_DISPLAY_NAMES,
-    nextOrchNumber,
-    slugifyBranchPreview
-  } from '$lib/stores/sidebarLogic';
+  import { NewOrchDialogState } from '$lib/stores/newOrchDialog.svelte';
+  import { isDialogBackdropClick, isSubmitShortcut } from '$lib/stores/newOrchLogic';
+  import type { PendingOrchInput } from '$lib/stores/pendingOrchLogic';
 
   interface Props {
     open: boolean;
@@ -32,6 +16,7 @@
     initialBranch?: string | null;
     onClose: () => void;
     onOpenAgentsPage?: () => void;
+    onOpenAddProject?: () => void;
     onAddProject: (path: string, name?: string) => Promise<ProjectInfo>;
     onCreate: (
       projectId: number,
@@ -39,6 +24,7 @@
       title: string,
       opts: CreateOrchOptions
     ) => Promise<unknown>;
+    onStartPending?: (input: PendingOrchInput) => void;
   }
 
   let {
@@ -50,125 +36,41 @@
     initialBranch = null,
     onClose,
     onOpenAgentsPage,
+    onOpenAddProject,
     onAddProject,
-    onCreate
+    onCreate,
+    onStartPending
   }: Props = $props();
 
   let dialogEl: HTMLDialogElement | undefined = $state();
-  let selectedProjectValue = $state('__new__');
-  let newPath = $state('');
-  let newName = $state('');
-  let branches = $state<string[]>([]);
-  let selectedBranch = $state('');
-  let loadingBranches = $state(false);
-  let title = $state('');
-  let placeholderName = $state(generateWorkspaceName());
-  let selectedAgent = $state('claude');
-  let openIn = $state<'chat' | 'terminal'>('terminal');
-  let model = $state('');
-  let effort = $state('');
-  let createMore = $state(false);
-  let busy = $state(false);
-  let error = $state('');
-  let hasFailed = $state(false);
-
-  const isNewProject = $derived(selectedProjectValue === '__new__');
-  const effectiveTitle = $derived(title.trim() || placeholderName);
-  const branchPreview = $derived(
-    slugifyBranchPreview(
-      effectiveTitle,
-      isNewProject ? 1 : nextOrchNumber(orchestrators, Number(selectedProjectValue))
-    )
-  );
-  const submitDisabled = $derived(busy || (isNewProject && !newPath.trim()));
-
-  async function syncAgentDefaults(agentId: string) {
-    model = '';
-    effort = '';
-    const savedOpenIn = await loadAgentOpenInSetting(agentId);
-    openIn = resolveDefaultOpenIn(
-      agents.find((a) => a.id === agentId),
-      savedOpenIn
-    );
-  }
-
-  async function loadBranchesFor(val: string, preferredBranch?: string | null) {
-    loadingBranches = val !== '__new__';
-    const res = await loadProjectBranches(val, projects);
-    branches = res.branches;
-    selectedBranch =
-      preferredBranch && res.branches.includes(preferredBranch) ? preferredBranch : res.current;
-    loadingBranches = false;
-  }
-
-  async function initDialogState() {
-    title = '';
-    placeholderName = generateWorkspaceName();
-    newPath = '';
-    newName = '';
-    error = '';
-    hasFailed = false;
-    selectedProjectValue = pickInitialProjectValue(project, projects);
-    void loadBranchesFor(selectedProjectValue, initialBranch);
-    const [defAgent, lastAgent] = await Promise.all([
-      loadDefaultAgentSetting(),
-      loadLastAgentSetting()
-    ]);
-    selectedAgent = resolveInitialAgent(
-      agents,
-      defAgent,
-      lastAgent,
-      Object.keys(AGENT_DISPLAY_NAMES)
-    );
-    await syncAgentDefaults(selectedAgent);
-  }
+  const form = new NewOrchDialogState(() => ({
+    project,
+    projects,
+    orchestrators,
+    agents,
+    initialBranch,
+    onClose,
+    onAddProject,
+    onCreate,
+    onStartPending
+  }));
 
   $effect(() => {
     if (!dialogEl) return;
     if (open && !dialogEl.open) {
-      void initDialogState();
+      void form.initDialogState();
       dialogEl.showModal();
     } else if (!open && dialogEl.open) {
       dialogEl.close();
     }
   });
 
+  $effect(() => {
+    if (open) form.ensureFallbackProject();
+  });
+
   function onBackdrop(e: MouseEvent) {
     if (dialogEl && isDialogBackdropClick(dialogEl, e)) onClose();
-  }
-
-  async function runSubmit() {
-    if (submitDisabled) return;
-    busy = true;
-    error = '';
-    try {
-      const opts = {
-        isNewProject,
-        newPath,
-        newName,
-        selectedProjectValue,
-        selectedBranch,
-        selectedAgent,
-        effectiveTitle,
-        titleAuto: !title.trim(),
-        openIn,
-        model,
-        effort
-      };
-      const deps = { onAddProject, saveLastAgent: saveLastAgentSetting, onCreate };
-      selectedProjectValue = String(await submitNewOrch(opts, deps));
-      if (createMore) {
-        title = '';
-        placeholderName = generateWorkspaceName();
-      } else {
-        onClose();
-      }
-    } catch (err) {
-      hasFailed = true;
-      error = err instanceof Error ? err.message : String(err);
-    } finally {
-      busy = false;
-    }
   }
 </script>
 
@@ -180,9 +82,9 @@
   onclose={onClose}
   onclick={onBackdrop}
   onkeydown={(e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !submitDisabled) {
+    if (isSubmitShortcut(e) && !form.submitDisabled) {
       e.preventDefault();
-      void runSubmit();
+      void form.runSubmit();
     }
   }}
 >
@@ -190,7 +92,7 @@
     class="pandora-form"
     onsubmit={(e) => {
       e.preventDefault();
-      void runSubmit();
+      void form.runSubmit();
     }}
   >
     <div class="pandora-modal-head">
@@ -203,41 +105,37 @@
     <NewOrchFormBody
       {projects}
       {agents}
-      {selectedProjectValue}
-      {newPath}
-      {newName}
-      {branches}
-      {selectedBranch}
-      {loadingBranches}
-      {isNewProject}
-      {title}
-      {placeholderName}
-      {selectedAgent}
-      {openIn}
-      {model}
-      {effort}
-      {branchPreview}
-      {error}
-      {busy}
-      {hasFailed}
-      {submitDisabled}
-      {createMore}
+      selectedProjectValue={form.selectedProjectValue}
+      branches={form.branches}
+      selectedBranch={form.selectedBranch}
+      loadingBranches={form.loadingBranches}
+      hasProject={form.hasProject}
+      selectedAgent={form.selectedAgent}
+      openIn={form.openIn}
+      model={form.model}
+      effort={form.effort}
+      branchPreview={form.branchPreview}
+      error={form.error}
+      busy={form.busy}
+      hasFailed={form.hasFailed}
+      submitDisabled={form.submitDisabled}
+      disabledReason={form.disabledReason}
+      createMore={form.createMore}
       onSelectProject={(val) => {
-        selectedProjectValue = val;
-        void loadBranchesFor(val);
+        form.selectedProjectValue = val;
+        void form.loadBranchesFor(val);
       }}
-      onChangeNewPath={(val) => (newPath = val)}
-      onChangeNewName={(val) => (newName = val)}
-      onSelectBranch={(val) => (selectedBranch = val)}
-      onChangeTitle={(val) => (title = val)}
+      {onOpenAddProject}
+      onSelectBranch={(val) => (form.selectedBranch = val)}
+      onChangeTitle={(val) => (form.title = val)}
       onSelectAgent={(id) => {
-        selectedAgent = id;
-        void syncAgentDefaults(id);
+        form.selectedAgent = id;
+        void form.syncAgentDefaults(id);
       }}
-      onSelectOpenIn={(mode) => (openIn = mode)}
-      onSelectModel={(val) => (model = val)}
-      onSelectEffort={(val) => (effort = val)}
-      onToggleCreateMore={() => (createMore = !createMore)}
+      onSelectOpenIn={(mode) => (form.openIn = mode)}
+      onSelectModel={(val) => (form.model = val)}
+      onSelectEffort={(val) => (form.effort = val)}
+      onToggleCreateMore={() => (form.createMore = !form.createMore)}
       {onOpenAgentsPage}
       {onClose}
     />

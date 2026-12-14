@@ -3,6 +3,7 @@
   import ChatView from '$lib/components/ChatView.svelte';
   import Composer from '$lib/components/Composer.svelte';
   import OrchTerminalView from '$lib/components/OrchTerminalView.svelte';
+  import PendingWorkspaceView from '$lib/components/PendingWorkspaceView.svelte';
   import SessionWorkspace from '$lib/components/SessionWorkspace.svelte';
   import TabBar from '$lib/components/TabBar.svelte';
   import WorkerView from '$lib/components/WorkerView.svelte';
@@ -11,6 +12,7 @@
   import { chatModeFor } from '$lib/stores/chatLogic';
   import { coreStore } from '$lib/stores/core.svelte';
   import { generateWorkspaceName } from '$lib/stores/nameLogic';
+  import { pendingOrchStore } from '$lib/stores/pendingOrch.svelte';
   import { sessionStore } from '$lib/stores/session.svelte';
   import { buildTabViews, type TabRef } from '$lib/stores/tabLogic';
 
@@ -23,6 +25,7 @@
 
   const activeOrch = $derived(coreStore.activeOrch);
   const activeWorker = $derived(coreStore.activeWorker);
+  const activePending = $derived(pendingOrchStore.byId(pendingOrchStore.activePendingId));
   const activeOrchPane = $derived(activeOrch?.pane_id ?? null);
   const isStructuredChat = $derived(activeOrch?.open_in === 'chat');
   const activeOrchMode = $derived(
@@ -44,13 +47,19 @@
         Boolean(activeOrch) &&
         (activeOrchMode === 'terminal' || coreStore.showOrchTerm))
   );
+  const activeTab = $derived(
+    coreStore.page === 'pending' && pendingOrchStore.activePendingId != null
+      ? { kind: 'pending' as const, id: pendingOrchStore.activePendingId }
+      : coreStore.activeTab
+  );
   const tabViews = $derived(
     buildTabViews(
       coreStore.openTabs,
-      coreStore.activeTab,
+      activeTab,
       coreStore.model,
       coreStore.shellOrchByPane,
-      sessionStore.stateByOrch
+      sessionStore.stateByOrch,
+      pendingOrchStore.tabMetaById
     )
   );
   const activeWorkerTask = $derived(
@@ -78,6 +87,7 @@
   function handlePickTab(ref: TabRef) {
     if (ref.kind === 'orch') coreStore.openOrchestrator(ref.id);
     else if (ref.kind === 'worker') coreStore.openWorker(ref.id);
+    else if (ref.kind === 'pending') pendingOrchStore.openPending(ref.id);
     else coreStore.openShell(ref.id);
   }
 
@@ -119,7 +129,8 @@
   hasActiveOrch={Boolean(activeOrch)}
   agents={coreStore.model.agents}
   onPick={handlePickTab}
-  onClose={(ref) => coreStore.closeTab(ref)}
+  onClose={(ref) =>
+    ref.kind === 'pending' ? pendingOrchStore.closePending(ref.id) : coreStore.closeTab(ref)}
   onNewTab={onOpenNewOrch}
   onNewOrchForAgent={(agentId, mode) => void handleNewOrchForAgent(agentId, mode)}
   onNewShell={() => void coreStore.spawnShellTab()}
@@ -128,7 +139,13 @@
   onToggleTerm={() => coreStore.toggleOrchTerm()}
 />
 
-{#if coreStore.page === 'chat' && activeOrch && isStructuredChat}
+{#if coreStore.page === 'pending' && activePending}
+  <PendingWorkspaceView
+    entry={activePending}
+    onRetry={() => pendingOrchStore.retryPending(activePending.id)}
+    onClose={() => pendingOrchStore.closePending(activePending.id)}
+  />
+{:else if coreStore.page === 'chat' && activeOrch && isStructuredChat}
   <SessionWorkspace
     orch={activeOrch}
     {onOpenNewOrch}

@@ -117,13 +117,12 @@ export interface CreateOrchOptions {
   titleAuto?: boolean;
 }
 
-export async function createOrchestrator(
+function buildCreateOrchPayload(
   projectId: number,
   agent: string,
   title: string,
-  installed: boolean,
-  opts: CreateOrchOptions = {}
-): Promise<Orchestrator> {
+  opts: CreateOrchOptions
+): Record<string, unknown> {
   const openIn = opts.openIn ?? 'terminal';
   const payload: Record<string, unknown> = {
     project_id: projectId,
@@ -136,7 +135,25 @@ export async function createOrchestrator(
   if (opts.titleAuto) payload.title_auto = true;
   if (opts.model?.trim()) payload.model = opts.model.trim();
   if (opts.effort?.trim()) payload.effort = opts.effort.trim();
-  const orch = await coreCall<Orchestrator>('orch.create', payload);
+  return payload;
+}
+
+export async function createOrchestrator(
+  projectId: number,
+  agent: string,
+  title: string,
+  installed: boolean,
+  opts: CreateOrchOptions = {},
+  hooks: { onSent?: () => void; onCreated?: () => void } = {}
+): Promise<Orchestrator> {
+  const openIn = opts.openIn ?? 'terminal';
+  const pending = coreCall<Orchestrator>(
+    'orch.create',
+    buildCreateOrchPayload(projectId, agent, title, opts)
+  );
+  hooks.onSent?.();
+  const orch = await pending;
+  hooks.onCreated?.();
   if (installed && openIn === 'terminal') {
     try {
       await coreCall('orch.start', { orchestrator_id: orch.id });

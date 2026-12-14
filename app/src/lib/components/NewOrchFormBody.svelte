@@ -9,14 +9,10 @@
     projects: ProjectInfo[];
     agents: AgentInfo[];
     selectedProjectValue: string;
-    newPath: string;
-    newName: string;
     branches: string[];
     selectedBranch: string;
     loadingBranches: boolean;
-    isNewProject: boolean;
-    title: string;
-    placeholderName: string;
+    hasProject: boolean;
     selectedAgent: string;
     openIn: 'chat' | 'terminal';
     model: string;
@@ -26,10 +22,10 @@
     busy: boolean;
     hasFailed: boolean;
     submitDisabled: boolean;
+    disabledReason: string;
     createMore: boolean;
     onSelectProject: (val: string) => void;
-    onChangeNewPath: (val: string) => void;
-    onChangeNewName: (val: string) => void;
+    onOpenAddProject?: () => void;
     onSelectBranch: (val: string) => void;
     onChangeTitle: (val: string) => void;
     onSelectAgent: (id: string) => void;
@@ -45,14 +41,10 @@
     projects,
     agents,
     selectedProjectValue,
-    newPath,
-    newName,
     branches,
     selectedBranch,
     loadingBranches,
-    isNewProject,
-    title,
-    placeholderName,
+    hasProject,
     selectedAgent,
     openIn,
     model,
@@ -62,10 +54,10 @@
     busy,
     hasFailed,
     submitDisabled,
+    disabledReason,
     createMore,
     onSelectProject,
-    onChangeNewPath,
-    onChangeNewName,
+    onOpenAddProject,
     onSelectBranch,
     onChangeTitle,
     onSelectAgent,
@@ -78,23 +70,13 @@
   }: Props = $props();
 </script>
 
-<ProjectPicker
-  {projects}
-  {selectedProjectValue}
-  {newPath}
-  {newName}
-  {onSelectProject}
-  {onChangeNewPath}
-  {onChangeNewName}
-/>
+<ProjectPicker {projects} {selectedProjectValue} {onSelectProject} {onOpenAddProject} />
 
 <NewOrchCreateFrom
   {branches}
   {selectedBranch}
   {loadingBranches}
-  disabled={isNewProject}
-  {title}
-  {placeholderName}
+  disabled={!hasProject}
   {onSelectBranch}
   {onChangeTitle}
 />
@@ -118,6 +100,7 @@
   {busy}
   {hasFailed}
   {submitDisabled}
+  {disabledReason}
   {createMore}
   {onToggleCreateMore}
   {onClose}

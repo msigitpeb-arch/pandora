@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Settings } from '@lucide/svelte';
+  import { Settings2 } from '@lucide/svelte';
   import AgentModelPicker from '$lib/components/AgentModelPicker.svelte';
   import NewOrchAgentTrigger from '$lib/components/NewOrchAgentTrigger.svelte';
   import { fullEffortLabel, shortEffortLabel } from '$lib/stores/agentPickerLogic';
@@ -55,11 +55,11 @@
       <button
         type="button"
         class="gear-btn"
-        aria-label="Pengaturan agent"
-        title="Pengaturan agent"
+        aria-label="Atur agent"
+        title="Atur agent"
         onclick={onOpenAgentsPage}
       >
-        <Settings size={14} strokeWidth={1.75} aria-hidden="true" />
+        <Settings2 size={14} strokeWidth={1.75} aria-hidden="true" />
       </button>
     {/if}
   </div>

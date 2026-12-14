@@ -2,7 +2,16 @@ import type { CoreEvent, CoreStatus } from '$lib/ipc/client';
 import type { ProjectChangedEventData, SessionState } from '$lib/ipc/types';
 
 export type PageId =
-  'home' | 'chat' | 'worker' | 'shell' | 'flow' | 'notif' | 'skills' | 'agents' | 'settings';
+  | 'home'
+  | 'chat'
+  | 'worker'
+  | 'shell'
+  | 'pending'
+  | 'flow'
+  | 'notif'
+  | 'skills'
+  | 'agents'
+  | 'settings';
 
 export type ConnectionState = 'connecting' | 'connected' | 'restarting' | 'disconnected';
 

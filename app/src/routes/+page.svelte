@@ -35,7 +35,10 @@
 
   const activeMeta = $derived(PAGE_META[coreStore.page]);
   const workPage = $derived(
-    coreStore.page === 'chat' || coreStore.page === 'worker' || coreStore.page === 'shell'
+    coreStore.page === 'chat' ||
+      coreStore.page === 'worker' ||
+      coreStore.page === 'shell' ||
+      coreStore.page === 'pending'
   );
   const showSidebar = $derived(coreStore.page === 'home' || workPage);
   const sidebarRows = $derived(
@@ -183,6 +186,7 @@
     {newOrchBranch}
     {addProjectOpen}
     {paletteOpen}
+    onOpenAddProject={() => (addProjectOpen = true)}
     onCloseNewOrch={() => {
       newOrchOpen = false;
       newOrchBranch = null;
