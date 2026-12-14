@@ -11,7 +11,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "e2e": "node e2e/run.mjs",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "tauri:orca": "tauri dev --config src-tauri/tauri.orca.conf.json"
   },
   "devDependencies": {
     "@fontsource/geist": "^5.3.1",

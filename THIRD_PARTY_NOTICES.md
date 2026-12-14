@@ -30,4 +30,4 @@ SOFTWARE.
 
 ### File yang berasal dari Orca
 
-Seluruh isi `app-orca/` berasal dari Orca commit `c942c1987c0a37c81a7b3eb7ba2c3e637e7afc77` (lihat `app-orca/ORCA_SOURCE_COMMIT`), disalin dengan `git archive` dari path `src`, `native`, `config`, `resources`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `components.json`, dan `LICENSE`. Perubahan Pandora atas file itu tercatat di riwayat git setelah commit impor.
+Seluruh isi `app-orca/` berasal dari Orca commit `c942c1987c0a37c81a7b3eb7ba2c3e637e7afc77` (lihat `app-orca/ORCA_SOURCE_COMMIT`), disalin dengan `git archive` dari path `src`, `native`, `config`, `resources`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `components.json`, dan `LICENSE`. Ditambah `app-orca/cloud/packages/connector-contract` dari commit yang sama (tipe yang dipakai renderer). Perubahan Pandora atas file itu tercatat di riwayat git setelah commit impor.

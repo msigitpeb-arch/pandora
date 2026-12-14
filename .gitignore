@@ -26,3 +26,5 @@ app/src-tauri/gen/schemas/
 
 !app-orca/config/scripts/build/
 !app-orca/resources/build/
+app-orca/out/
+app-orca/.cache/
