@@ -10,7 +10,7 @@ use crate::events::EventFilter;
 use crate::server::{CoreState, Exit};
 use crate::{
     orch, rpc_agent, rpc_attach, rpc_chat, rpc_events, rpc_hook, rpc_kv, rpc_pane, rpc_project,
-    rpc_skills,
+    rpc_skills, session,
 };
 
 pub async fn dispatch(
@@ -65,6 +65,7 @@ enum Route {
     Skill,
     Kv,
     Notification,
+    Session,
 }
 
 const ROUTES: &[(&str, Route)] = &[
@@ -83,6 +84,7 @@ const ROUTES: &[(&str, Route)] = &[
     ("layout", Route::Kv),
     ("setting", Route::Kv),
     ("notification", Route::Notification),
+    ("session", Route::Session),
 ];
 
 async fn dispatch_orch(
@@ -95,6 +97,11 @@ async fn dispatch_orch(
         return Some(keep);
     }
     if prefix == "orch" {
+        if req.method == "orch.remove" {
+            if let Some(id) = req.params.get("id").and_then(|v| v.as_i64()) {
+                state.sessions.stop_orchestrator(id).await;
+            }
+        }
         return rpc_project::dispatch(&state.store, &state.data_dir, req, out_tx).await;
     }
     None
@@ -138,6 +145,7 @@ async fn dispatch_prefixed(
         }
         Route::Kv => rpc_kv::dispatch(&state.store, req, out_tx).await,
         Route::Notification => rpc_events::dispatch_notification(&state.store, req, out_tx).await,
+        Route::Session => session::rpc::dispatch(&state.sessions, req, out_tx).await,
     }
 }
 

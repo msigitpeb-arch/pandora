@@ -27,6 +27,7 @@ struct CreateOrchParams {
     base: Option<String>,
     #[serde(default)]
     start: bool,
+    open_in: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -86,17 +87,59 @@ async fn handle_orch_create(state: &CoreState, req: &Request) -> Response {
         Ok(p) => p,
         Err(resp) => return resp,
     };
+    let open_in = match resolve_open_in(state, &p.agent, p.open_in.as_deref()) {
+        Ok(mode) => mode,
+        Err(err) => return map_core_error(req.id, err),
+    };
     let mut orch = match create_orch_record(state, &p).await {
         Ok(o) => o,
         Err(err) => return map_core_error(req.id, err),
     };
-    if p.start {
+    if open_in != "terminal" {
+        if let Err(err) = state.store.set_orchestrator_open_in(orch.id, &open_in) {
+            return map_core_error(req.id, err);
+        }
+        orch.open_in = open_in;
+    }
+    if p.start && orch.open_in == "terminal" {
         match start_orchestrator_from_state(state, orch.id, StartOrchOptions::default()).await {
             Ok(pane_id) => orch.pane_id = Some(pane_id as i64),
             Err(err) => return map_core_error(req.id, err),
         }
     }
     to_json_resp(req.id, Ok(orch))
+}
+
+fn resolve_open_in(
+    state: &CoreState,
+    agent: &str,
+    requested: Option<&str>,
+) -> Result<String, CoreError> {
+    let mode = match requested {
+        Some(v) => v.to_owned(),
+        None => match state.store.get_setting(&format!("agent.open_in.{agent}"))? {
+            Some(serde_json::Value::String(s)) => s,
+            _ => "terminal".to_owned(),
+        },
+    };
+    match mode.as_str() {
+        "terminal" => Ok(mode),
+        "chat" => {
+            let supports = state
+                .registry
+                .get(agent)
+                .is_some_and(|spec| spec.structured.is_some());
+            if !supports {
+                return Err(CoreError::Invalid(format!(
+                    "agent '{agent}' does not support chat mode"
+                )));
+            }
+            Ok(mode)
+        }
+        other => Err(CoreError::Invalid(format!(
+            "invalid open_in '{other}': expected 'chat' or 'terminal'"
+        ))),
+    }
 }
 
 async fn create_orch_record(
@@ -146,6 +189,14 @@ async fn handle_orch_start(state: &CoreState, req: &Request) -> Response {
         Ok(p) => p,
         Err(resp) => return resp,
     };
+    if let Ok(Some(orch)) = state.store.get_orchestrator(params.orchestrator_id) {
+        if orch.open_in == "chat" {
+            return Response::ok(
+                req.id,
+                json!({ "pane_id": serde_json::Value::Null, "open_in": "chat" }),
+            );
+        }
+    }
     let cols = params.cols.unwrap_or(80);
     let rows = params.rows.unwrap_or(24);
     if cols == 0 || rows == 0 {

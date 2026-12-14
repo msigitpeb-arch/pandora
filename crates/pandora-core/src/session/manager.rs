@@ -1,0 +1,253 @@
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use pandora_proto::Event;
+use serde_json::json;
+use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::sync::{broadcast, mpsc, Mutex};
+use tokio::task::JoinHandle;
+
+use super::acp::AcpAdapter;
+use super::adapter::{AdapterEvent, ProtocolAdapter, SessionCapabilities};
+pub use super::history::SessionHistory;
+use super::history::{load_items_from_db, load_session_history};
+use super::item::SessionState;
+use super::lifecycle::stop_session_handles;
+use super::turn::{emit_state, TurnBuffer};
+use crate::agents::spec::Protocol;
+use crate::agents::Registry;
+use crate::store::orchestrator::Orchestrator;
+use crate::store::Store;
+use crate::CoreError;
+
+pub struct OrchestratorSession {
+    pub(super) orch_id: i64,
+    pub(super) state: Mutex<SessionState>,
+    pub(super) buffer: Mutex<TurnBuffer>,
+    pub(super) adapter: Mutex<Option<ProtocolAdapter>>,
+    pub(super) caps: Mutex<SessionCapabilities>,
+    pub(super) child_task: Mutex<Option<JoinHandle<()>>>,
+    pub(super) event_tx: Mutex<Option<mpsc::Sender<AdapterEvent>>>,
+}
+
+#[derive(Clone)]
+pub struct SessionManager {
+    pub(super) store: Arc<Store>,
+    pub(super) registry: Arc<Registry>,
+    pub(super) events: broadcast::Sender<Event>,
+    pub(super) sessions: Arc<Mutex<HashMap<i64, Arc<OrchestratorSession>>>>,
+}
+
+impl SessionManager {
+    pub fn new(
+        store: Arc<Store>,
+        registry: Arc<Registry>,
+        events: broadcast::Sender<Event>,
+    ) -> Self {
+        Self {
+            store,
+            registry,
+            events,
+            sessions: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    pub async fn send(&self, orch_id: i64, text: String) -> Result<String, CoreError> {
+        let orch = self.require_chat_orch(orch_id)?;
+        let session = self.get_or_create_session(orch_id).await?;
+        self.ensure_not_busy(&session).await?;
+        let item_id =
+            session
+                .buffer
+                .lock()
+                .await
+                .push_user(&self.store, &self.events, text.clone())?;
+        self.ensure_started(&orch, &session).await?;
+        self.spawn_prompt(&session, text).await?;
+        Ok(item_id)
+    }
+
+    pub async fn attach_duplex<R, W>(
+        &self,
+        orch_id: i64,
+        reader: R,
+        writer: W,
+    ) -> Result<(), CoreError>
+    where
+        R: AsyncRead + Unpin + Send + 'static,
+        W: AsyncWrite + Unpin + Send + 'static,
+    {
+        let orch = self.require_chat_orch(orch_id)?;
+        let session = self.get_or_create_session(orch_id).await?;
+        let cwd = PathBuf::from(orch.worktree_path.as_deref().unwrap_or("."));
+        let (acp, info, event_rx) =
+            AcpAdapter::connect(reader, writer, &cwd, orch.agent_session_id.as_deref()).await?;
+        self.finish_connect(&session, ProtocolAdapter::Acp(acp), info, event_rx, None)
+            .await;
+        Ok(())
+    }
+
+    pub async fn cancel(&self, orch_id: i64) -> Result<(), CoreError> {
+        let session = self.get_live_session(orch_id).await?;
+        let req_ids = session
+            .buffer
+            .lock()
+            .await
+            .drain_pending_permissions(&self.store, &self.events);
+        let adapter = session.adapter.lock().await.clone();
+        if let Some(adapter) = adapter {
+            for req_id in req_ids {
+                let _ = adapter.reply_permission(&req_id, None).await;
+            }
+            adapter.cancel().await?;
+        }
+        Ok(())
+    }
+
+    pub async fn permission(
+        &self,
+        orch_id: i64,
+        request_id: &str,
+        option_id: Option<&str>,
+    ) -> Result<(), CoreError> {
+        let session = self.get_live_session(orch_id).await?;
+        let adapter = session
+            .adapter
+            .lock()
+            .await
+            .clone()
+            .ok_or_else(|| CoreError::Invalid("session is not running".into()))?;
+        adapter.reply_permission(request_id, option_id).await?;
+        let still_blocked = session.buffer.lock().await.resolve_permission(
+            &self.store,
+            &self.events,
+            request_id,
+            option_id,
+        );
+        let mut st = session.state.lock().await;
+        if *st == SessionState::Blocked && !still_blocked {
+            *st = SessionState::Working;
+            emit_state(&self.events, orch_id, SessionState::Working);
+        }
+        Ok(())
+    }
+
+    pub async fn set_model(
+        &self,
+        orch_id: i64,
+        model: Option<&str>,
+        effort: Option<&str>,
+    ) -> Result<(), CoreError> {
+        let _ = self.require_chat_orch(orch_id)?;
+        if let Some(m) = model {
+            self.store
+                .set_setting(&format!("orch.{orch_id}.model"), &json!(m))?;
+        }
+        if let Some(e) = effort {
+            self.store
+                .set_setting(&format!("orch.{orch_id}.effort"), &json!(e))?;
+        }
+        if let Some(session) = self.sessions.lock().await.get(&orch_id).cloned() {
+            let adapter = session.adapter.lock().await.clone();
+            if let Some(adapter) = adapter {
+                let updated = adapter.set_model(model, effort).await?;
+                *session.caps.lock().await = updated;
+            }
+        }
+        Ok(())
+    }
+
+    pub async fn history(&self, orch_id: i64) -> Result<SessionHistory, CoreError> {
+        load_session_history(self, orch_id).await
+    }
+
+    pub async fn stop_orchestrator(&self, orch_id: i64) {
+        let session = self.sessions.lock().await.remove(&orch_id);
+        if let Some(session) = session {
+            stop_session_handles(&session).await;
+        }
+    }
+
+    pub async fn shutdown_all(&self) {
+        let all: Vec<_> = {
+            let mut guard = self.sessions.lock().await;
+            guard.drain().map(|(_, s)| s).collect()
+        };
+        for session in all {
+            stop_session_handles(&session).await;
+        }
+    }
+
+    fn require_chat_orch(&self, orch_id: i64) -> Result<Orchestrator, CoreError> {
+        let orch = self
+            .store
+            .get_orchestrator(orch_id)?
+            .ok_or_else(|| CoreError::Invalid(format!("no such orchestrator: {orch_id}")))?;
+        if orch.open_in != "chat" {
+            return Err(CoreError::Invalid(format!(
+                "orchestrator {orch_id} is not in chat mode"
+            )));
+        }
+        let spec = self
+            .registry
+            .get(&orch.agent)
+            .ok_or_else(|| CoreError::Invalid(format!("unknown agent: {}", orch.agent)))?;
+        let structured = spec.structured.as_ref().ok_or_else(|| {
+            CoreError::Invalid(format!("agent '{}' does not support chat mode", orch.agent))
+        })?;
+        if structured.protocol == Protocol::ClaudeStream {
+            return Err(CoreError::Invalid(
+                "protocol claude_stream belum didukung".into(),
+            ));
+        }
+        Ok(orch)
+    }
+
+    async fn get_or_create_session(
+        &self,
+        orch_id: i64,
+    ) -> Result<Arc<OrchestratorSession>, CoreError> {
+        let mut guard = self.sessions.lock().await;
+        if let Some(existing) = guard.get(&orch_id) {
+            return Ok(Arc::clone(existing));
+        }
+        let (items, max_seq) = load_items_from_db(&self.store, orch_id)?;
+        let session = Arc::new(OrchestratorSession {
+            orch_id,
+            state: Mutex::new(SessionState::Idle),
+            buffer: Mutex::new(TurnBuffer::new(orch_id, items, max_seq)),
+            adapter: Mutex::new(None),
+            caps: Mutex::new(SessionCapabilities::default()),
+            child_task: Mutex::new(None),
+            event_tx: Mutex::new(None),
+        });
+        guard.insert(orch_id, Arc::clone(&session));
+        Ok(session)
+    }
+
+    async fn get_live_session(&self, orch_id: i64) -> Result<Arc<OrchestratorSession>, CoreError> {
+        self.sessions
+            .lock()
+            .await
+            .get(&orch_id)
+            .cloned()
+            .ok_or_else(|| CoreError::Invalid(format!("no active session for {orch_id}")))
+    }
+
+    async fn ensure_not_busy(&self, session: &OrchestratorSession) -> Result<(), CoreError> {
+        let st = *session.state.lock().await;
+        if matches!(
+            st,
+            SessionState::Starting | SessionState::Working | SessionState::Blocked
+        ) {
+            return Err(CoreError::Invalid("agent masih bekerja".into()));
+        }
+        Ok(())
+    }
+
+    pub(super) async fn set_state(&self, session: &OrchestratorSession, next: SessionState) {
+        *session.state.lock().await = next;
+        emit_state(&self.events, session.orch_id, next);
+    }
+}

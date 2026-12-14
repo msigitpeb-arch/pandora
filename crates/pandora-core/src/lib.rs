@@ -36,6 +36,7 @@ pub mod rpc_project;
 mod rpc_router;
 pub mod rpc_skills;
 pub mod server;
+pub mod session;
 pub mod skills;
 pub mod status;
 pub mod store;
@@ -108,7 +109,8 @@ pub async fn run(opts: RunOptions) -> Result<Exit, CoreError> {
     let ctrl_c = spawn_ctrl_c(shutdown_tx.clone());
 
     tracing::info!(pid = std::process::id(), "pandora-core started");
-    let result = server::serve(listener, state, shutdown_rx).await;
+    let result = server::serve(listener, Arc::clone(&state), shutdown_rx).await;
+    state.sessions.shutdown_all().await;
     let _ = pty.kill_all();
     stop_tasks(shutdown_tx, ctrl_c, watcher, notifier).await;
     result

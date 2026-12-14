@@ -14,6 +14,8 @@ pub struct Orchestrator {
     pub worktree_path: Option<String>,
     pub branch: Option<String>,
     pub pane_id: Option<i64>,
+    pub open_in: String,
+    pub agent_session_id: Option<String>,
     pub created_at: i64,
 }
 
@@ -38,6 +40,8 @@ impl NewOrchestrator<'_> {
             worktree_path: self.worktree_path.map(str::to_owned),
             branch: self.branch.map(str::to_owned),
             pane_id: None,
+            open_in: "terminal".to_owned(),
+            agent_session_id: None,
             created_at,
         }
     }
@@ -70,7 +74,7 @@ impl Store {
     pub fn get_orchestrator(&self, id: i64) -> Result<Option<Orchestrator>, CoreError> {
         let conn = self.lock()?;
         conn.query_row(
-            "SELECT id, project_id, number, slug, agent, worktree_path, branch, pane_id, created_at
+            "SELECT id, project_id, number, slug, agent, worktree_path, branch, pane_id, open_in, agent_session_id, created_at
              FROM orchestrator WHERE id = ?1",
             [id],
             map_orchestrator,
@@ -82,7 +86,7 @@ impl Store {
     pub fn list_orchestrators(&self, project_id: i64) -> Result<Vec<Orchestrator>, CoreError> {
         let conn = self.lock()?;
         let mut stmt = conn.prepare(
-            "SELECT id, project_id, number, slug, agent, worktree_path, branch, pane_id, created_at
+            "SELECT id, project_id, number, slug, agent, worktree_path, branch, pane_id, open_in, agent_session_id, created_at
              FROM orchestrator WHERE project_id = ?1 ORDER BY number ASC",
         )?;
         let rows = stmt.query_map([project_id], map_orchestrator)?;
@@ -123,6 +127,28 @@ impl Store {
         Ok(changed > 0)
     }
 
+    pub fn set_orchestrator_open_in(&self, id: i64, open_in: &str) -> Result<bool, CoreError> {
+        let conn = self.lock()?;
+        let changed = conn.execute(
+            "UPDATE orchestrator SET open_in = ?2 WHERE id = ?1",
+            (id, open_in),
+        )?;
+        Ok(changed > 0)
+    }
+
+    pub fn set_orchestrator_agent_session_id(
+        &self,
+        id: i64,
+        session_id: Option<&str>,
+    ) -> Result<bool, CoreError> {
+        let conn = self.lock()?;
+        let changed = conn.execute(
+            "UPDATE orchestrator SET agent_session_id = ?2 WHERE id = ?1",
+            (id, session_id),
+        )?;
+        Ok(changed > 0)
+    }
+
     pub fn get_orchestrator_pane(&self, id: i64) -> Result<Option<i64>, CoreError> {
         let conn = self.lock()?;
         let pane_id: Option<Option<i64>> = conn
@@ -146,6 +172,8 @@ fn map_orchestrator(row: &Row<'_>) -> rusqlite::Result<Orchestrator> {
         worktree_path: row.get(5)?,
         branch: row.get(6)?,
         pane_id: row.get(7)?,
-        created_at: row.get(8)?,
+        open_in: row.get(8)?,
+        agent_session_id: row.get(9)?,
+        created_at: row.get(10)?,
     })
 }
