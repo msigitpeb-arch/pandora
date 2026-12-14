@@ -31,5 +31,5 @@ Urutan bebas. Mulai dari alur yang paling jauh dari Orca (kemungkinan chat).
 
 ## Prasyarat
 
-- `ffmpeg` terpasang (`winget install Gyan.FFmpeg`). Per 14 Des 2026 belum terpasang.
+- `ffmpeg` terpasang (`winget install Gyan.FFmpeg`). Sudah terpasang sejak 14 Des 2026 (9.1, `C:\Users\Veng\AppData\Local\Microsoft\WinGet\Links\ffmpeg.exe`).
 - Temuan uji Fase 2 (bug ACP dan 13 cacat UI) ada di vault: `Temuan Uji Fase 2 - Chat dan UI.md`.
