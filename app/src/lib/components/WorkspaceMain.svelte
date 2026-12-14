@@ -4,6 +4,7 @@
   import Composer from '$lib/components/Composer.svelte';
   import DotField from '$lib/components/DotField.svelte';
   import OrchTerminalView from '$lib/components/OrchTerminalView.svelte';
+  import SessionWorkspace from '$lib/components/SessionWorkspace.svelte';
   import TabBar from '$lib/components/TabBar.svelte';
   import WorkerView from '$lib/components/WorkerView.svelte';
   import XtermPane from '$lib/components/XtermPane.svelte';
@@ -20,28 +21,33 @@
   let { onOpenNewOrch, onOpenDiff }: Props = $props();
   let attachOpen = $state(false);
 
-  const activeOrchPane = $derived(coreStore.activeOrch?.pane_id ?? null);
+  const activeOrch = $derived(coreStore.activeOrch);
+  const activeWorker = $derived(coreStore.activeWorker);
+  const activeOrchPane = $derived(activeOrch?.pane_id ?? null);
+  const isStructuredChat = $derived(activeOrch?.open_in === 'chat');
   const activeOrchMode = $derived(
-    coreStore.activeOrch
+    activeOrch
       ? chatModeFor(
-          coreStore.activeOrch.agent,
+          activeOrch.agent,
           activeOrchPane != null ? chatStore.modeByPane[activeOrchPane] : undefined
         )
       : 'transcript'
   );
   const showDotField = $derived(
     coreStore.page === 'chat' &&
-      (!coreStore.activeOrch || (!coreStore.showOrchTerm && activeOrchMode === 'transcript'))
+      (!activeOrch ||
+        isStructuredChat ||
+        (!coreStore.showOrchTerm && activeOrchMode === 'transcript'))
   );
   const showComposer = $derived(
     coreStore.page === 'chat' &&
-      (!coreStore.activeOrch || activeOrchMode === 'terminal' || !coreStore.showOrchTerm)
+      (!activeOrch || activeOrchMode === 'terminal' || !coreStore.showOrchTerm)
   );
   const showTerminalArea = $derived(
     coreStore.page === 'worker' ||
       coreStore.page === 'shell' ||
       (coreStore.page === 'chat' &&
-        Boolean(coreStore.activeOrch) &&
+        Boolean(activeOrch) &&
         (activeOrchMode === 'terminal' || coreStore.showOrchTerm))
   );
   const tabViews = $derived(
@@ -53,21 +59,26 @@
     )
   );
   const activeWorkerTask = $derived(
-    coreStore.activeWorker?.task_id != null
-      ? coreStore.model.tasks.find((t) => t.id === coreStore.activeWorker?.task_id)
+    activeWorker?.task_id != null
+      ? coreStore.model.tasks.find((t) => t.id === activeWorker.task_id)
       : undefined
   );
   const activeWorkerPane = $derived(
-    coreStore.activeWorker?.pane_id != null
-      ? coreStore.model.panes.find((p) => p.id === coreStore.activeWorker?.pane_id)
+    activeWorker?.pane_id != null
+      ? coreStore.model.panes.find((p) => p.id === activeWorker.pane_id)
       : undefined
   );
   const currentMessages = $derived(
     activeOrchPane != null ? (chatStore.messagesByPane[activeOrchPane] ?? []) : []
   );
   const currentArchives = $derived(
-    coreStore.activeOrch ? (chatStore.archivesByOrch[coreStore.activeOrch.id] ?? []) : []
+    activeOrch ? (chatStore.archivesByOrch[activeOrch.id] ?? []) : []
   );
+
+  function handlePickSwitchAgent(to: string) {
+    if (!activeOrch) return;
+    chatStore.requestSwitch(activeOrch, to, currentMessages.length + currentArchives.length > 0);
+  }
 
   function handlePickTab(ref: TabRef) {
     if (ref.kind === 'orch') coreStore.openOrchestrator(ref.id);
@@ -98,11 +109,12 @@
 <TabBar
   tabs={tabViews}
   showTermToggle={coreStore.page === 'chat' &&
-    Boolean(coreStore.activeOrch) &&
+    Boolean(activeOrch) &&
+    !isStructuredChat &&
     activeOrchMode === 'transcript'}
   showOrchTerm={coreStore.showOrchTerm}
   canNewTab={true}
-  hasActiveOrch={Boolean(coreStore.activeOrch)}
+  hasActiveOrch={Boolean(activeOrch)}
   onPick={handlePickTab}
   onClose={(ref) => coreStore.closeTab(ref)}
   onNewTab={onOpenNewOrch}
@@ -111,75 +123,73 @@
   onToggleTerm={() => coreStore.toggleOrchTerm()}
 />
 
-<div class="scroll-area" class:no-scroll={showTerminalArea}>
-  {#if coreStore.page === 'worker' && coreStore.activeWorker}
-    <WorkerView
-      worker={coreStore.activeWorker}
-      task={activeWorkerTask}
-      pane={activeWorkerPane}
-      paneState={coreStore.activeWorker.pane_id != null
-        ? coreStore.model.paneStates[coreStore.activeWorker.pane_id]
-        : undefined}
-      rendererPref={coreStore.rendererPref}
-    />
-  {:else if coreStore.page === 'shell' && coreStore.activeShellPaneId != null}
-    <div class="shell-pane">
-      {#key coreStore.activeShellPaneId}
-        <XtermPane paneId={coreStore.activeShellPaneId} rendererPref={coreStore.rendererPref} />
-      {/key}
-    </div>
-  {:else if coreStore.page === 'chat' && coreStore.activeOrch && (activeOrchMode === 'terminal' || coreStore.showOrchTerm)}
-    <OrchTerminalView
-      orch={coreStore.activeOrch}
-      rendererPref={coreStore.rendererPref}
-      showInput={activeOrchMode === 'transcript'}
-      onStartPane={(id) => coreStore.startOrchPane(id)}
-    />
-  {:else}
-    <ChatView
-      orch={coreStore.activeOrch}
-      canCreateOrch={true}
-      messages={currentMessages}
-      archives={currentArchives}
-      blockedPrompt={activeOrchPane != null
-        ? (chatStore.permPromptByPane[activeOrchPane] ?? null)
-        : null}
-      switchPending={chatStore.switchPending}
-      onSend={(t) => void handleSendToOrch(t)}
-      onAllow={() =>
-        activeOrchPane != null && void chatStore.answerPermission(activeOrchPane, true)}
-      onDeny={() =>
-        activeOrchPane != null && void chatStore.answerPermission(activeOrchPane, false)}
-      {onOpenNewOrch}
-      onConfirmSwitch={() => void handleConfirmSwitch()}
-      onCancelSwitch={() => void chatStore.cancelSwitch()}
+{#if coreStore.page === 'chat' && activeOrch && isStructuredChat}
+  <SessionWorkspace
+    orch={activeOrch}
+    {onOpenNewOrch}
+    onOpenAttach={() => (attachOpen = true)}
+    onPickSwitchAgent={handlePickSwitchAgent}
+  />
+{:else}
+  <div class="scroll-area" class:no-scroll={showTerminalArea}>
+    {#if coreStore.page === 'worker' && activeWorker}
+      <WorkerView
+        worker={activeWorker}
+        task={activeWorkerTask}
+        pane={activeWorkerPane}
+        paneState={activeWorker.pane_id != null
+          ? coreStore.model.paneStates[activeWorker.pane_id]
+          : undefined}
+        rendererPref={coreStore.rendererPref}
+      />
+    {:else if coreStore.page === 'shell' && coreStore.activeShellPaneId != null}
+      <div class="shell-pane">
+        {#key coreStore.activeShellPaneId}
+          <XtermPane paneId={coreStore.activeShellPaneId} rendererPref={coreStore.rendererPref} />
+        {/key}
+      </div>
+    {:else if coreStore.page === 'chat' && activeOrch && (activeOrchMode === 'terminal' || coreStore.showOrchTerm)}
+      <OrchTerminalView
+        orch={activeOrch}
+        rendererPref={coreStore.rendererPref}
+        showInput={activeOrchMode === 'transcript'}
+        onStartPane={(id) => coreStore.startOrchPane(id)}
+      />
+    {:else}
+      <ChatView
+        orch={activeOrch}
+        canCreateOrch={true}
+        messages={currentMessages}
+        archives={currentArchives}
+        blockedPrompt={activeOrchPane != null
+          ? (chatStore.permPromptByPane[activeOrchPane] ?? null)
+          : null}
+        switchPending={chatStore.switchPending}
+        onSend={(t) => void handleSendToOrch(t)}
+        onAllow={() =>
+          activeOrchPane != null && void chatStore.answerPermission(activeOrchPane, true)}
+        onDeny={() =>
+          activeOrchPane != null && void chatStore.answerPermission(activeOrchPane, false)}
+        {onOpenNewOrch}
+        onConfirmSwitch={() => void handleConfirmSwitch()}
+        onCancelSwitch={() => void chatStore.cancelSwitch()}
+      />
+    {/if}
+  </div>
+
+  {#if showComposer}
+    <Composer
+      orch={activeOrch}
+      agents={coreStore.model.agents}
+      bypassActive={Boolean(activeOrch && coreStore.bypassByAgent[activeOrch.agent])}
+      worktreeFiles={activeOrch ? (chatStore.filesByOrch[activeOrch.id] ?? []) : []}
+      attachments={chatStore.attachments}
+      onRemoveAttach={(id) => chatStore.removeAttachment(id)}
+      onOpenAttach={() => (attachOpen = true)}
+      onPickSwitchAgent={handlePickSwitchAgent}
+      onSend={handleSendToOrch}
     />
   {/if}
-</div>
-
-{#if showComposer}
-  <Composer
-    orch={coreStore.activeOrch}
-    agents={coreStore.model.agents}
-    bypassActive={Boolean(
-      coreStore.activeOrch && coreStore.bypassByAgent[coreStore.activeOrch.agent]
-    )}
-    worktreeFiles={coreStore.activeOrch
-      ? (chatStore.filesByOrch[coreStore.activeOrch.id] ?? [])
-      : []}
-    attachments={chatStore.attachments}
-    onRemoveAttach={(id) => chatStore.removeAttachment(id)}
-    onOpenAttach={() => (attachOpen = true)}
-    onPickSwitchAgent={(to) => {
-      if (!coreStore.activeOrch) return;
-      chatStore.requestSwitch(
-        coreStore.activeOrch,
-        to,
-        currentMessages.length + currentArchives.length > 0
-      );
-    }}
-    onSend={handleSendToOrch}
-  />
 {/if}
 
 <AttachDialog

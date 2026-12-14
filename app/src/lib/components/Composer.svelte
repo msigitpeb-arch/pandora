@@ -1,6 +1,8 @@
 <script lang="ts">
+  import ComposerChips from '$lib/components/ComposerChips.svelte';
   import ComposerPopovers from '$lib/components/ComposerPopovers.svelte';
   import ComposerToolbar from '$lib/components/ComposerToolbar.svelte';
+  import ModelPopover from '$lib/components/ModelPopover.svelte';
   import {
     applyMenuSelection,
     buildMenuItems,
@@ -8,6 +10,7 @@
     type AttachedChip
   } from '$lib/stores/composerLogic';
   import type { AgentInfo, Orchestrator } from '$lib/stores/coreLogic';
+  import { formatModelEffortLabel, type SessionChatConfig } from '$lib/stores/sessionLogic';
   import { AGENT_DISPLAY_NAMES } from '$lib/stores/sidebarLogic';
 
   interface Props {
@@ -16,6 +19,7 @@
     worktreeFiles: string[];
     attachments: AttachedChip[];
     bypassActive?: boolean;
+    sessionChat?: SessionChatConfig | null;
     onRemoveAttach: (id: string) => void;
     onOpenAttach: () => void;
     onPickSwitchAgent: (targetAgent: string) => void;
@@ -28,6 +32,7 @@
     worktreeFiles,
     attachments,
     bypassActive = false,
+    sessionChat = null,
     onRemoveAttach,
     onOpenAttach,
     onPickSwitchAgent,
@@ -38,6 +43,18 @@
   let error = $state('');
   let busy = $state(false);
   let agentMenuOpen = $state(false);
+  let modelMenuOpen = $state(false);
+
+  const modelLabel = $derived(
+    sessionChat
+      ? formatModelEffortLabel(
+          sessionChat.models,
+          sessionChat.currentModel,
+          sessionChat.effortValues,
+          sessionChat.currentEffort
+        )
+      : null
+  );
 
   const menuItems = $derived(buildMenuItems(draft, worktreeFiles));
   const agentName = $derived(
@@ -51,8 +68,9 @@
   );
 
   function handleKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && agentMenuOpen) {
+    if (e.key === 'Escape' && (agentMenuOpen || modelMenuOpen)) {
       agentMenuOpen = false;
+      modelMenuOpen = false;
       return;
     }
     if (e.key !== 'Enter' || e.shiftKey) return;
@@ -99,22 +117,26 @@
       }}
     />
 
+    {#if sessionChat}
+      <ModelPopover
+        open={modelMenuOpen}
+        models={sessionChat.models}
+        currentModel={sessionChat.currentModel}
+        effortValues={sessionChat.effortValues}
+        currentEffort={sessionChat.currentEffort}
+        onPickModel={(id) => {
+          modelMenuOpen = false;
+          sessionChat.onSetModel(id, undefined);
+        }}
+        onPickEffort={(eff) => {
+          modelMenuOpen = false;
+          sessionChat.onSetModel(undefined, eff);
+        }}
+      />
+    {/if}
+
     <form class="box" onsubmit={submit}>
-      {#if attachments.length > 0}
-        <div class="chips">
-          {#each attachments as file (file.id)}
-            <button
-              type="button"
-              class="chip"
-              class:warn={file.sensitive}
-              aria-label="Hapus lampiran {file.label}"
-              onclick={() => onRemoveAttach(file.id)}
-            >
-              {file.label} ×
-            </button>
-          {/each}
-        </div>
-      {/if}
+      <ComposerChips {attachments} onRemove={onRemoveAttach} />
 
       <label for="pandora-input" class="visually-hidden">Pesan</label>
       <textarea
@@ -135,9 +157,21 @@
         {bypassActive}
         disabled={!orch}
         {busy}
+        chatMode={Boolean(sessionChat)}
+        sessionBusy={sessionChat?.busy ?? false}
+        {modelLabel}
+        {modelMenuOpen}
         {onOpenAttach}
-        onToggleAgentMenu={() => (agentMenuOpen = !agentMenuOpen)}
+        onToggleAgentMenu={() => {
+          modelMenuOpen = false;
+          agentMenuOpen = !agentMenuOpen;
+        }}
         onPickModelCmd={() => (draft = '/model')}
+        onToggleModelMenu={() => {
+          agentMenuOpen = false;
+          modelMenuOpen = !modelMenuOpen;
+        }}
+        onCancel={sessionChat?.onCancel}
       />
     </form>
 
@@ -180,25 +214,6 @@
   .box:has(textarea:focus-visible) {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-  }
-  .chips {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .chip {
-    background: var(--hover);
-    border: 1px solid var(--line-strong);
-    color: var(--text);
-    border-radius: var(--radius-sm);
-    padding: 4px 9px;
-    font-size: 12px;
-    font-family: var(--font-mono);
-  }
-  .chip.warn {
-    border-color: var(--amber-line);
-    color: var(--amber);
-    background: var(--amber-bg);
   }
   textarea {
     background: transparent;

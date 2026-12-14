@@ -5,9 +5,15 @@
     bypassActive: boolean;
     disabled: boolean;
     busy: boolean;
+    chatMode?: boolean;
+    sessionBusy?: boolean;
+    modelLabel?: string | null;
+    modelMenuOpen?: boolean;
     onOpenAttach: () => void;
     onToggleAgentMenu: () => void;
     onPickModelCmd: () => void;
+    onToggleModelMenu?: () => void;
+    onCancel?: () => void;
   }
 
   let {
@@ -16,9 +22,15 @@
     bypassActive,
     disabled,
     busy,
+    chatMode = false,
+    sessionBusy = false,
+    modelLabel = null,
+    modelMenuOpen = false,
     onOpenAttach,
     onToggleAgentMenu,
-    onPickModelCmd
+    onPickModelCmd,
+    onToggleModelMenu,
+    onCancel
   }: Props = $props();
 </script>
 
@@ -46,16 +58,43 @@
     {bypassActive ? 'Bypass aktif' : 'Izin manual'}
   </span>
   <div class="spacer"></div>
-  <button
-    type="button"
-    class="model-btn"
-    {disabled}
-    title="Kirim /model ke CLI"
-    onclick={onPickModelCmd}
-  >
-    /model · CLI
-  </button>
-  <button type="submit" class="send-btn" aria-label="Kirim" disabled={busy || disabled}>↑</button>
+  {#if chatMode}
+    {#if modelLabel}
+      <button
+        type="button"
+        class="model-btn"
+        aria-haspopup="dialog"
+        aria-expanded={modelMenuOpen}
+        {disabled}
+        onclick={() => onToggleModelMenu?.()}
+      >
+        {modelLabel}
+      </button>
+    {/if}
+  {:else}
+    <button
+      type="button"
+      class="model-btn"
+      {disabled}
+      title="Kirim /model ke CLI"
+      onclick={onPickModelCmd}
+    >
+      /model · CLI
+    </button>
+  {/if}
+  {#if chatMode && sessionBusy}
+    <button
+      type="button"
+      class="send-btn stop-btn"
+      aria-label="Hentikan"
+      {disabled}
+      onclick={() => onCancel?.()}
+    >
+      <span class="stop-sq" aria-hidden="true"></span>
+    </button>
+  {:else}
+    <button type="submit" class="send-btn" aria-label="Kirim" disabled={busy || disabled}>↑</button>
+  {/if}
 </div>
 
 <style>
@@ -120,6 +159,17 @@
   }
   .send-btn:hover:not(:disabled) {
     background: var(--accent-hover);
+  }
+  .stop-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .stop-sq {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--accent-ink);
   }
   .tool-btn:disabled,
   .agent-btn:disabled,

@@ -1,4 +1,5 @@
 import type { CoreEvent, CoreStatus } from '$lib/ipc/client';
+import type { SessionState } from '$lib/ipc/types';
 
 export type PageId =
   'home' | 'chat' | 'worker' | 'shell' | 'flow' | 'notif' | 'skills' | 'agents' | 'settings';
@@ -20,6 +21,7 @@ export interface Orchestrator {
   number: number;
   slug: string | null;
   agent: string;
+  open_in?: 'chat' | 'terminal';
   worktree_path: string | null;
   branch: string | null;
   pane_id: number | null;
@@ -127,7 +129,10 @@ export interface WorkerSummary {
   text: string;
 }
 
-export function computeWorkerSummary(model: CoreModel): WorkerSummary {
+export function computeWorkerSummary(
+  model: CoreModel,
+  sessionStates?: Record<number, SessionState>
+): WorkerSummary {
   let ongoing = 0;
   let needs = 0;
   let review = 0;
@@ -138,6 +143,12 @@ export function computeWorkerSummary(model: CoreModel): WorkerSummary {
   }
   const livePaneIds = new Set(model.panes.filter((p) => p.status === 'running').map((p) => p.id));
   for (const o of model.orchestrators) {
+    if (o.open_in === 'chat') {
+      const st = sessionStates?.[o.id];
+      if (st === 'working' || st === 'starting') ongoing += 1;
+      else if (st === 'blocked') needs += 1;
+      continue;
+    }
     if (o.pane_id != null && livePaneIds.has(o.pane_id)) ongoing += 1;
   }
   const blockedPanes = Object.values(model.paneStates).filter((s) => s === 'blocked').length;
