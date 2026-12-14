@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ArrowLeft, X } from '@lucide/svelte';
   import AddProjectBody from '$lib/components/AddProjectBody.svelte';
   import { hasTauriRuntime } from '$lib/ipc/client';
   import {
@@ -141,7 +142,7 @@
             error = '';
           }}
         >
-          ‹
+          <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
         </button>
       {/if}
       <h2 id="pandora-add-project-title">{addProjectTitle(view)}</h2>
@@ -152,7 +153,7 @@
         disabled={scanning || busy}
         onclick={onClose}
       >
-        ×
+        <X size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
     </div>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Check, ChevronRight, Circle, X } from '@lucide/svelte';
   import { formatToolTitle, parseToolDetail, type ActivityItem } from '$lib/stores/sessionLogic';
 
   interface Props {
@@ -36,25 +37,13 @@
       aria-expanded={hasOutput ? outputOpen : undefined}
       onclick={() => hasOutput && (outputToggled = !outputOpen)}
     >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        {#if item.status === 'completed'}
-          <path d="M20 6 9 17l-5-5" />
-        {:else if item.status === 'failed'}
-          <path d="M18 6 6 18M6 6l12 12" />
-        {:else}
-          <circle cx="12" cy="12" r="9" />
-        {/if}
-      </svg>
+      {#if item.status === 'completed'}
+        <Check size={14} strokeWidth={1.75} aria-hidden="true" />
+      {:else if item.status === 'failed'}
+        <X size={14} strokeWidth={1.75} aria-hidden="true" />
+      {:else}
+        <Circle size={14} strokeWidth={1.75} aria-hidden="true" />
+      {/if}
       <span class="tool-title">{formatToolTitle(item, worktreePath)}</span>
       {#if detail && detail.exitCode !== null}
         <span class="exit-code" class:nonzero={detail.exitCode !== 0}>
@@ -62,25 +51,17 @@
         </span>
       {/if}
       {#if hasOutput}
-        <svg
-          class="chev"
-          class:open={outputOpen}
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="m9 6 6 6-6 6" />
-        </svg>
+        <span class="chev" class:open={outputOpen} aria-hidden="true">
+          <ChevronRight size={14} strokeWidth={1.75} />
+        </span>
       {/if}
     </button>
-    {#if hasOutput && outputOpen && detail}
-      <pre class="tool-out">{detail.output}</pre>
+    {#if hasOutput && detail}
+      <div class="pandora-collapse" class:open={outputOpen} inert={!outputOpen}>
+        <div class="pandora-collapse-inner">
+          <pre class="tool-out">{detail.output}</pre>
+        </div>
+      </div>
     {/if}
   </div>
 {:else if item.kind === 'thought'}
@@ -149,8 +130,9 @@
   }
   .chev {
     flex-shrink: 0;
+    display: inline-flex;
     color: var(--faint);
-    transition: transform 150ms ease;
+    transition: transform var(--dur-fast) var(--ease-standard);
   }
   .chev.open {
     transform: rotate(90deg);

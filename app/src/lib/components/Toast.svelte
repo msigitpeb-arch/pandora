@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CircleCheck, Info, OctagonX, TriangleAlert, X } from '@lucide/svelte';
   import { toastStore } from '$lib/stores/toast.svelte';
 </script>
 
@@ -6,25 +7,22 @@
   <div class="toast-stack" aria-live="polite" aria-relevant="additions removals">
     {#each toastStore.items as item (item.id)}
       <div class="toast" role="status">
-        <span class="icon" class:err={item.variant === 'error'} aria-hidden="true">
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.75"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <circle cx="12" cy="12" r="9"></circle>
-            {#if item.variant === 'error'}
-              <path d="M12 8v4"></path>
-              <path d="M12 16h.01"></path>
-            {:else}
-              <path d="m9 12 2 2 4-4"></path>
-            {/if}
-          </svg>
+        <span
+          class="icon"
+          class:info={item.variant === 'info'}
+          class:warn={item.variant === 'warning'}
+          class:err={item.variant === 'error'}
+          aria-hidden="true"
+        >
+          {#if item.variant === 'error'}
+            <OctagonX size={16} strokeWidth={1.75} />
+          {:else if item.variant === 'warning'}
+            <TriangleAlert size={16} strokeWidth={1.75} />
+          {:else if item.variant === 'info'}
+            <Info size={16} strokeWidth={1.75} />
+          {:else}
+            <CircleCheck size={16} strokeWidth={1.75} />
+          {/if}
         </span>
         <div class="body">
           <p class="title">{item.title}</p>
@@ -38,20 +36,7 @@
           aria-label="Tutup notifikasi"
           onclick={() => toastStore.dismiss(item.id)}
         >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.75"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M18 6 6 18"></path>
-            <path d="m6 6 12 12"></path>
-          </svg>
+          <X size={14} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </div>
     {/each}
@@ -62,12 +47,12 @@
   .toast-stack {
     position: fixed;
     right: 16px;
-    bottom: 36px;
+    bottom: calc(var(--statusbar-h) + 12px);
     z-index: 60;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    width: min(400px, calc(100vw - 32px));
+    width: min(26rem, calc(100vw - 2rem));
     pointer-events: none;
   }
 
@@ -78,11 +63,11 @@
     align-items: flex-start;
     gap: 10px;
     padding: 12px 36px 12px 14px;
-    background: #242424;
+    background: var(--bg);
     border: 1px solid var(--line-strong);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius);
     box-shadow: var(--shadow-toast);
-    animation: toast-in 200ms ease-out;
+    animation: toast-in var(--dur-dialog) var(--ease-standard);
   }
 
   .icon {
@@ -90,6 +75,14 @@
     color: var(--green);
     margin-top: 2px;
     display: flex;
+  }
+
+  .icon.info {
+    color: var(--muted);
+  }
+
+  .icon.warn {
+    color: var(--amber);
   }
 
   .icon.err {
@@ -138,11 +131,11 @@
   @keyframes toast-in {
     from {
       opacity: 0;
-      transform: translateX(16px);
+      transform: translateY(12px);
     }
     to {
       opacity: 1;
-      transform: translateX(0);
+      transform: translateY(0);
     }
   }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ChevronRight } from '@lucide/svelte';
   import type { DiffEntry, FileTreeRow, PanelTaskRow } from '$lib/stores/rightPanelLogic';
 
   let {
@@ -38,7 +39,9 @@
               style="padding-left: {row.depth * 14 + 4}px"
               onclick={() => onToggleDir(row.path)}
             >
-              <span>{collapsed[row.path] ? '▸' : '▾'}</span>
+              <span class="chev" class:open={!collapsed[row.path]} aria-hidden="true">
+                <ChevronRight size={12} strokeWidth={1.75} />
+              </span>
               <span>{row.name}</span>
             </button>
           {:else}
@@ -121,6 +124,14 @@
   }
   .tree-row.dir {
     color: var(--text);
+  }
+  .chev {
+    display: inline-flex;
+    color: var(--muted);
+    transition: transform var(--dur-fast) var(--ease-standard);
+  }
+  .chev.open {
+    transform: rotate(90deg);
   }
   .tree-row.dir:hover,
   .task-row:hover {

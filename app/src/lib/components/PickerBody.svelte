@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Check } from '@lucide/svelte';
   import AgentIcon from '$lib/components/AgentIcon.svelte';
   import type { ModelOption } from '$lib/ipc/types';
   import type { PickerAgentEntry } from '$lib/stores/agentPickerLogic';
@@ -64,7 +65,11 @@
             class:selected={activeModel === m.id}
             onclick={() => onPickModel(activeEntry, m)}
           >
-            <span class="check" aria-hidden="true">{activeModel === m.id ? '✓' : ''}</span>
+            <span class="check" aria-hidden="true">
+              {#if activeModel === m.id}
+                <Check size={14} strokeWidth={2} />
+              {/if}
+            </span>
             <span class="m-name">{m.name}</span>
           </button>
         {/each}
@@ -83,7 +88,11 @@
         class:selected={!activeEffort}
         onclick={() => onPickEffort('')}
       >
-        <span class="check" aria-hidden="true">{!activeEffort ? '✓' : ''}</span>
+        <span class="check" aria-hidden="true">
+          {#if !activeEffort}
+            <Check size={14} strokeWidth={2} />
+          {/if}
+        </span>
         <span class="m-name">Default</span>
       </button>
       {#each activeEfforts as eff (eff.id)}
@@ -93,7 +102,11 @@
           class:selected={activeEffort === eff.id}
           onclick={() => onPickEffort(eff.id)}
         >
-          <span class="check" aria-hidden="true">{activeEffort === eff.id ? '✓' : ''}</span>
+          <span class="check" aria-hidden="true">
+            {#if activeEffort === eff.id}
+              <Check size={14} strokeWidth={2} />
+            {/if}
+          </span>
           <span class="m-name">{eff.name}</span>
         </button>
       {/each}

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { ChevronDown, GitBranch, Home } from '@lucide/svelte';
+  import Spinner from '$lib/components/Spinner.svelte';
   import type { DiscoveredWorktree } from '$lib/ipc/types';
   import type { SidebarRow } from '$lib/stores/sidebarLogic';
 
@@ -25,20 +27,9 @@
           title="{row.folded ? 'Buka' : 'Tutup'} terminal {row.shortCode}"
           onclick={() => onToggleFold(row.id)}
         >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.75"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-            class:shut={row.folded}
-          >
-            <path d="m6 9 6 6 6-6"></path>
-          </svg>
+          <span class="chev" class:shut={row.folded} aria-hidden="true">
+            <ChevronDown size={14} strokeWidth={1.75} />
+          </span>
         </button>
       {/if}
 
@@ -51,23 +42,9 @@
       >
         <span class="ws-leading" aria-hidden="true">
           {#if row.working}
-            <span class="spin"></span>
+            <Spinner size={12} color="var(--status-ongoing)" />
           {:else if row.isMain}
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.75"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path>
-              <path
-                d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
-              ></path>
-            </svg>
+            <Home size={14} strokeWidth={1.75} />
           {:else if row.kind === 'worker'}
             <span class="dot" style:background={row.dotColor}></span>
           {/if}
@@ -92,21 +69,7 @@
       onclick={() => onOpenDiscovered(wt)}
     >
       <span class="ws-leading" aria-hidden="true">
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <line x1="6" y1="3" x2="6" y2="15"></line>
-          <circle cx="18" cy="6" r="3"></circle>
-          <circle cx="6" cy="18" r="3"></circle>
-          <path d="M18 9a9 9 0 0 1-9 9"></path>
-        </svg>
+        <GitBranch size={14} strokeWidth={1.75} />
       </span>
       <span class="ws-title">{wt.branch}</span>
     </button>
@@ -137,10 +100,11 @@
     align-items: center;
     justify-content: center;
   }
-  .chev-btn svg {
-    transition: transform 150ms;
+  .chev {
+    display: inline-flex;
+    transition: transform var(--dur-fast) var(--ease-standard);
   }
-  .chev-btn svg.shut {
+  .chev.shut {
     transform: rotate(-90deg);
   }
   .ws-btn {
@@ -207,23 +171,5 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-  }
-  .spin {
-    width: 12px;
-    height: 12px;
-    border: 2px solid var(--line-strong);
-    border-top-color: var(--status-ongoing);
-    border-radius: 50%;
-    animation: spin 800ms linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .spin {
-      animation-duration: 1600ms !important;
-    }
   }
 </style>

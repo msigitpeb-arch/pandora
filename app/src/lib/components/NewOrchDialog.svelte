@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { X } from '@lucide/svelte';
   import NewOrchFormBody from '$lib/components/NewOrchFormBody.svelte';
   import type { CreateOrchOptions } from '$lib/stores/coreActions';
   import type { AgentInfo, Orchestrator, ProjectInfo } from '$lib/stores/coreLogic';
@@ -195,7 +196,7 @@
     <div class="pandora-modal-head">
       <h2 id="pandora-new-ws-title">Buat workspace</h2>
       <button type="button" class="pandora-modal-close" aria-label="Tutup dialog" onclick={onClose}>
-        ×
+        <X size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
     </div>
 

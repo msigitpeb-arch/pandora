@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ChevronDown, Terminal } from '@lucide/svelte';
   import AgentIcon from '$lib/components/AgentIcon.svelte';
 
   interface Props {
@@ -47,20 +48,7 @@
     disabled={!chatAllowed && openIn === 'terminal'}
     onclick={onToggleOpenIn}
   >
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.75"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <polyline points="4 17 10 11 4 5"></polyline>
-      <line x1="12" y1="19" x2="20" y2="19"></line>
-    </svg>
+    <Terminal size={14} strokeWidth={1.75} aria-hidden="true" />
   </button>
 
   <button
@@ -69,19 +57,7 @@
     aria-label="Pilih agent dan model"
     onclick={onTogglePicker}
   >
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.75"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <path d="m6 9 6 6 6-6"></path>
-    </svg>
+    <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
   </button>
 </div>
 

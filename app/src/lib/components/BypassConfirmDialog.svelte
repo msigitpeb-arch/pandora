@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { X } from '@lucide/svelte';
   import '$lib/styles/dialog.css';
   import type { AgentInfo } from '$lib/stores/coreLogic';
 
@@ -47,7 +48,7 @@
     <div class="pandora-modal-head">
       <h2 id="bypass-title">Nyalakan bypass izin untuk {agent?.name ?? ''}?</h2>
       <button type="button" class="pandora-modal-close" aria-label="Tutup" onclick={onClose}>
-        ×
+        <X size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
     </div>
     <p class="pandora-modal-desc">

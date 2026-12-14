@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { RAIL_ICONS, type RailId } from '$lib/icons/railIcons';
+  import { Bell, BookOpen, Bot, Home, Kanban, MessageSquare, Settings } from '@lucide/svelte';
   import type { PageId } from '$lib/stores/coreLogic';
+
+  type RailId = Exclude<PageId, 'worker' | 'shell'>;
 
   interface Props {
     activePage: PageId;
@@ -22,25 +24,21 @@
 </script>
 
 {#snippet navIcon(id: RailId)}
-  {@const icon = RAIL_ICONS[id]}
-  <svg
-    width="18"
-    height="18"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.7"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
-    {#if icon.circle}
-      <circle cx={icon.circle.cx} cy={icon.circle.cy} r={icon.circle.r}></circle>
-    {/if}
-    {#each icon.paths as d (d)}
-      <path {d}></path>
-    {/each}
-  </svg>
+  {#if id === 'home'}
+    <Home size={18} strokeWidth={1.7} aria-hidden="true" />
+  {:else if id === 'chat'}
+    <MessageSquare size={18} strokeWidth={1.7} aria-hidden="true" />
+  {:else if id === 'flow'}
+    <Kanban size={18} strokeWidth={1.7} aria-hidden="true" />
+  {:else if id === 'notif'}
+    <Bell size={18} strokeWidth={1.7} aria-hidden="true" />
+  {:else if id === 'skills'}
+    <BookOpen size={18} strokeWidth={1.7} aria-hidden="true" />
+  {:else if id === 'agents'}
+    <Bot size={18} strokeWidth={1.7} aria-hidden="true" />
+  {:else}
+    <Settings size={18} strokeWidth={1.7} aria-hidden="true" />
+  {/if}
 {/snippet}
 
 <nav class="rail" aria-label="Navigasi utama">

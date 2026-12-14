@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ArrowDown, ArrowRight } from '@lucide/svelte';
   import AgentIcon from '$lib/components/AgentIcon.svelte';
   import ChatEmpty from '$lib/components/ChatEmpty.svelte';
   import SessionTurn from '$lib/components/SessionTurn.svelte';
@@ -91,7 +92,7 @@
           <span class="switch-label">
             <AgentIcon agent={entry.from} size={14} />
             <span class="sw-from">{AGENT_DISPLAY_NAMES[entry.from] ?? entry.from}</span>
-            <span aria-hidden="true">→</span>
+            <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
             <AgentIcon agent={entry.to} size={14} />
             <strong class="sw-to">{AGENT_DISPLAY_NAMES[entry.to] ?? entry.to}</strong>
           </span>
@@ -119,7 +120,7 @@
       title="Gulir ke bawah"
       onclick={scrollToBottom}
     >
-      ↓
+      <ArrowDown size={16} strokeWidth={1.75} aria-hidden="true" />
     </button>
   {/if}
 {/if}

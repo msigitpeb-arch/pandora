@@ -3,6 +3,7 @@
   import PermissionCard from '$lib/components/PermissionCard.svelte';
   import SessionActivity from '$lib/components/SessionActivity.svelte';
   import SessionMarkdown from '$lib/components/SessionMarkdown.svelte';
+  import Spinner from '$lib/components/Spinner.svelte';
   import type { SessionState } from '$lib/ipc/types';
   import { formatClockTime } from '$lib/stores/coreLogic';
   import type { SessionTurn } from '$lib/stores/sessionLogic';
@@ -68,7 +69,7 @@
       <SessionMarkdown text={answerText} {worktreePath} streaming={turn.running} />
       {#if turn.running}
         <div class="stream-wait">
-          <span class="spinner" aria-hidden="true"></span>
+          <Spinner size={14} />
           <span>Bekerja…</span>
         </div>
       {:else}
@@ -130,15 +131,6 @@
     color: var(--muted);
     margin-top: 4px;
   }
-  .spinner {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    border: 1.75px solid var(--line-strong);
-    border-top-color: var(--muted);
-    animation: spin 800ms linear infinite;
-    flex-shrink: 0;
-  }
   .err-row {
     color: var(--red);
     font-size: 13.5px;
@@ -156,15 +148,5 @@
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     background: var(--side);
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .spinner {
-      animation-duration: 1600ms;
-    }
   }
 </style>

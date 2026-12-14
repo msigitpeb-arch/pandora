@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ChevronRight, X } from '@lucide/svelte';
   import {
     formatDiscoveredBannerLabel,
     type DiscoveredBannerSummary,
@@ -25,64 +26,47 @@
       onclick={() => (expanded = !expanded)}
     >
       <span class="toggle-text">{formatDiscoveredBannerLabel(summary.total, showDiscovered)}</span>
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        class="chev"
-        class:open={expanded}
-        aria-hidden="true"
-      >
-        <path d="m6 9 6 6 6-6"></path>
-      </svg>
+      <span class="chev" class:open={expanded} aria-hidden="true">
+        <ChevronRight size={12} strokeWidth={1.75} />
+      </span>
     </button>
-    <button type="button" class="close-btn" aria-label="Tutup banner worktree" onclick={onHide}>
-      <svg
-        width="12"
-        height="12"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M18 6 6 18"></path>
-        <path d="m6 6 12 12"></path>
-      </svg>
+    <button
+      type="button"
+      class="close-btn"
+      aria-label="Tutup banner worktree"
+      title="Tetap sembunyikan, bisa dibuka lagi dari menu project"
+      onclick={onHide}
+    >
+      <X size={12} strokeWidth={1.75} aria-hidden="true" />
     </button>
   </div>
 
-  {#if expanded}
-    <div class="banner-body">
-      {#each summary.groups as group (group.root)}
-        <div class="group">
-          <div class="group-head">
-            <span class="group-root">{group.root}</span>
-            <span class="badge">{group.count}</span>
+  <div class="pandora-collapse" class:open={expanded} inert={!expanded}>
+    <div class="pandora-collapse-inner">
+      <div class="banner-body">
+        {#each summary.groups as group (group.root)}
+          <div class="group">
+            <div class="group-head">
+              <span class="group-root">{group.root}</span>
+              <span class="badge">{group.count}</span>
+            </div>
+            <ul class="branches">
+              {#each group.branches as branch (branch)}
+                <li>{branch}</li>
+              {/each}
+            </ul>
           </div>
-          <ul class="branches">
-            {#each group.branches as branch (branch)}
-              <li>{branch}</li>
-            {/each}
-          </ul>
+        {/each}
+
+        <p class="hint">Bisa diubah nanti dari menu project.</p>
+
+        <div class="actions">
+          <button type="button" class="btn-sm" onclick={onHide}>Tetap sembunyikan</button>
+          <button type="button" class="btn-sm" onclick={onShow}>Tampilkan worktree</button>
         </div>
-      {/each}
-
-      <p class="hint">Bisa diubah nanti dari menu project.</p>
-
-      <div class="actions">
-        <button type="button" class="btn-sm" onclick={onHide}>Tetap sembunyikan</button>
-        <button type="button" class="btn-sm" onclick={onShow}>Tampilkan worktree</button>
       </div>
     </div>
-  {/if}
+  </div>
 </div>
 
 <style>
@@ -124,11 +108,12 @@
 
   .chev {
     flex: none;
-    transition: transform 150ms;
+    display: inline-flex;
+    transition: transform var(--dur-fast) var(--ease-standard);
   }
 
   .chev.open {
-    transform: rotate(180deg);
+    transform: rotate(90deg);
   }
 
   .close-btn {

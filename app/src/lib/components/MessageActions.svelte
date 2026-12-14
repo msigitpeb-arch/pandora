@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Check, ChevronUp, Copy, Reply } from '@lucide/svelte';
+
   interface Props {
     answerText: string;
     clockLabel: string;
@@ -30,24 +32,11 @@
     title={copied ? 'Tersalin' : 'Salin'}
     onclick={copyAnswer}
   >
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.75"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      {#if copied}
-        <path d="M20 6 9 17l-5-5" />
-      {:else}
-        <rect width="14" height="14" x="8" y="8" rx="2" />
-        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-      {/if}
-    </svg>
+    {#if copied}
+      <Check size={16} strokeWidth={1.75} aria-hidden="true" />
+    {:else}
+      <Copy size={16} strokeWidth={1.75} aria-hidden="true" />
+    {/if}
   </button>
   {#if onReply}
     <button
@@ -57,20 +46,7 @@
       title="Balas"
       onclick={() => onReply?.(answerText)}
     >
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <polyline points="9 14 4 9 9 4" />
-        <path d="M20 20v-7a4 4 0 0 0-4-4H4" />
-      </svg>
+      <Reply size={16} strokeWidth={1.75} aria-hidden="true" />
     </button>
   {/if}
   {#if canScrollUp}
@@ -81,19 +57,7 @@
       title="Naik"
       onclick={onScrollUp}
     >
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="m18 15-6-6-6 6" />
-      </svg>
+      <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
     </button>
   {/if}
   <span class="clock">{clockLabel}</span>

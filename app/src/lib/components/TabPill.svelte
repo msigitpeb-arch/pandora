@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { X } from '@lucide/svelte';
   import AgentIcon from '$lib/components/AgentIcon.svelte';
+  import Spinner from '$lib/components/Spinner.svelte';
   import type { TabRef, TabView } from '$lib/stores/tabLogic';
 
   interface Props {
@@ -20,7 +22,7 @@
     onclick={() => onPick({ kind: tab.kind, id: tab.id })}
   >
     {#if tab.working}
-      <span class="tab-spin" aria-hidden="true"></span>
+      <Spinner size={12} color="var(--status-ongoing)" />
     {:else if tab.agent}
       <AgentIcon agent={tab.agent} size={14} />
     {/if}
@@ -32,7 +34,7 @@
     aria-label="Tutup tab {tab.label}"
     onclick={() => onClose({ kind: tab.kind, id: tab.id })}
   >
-    ×
+    <X size={12} strokeWidth={1.75} aria-hidden="true" />
   </button>
 </span>
 
@@ -73,23 +75,16 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .tab-spin {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    border: 1.5px solid var(--line-strong);
-    border-top-color: var(--status-ongoing);
-    animation: tab-spin 800ms linear infinite;
-    flex-shrink: 0;
-  }
   .tab-close {
     border: none;
     background: transparent;
     color: var(--faint);
-    font-size: 13px;
     width: 22px;
     height: 22px;
     border-radius: var(--radius-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     opacity: 0;
     transition: opacity 100ms ease;
   }
@@ -102,15 +97,7 @@
     color: var(--text);
     background: var(--line);
   }
-  @keyframes tab-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
   @media (prefers-reduced-motion: reduce) {
-    .tab-spin {
-      animation-duration: 1600ms;
-    }
     .tab-close {
       transition: none;
     }

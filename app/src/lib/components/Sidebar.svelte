@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { PanelLeft, Search } from '@lucide/svelte';
   import SidebarDiscoveredBanner from '$lib/components/SidebarDiscoveredBanner.svelte';
   import SidebarList from '$lib/components/SidebarList.svelte';
   import SidebarProject from '$lib/components/SidebarProject.svelte';
@@ -59,20 +60,7 @@
 <aside class="sidebar" aria-label="Project dan workspace">
   <div class="top-row">
     <button type="button" class="search-btn" aria-label="Cari (Ctrl K)" onclick={onOpenSearch}>
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <circle cx="11" cy="11" r="7"></circle>
-        <path d="m20 20-3.5-3.5"></path>
-      </svg>
+      <Search size={16} strokeWidth={1.75} aria-hidden="true" />
       <span class="search-text">Cari</span>
       <kbd class="kbd">Ctrl K</kbd>
     </button>
@@ -83,20 +71,7 @@
       title="Perkecil sidebar"
       onclick={onCollapse}
     >
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-        <path d="M9 4v16"></path>
-      </svg>
+      <PanelLeft size={16} strokeWidth={1.75} aria-hidden="true" />
     </button>
   </div>
 

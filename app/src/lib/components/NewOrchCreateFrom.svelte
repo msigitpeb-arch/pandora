@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { GitBranch, Sparkles } from '@lucide/svelte';
   import NewOrchBranchTab from '$lib/components/NewOrchBranchTab.svelte';
   import NewOrchSmartTab from '$lib/components/NewOrchSmartTab.svelte';
 
@@ -60,21 +61,7 @@
       class:active={tab === 'smart'}
       onclick={() => (tab = 'smart')}
     >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path
-          d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"
-        ></path>
-      </svg>
+      <Sparkles size={14} strokeWidth={1.75} aria-hidden="true" />
     </button>
     <button
       type="button"
@@ -86,22 +73,7 @@
       class:active={tab === 'branch'}
       onclick={() => (tab = 'branch')}
     >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <line x1="6" y1="3" x2="6" y2="15"></line>
-        <circle cx="18" cy="6" r="3"></circle>
-        <circle cx="6" cy="18" r="3"></circle>
-        <path d="M18 9a9 9 0 0 1-9 9"></path>
-      </svg>
+      <GitBranch size={14} strokeWidth={1.75} aria-hidden="true" />
     </button>
     <button
       type="button"
