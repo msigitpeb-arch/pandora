@@ -65,6 +65,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 
 Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tanggal, tiket, keputusan, alasan.
 
+- 2026-12-14, UI: Acuan perbaikan UI adalah rekaman video Orca per alur dari user plus pengamatan app Orca langsung, bukan source repo Orca (clean-room tetap). Cara kerja: [rekaman-orca.md](rekaman-orca.md), video di `.oc-reports/rekaman/`.
 - 2026-12-14, 2.12: Chat terstruktur dibuat: ACP untuk agy/opencode, stream-json untuk Claude hanya opt-in lewat dialog risiko (`agent.structured_ack.claude`). Default izin tetap tanpa bypass. Menggantikan sebagian keputusan 2.11 di bawah.
 - 2026-12-14, 2.14: Ditunda dari spek Orca: deteksi worktree yang sudah ada, setup script, tab GitHub/Smart, Advanced, Fast, ganti nama otomatis. 2.15: ditunda Command/Args/Env per agent dan daftar install.
 - 2026-12-14, 2.11: Agent non-Claude memakai terminal-backed chat (terminal + composer). Structured chat lewat stream-json hanya akan dibuat sebagai opt-in berlabel risiko setelah user memutuskan.
