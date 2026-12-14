@@ -1,11 +1,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use pandora_proto::{ErrorBody, ErrorCode, Message, Request, Response};
+use pandora_proto::{ErrorBody, ErrorCode, Event, Message, Request, Response};
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tokio::sync::mpsc;
+use tokio::sync::{broadcast, mpsc};
 
 use crate::project::ProjectService;
 use crate::store::Store;
@@ -63,6 +63,7 @@ struct OrchIdParams {
 pub async fn dispatch(
     store: &Arc<Store>,
     data_dir: &Path,
+    events: &broadcast::Sender<Event>,
     req: &Request,
     out_tx: &mpsc::Sender<Message>,
 ) -> Option<bool> {
@@ -81,6 +82,7 @@ pub async fn dispatch(
         "worktree.diff" => handle_worktree_diff(store, data_dir, req).await,
         _ => return None,
     };
+    crate::project::events::emit_for_rpc(events, req, &resp);
     Some(out_tx.send(Message::Response(resp)).await.is_ok())
 }
 
@@ -312,7 +314,8 @@ mod tests {
 
     async fn call(store: &Arc<Store>, data_dir: &Path, req: Request) -> Response {
         let (tx, mut rx) = mpsc::channel(1);
-        let handled = dispatch(store, data_dir, &req, &tx).await;
+        let (events, _) = broadcast::channel(4);
+        let handled = dispatch(store, data_dir, &events, &req, &tx).await;
         assert_eq!(handled, Some(true));
         match rx.recv().await.unwrap() {
             Message::Response(r) => r,

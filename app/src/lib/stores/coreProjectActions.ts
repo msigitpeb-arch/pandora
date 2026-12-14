@@ -1,5 +1,5 @@
 import * as ipc from '$lib/ipc/client';
-import type { DiscoveredWorktreeGroup } from '$lib/ipc/types';
+import type { DiscoveredWorktreeGroup, ProjectChangedEventData } from '$lib/ipc/types';
 import * as actions from './coreActions';
 import type { ProjectInfo } from './coreLogic';
 import type { ShowDiscoveredSetting } from './discoveredWorktreesLogic';
@@ -36,6 +36,21 @@ export async function runProjectRemove(
     target.activeWorkerId = null;
   }
   await target.refreshSnapshot();
+}
+
+export async function handleProjectChangedEvent(
+  target: ProjectStoreTarget,
+  event: ProjectChangedEventData
+): Promise<void> {
+  if (event.change === 'removed' && target.activeProjectId === event.project_id) {
+    target.activeProjectId = null;
+    target.activeOrchId = null;
+    target.activeWorkerId = null;
+  }
+  await target.refreshSnapshot();
+  if (event.change === 'added') {
+    void loadDiscoveredForProject(target, event.project_id, true);
+  }
 }
 
 export async function loadDiscoveredForProject(

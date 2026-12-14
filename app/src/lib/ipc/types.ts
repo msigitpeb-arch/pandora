@@ -87,3 +87,10 @@ export interface DiscoveredWorktreeGroup {
 export interface DiscoveredWorktreesResponse {
   groups: DiscoveredWorktreeGroup[];
 }
+
+export type ProjectChangeKind = 'added' | 'removed';
+
+export interface ProjectChangedEventData {
+  project_id: number;
+  change: ProjectChangeKind;
+}

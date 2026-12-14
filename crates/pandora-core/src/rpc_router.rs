@@ -102,7 +102,8 @@ async fn dispatch_orch(
                 state.sessions.stop_orchestrator(id).await;
             }
         }
-        return rpc_project::dispatch(&state.store, &state.data_dir, req, out_tx).await;
+        return rpc_project::dispatch(&state.store, &state.data_dir, &state.events, req, out_tx)
+            .await;
     }
     None
 }
@@ -137,7 +138,9 @@ async fn dispatch_prefixed(
         Route::Chat => rpc_chat::dispatch(&state.chat, req, out_tx).await,
         Route::Hook => rpc_hook::dispatch(&state.status, &state.data_dir, req, out_tx).await,
         Route::Pane => rpc_pane::dispatch(&state.pty, &state.store, req, out_tx, attached).await,
-        Route::Project => rpc_project::dispatch(&state.store, &state.data_dir, req, out_tx).await,
+        Route::Project => {
+            rpc_project::dispatch(&state.store, &state.data_dir, &state.events, req, out_tx).await
+        }
         Route::Orch => dispatch_orch(state, req, out_tx, prefix).await,
         Route::Attachment => rpc_attach::dispatch(&state.store, &state.data_dir, req, out_tx).await,
         Route::Skill => {

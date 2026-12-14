@@ -1,5 +1,5 @@
 import type { CoreEvent, CoreStatus } from '$lib/ipc/client';
-import type { SessionState } from '$lib/ipc/types';
+import type { ProjectChangedEventData, SessionState } from '$lib/ipc/types';
 
 export type PageId =
   'home' | 'chat' | 'worker' | 'shell' | 'flow' | 'notif' | 'skills' | 'agents' | 'settings';
@@ -237,4 +237,13 @@ export function applyCoreEvent(model: CoreModel, ev: CoreEvent): CoreModel {
     default:
       return model;
   }
+}
+
+export function parseProjectChangedEvent(ev: CoreEvent): ProjectChangedEventData | null {
+  if (ev.topic !== 'project_changed') return null;
+  const projectId = ev.data.project_id;
+  const change = ev.data.change;
+  if (typeof projectId !== 'number' || !Number.isFinite(projectId)) return null;
+  if (change !== 'added' && change !== 'removed') return null;
+  return { project_id: projectId, change };
 }
