@@ -6,11 +6,14 @@
   import {
     buildFileTreeRows,
     buildOrchTaskRows,
+    loadRightPanelWidth,
     visibleTreeRows,
     type DiffEntry,
     type PanelTaskRow
   } from '$lib/stores/rightPanelLogic';
+  import RightPanelActivityBar from './RightPanelActivityBar.svelte';
   import RightPanelBody from './RightPanelBody.svelte';
+  import RightPanelResizeHandle from './RightPanelResizeHandle.svelte';
 
   let {
     projectName,
@@ -33,6 +36,7 @@
   let collapsed = $state<Record<string, boolean>>({});
   let loading = $state(false);
   let loadError = $state('');
+  let panelWidth = $state(loadRightPanelWidth());
 
   const tabs: { id: 'files' | 'changes' | 'tasks'; label: string }[] = [
     { id: 'files', label: 'File' },
@@ -40,6 +44,7 @@
     { id: 'tasks', label: 'Task' }
   ];
 
+  const activeLabel = $derived(tabs.find((t) => t.id === tab)?.label ?? 'File');
   const treeRows = $derived(visibleTreeRows(buildFileTreeRows(files), collapsed));
   const orchTasks = $derived(buildOrchTaskRows(tasks, workers, activeOrch?.id ?? null));
 
@@ -77,67 +82,66 @@
   }
 </script>
 
-<aside class="panel" aria-label="Panel project">
-  <div class="header">
-    <div class="seg" role="tablist" aria-label="Isi panel project">
-      {#each tabs as item (item.id)}
+<aside class="panel" style:width="{panelWidth}px" aria-label="Panel project">
+  <RightPanelResizeHandle bind:panelWidth />
+
+  <div class="main-col">
+    <div class="header">
+      <span class="tab-title">{activeLabel}</span>
+      {#if activeOrch && tab !== 'tasks'}
         <button
           type="button"
-          role="tab"
-          aria-selected={tab === item.id}
-          class="seg-btn"
-          class:active={tab === item.id}
-          onclick={() => (tab = item.id)}
+          class="refresh"
+          aria-label="Muat ulang worktree"
+          disabled={loading}
+          onclick={() => void refreshWorktree(activeOrch)}
         >
-          {item.label}
+          {#if loading}
+            <Spinner size={14} delayed />
+          {:else}
+            <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
+          {/if}
         </button>
-      {/each}
+      {/if}
     </div>
-    {#if activeOrch && tab !== 'tasks'}
-      <button
-        type="button"
-        class="refresh"
-        aria-label="Muat ulang worktree"
-        disabled={loading}
-        onclick={() => void refreshWorktree(activeOrch)}
-      >
-        {#if loading}
-          <Spinner size={14} delayed />
-        {:else}
-          <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
-        {/if}
-      </button>
-    {/if}
+
+    <div class="body">
+      <div class="project-title">
+        {activeOrch
+          ? `${projectName ?? 'Project'} · O${activeOrch.number}`
+          : (projectName ?? 'Belum ada project')}
+      </div>
+      {#if loadError}
+        <p class="err" role="status">{loadError}</p>
+      {/if}
+      <RightPanelBody
+        {tab}
+        hasOrch={Boolean(activeOrch)}
+        {treeRows}
+        {collapsed}
+        {diffs}
+        {orchTasks}
+        onToggleDir={toggleDir}
+        {onOpenTask}
+      />
+    </div>
   </div>
 
-  <div class="body">
-    <div class="project-title">
-      {activeOrch
-        ? `${projectName ?? 'Project'} · O${activeOrch.number}`
-        : (projectName ?? 'Belum ada project')}
-    </div>
-    {#if loadError}
-      <p class="err" role="status">{loadError}</p>
-    {/if}
-    <RightPanelBody
-      {tab}
-      hasOrch={Boolean(activeOrch)}
-      {treeRows}
-      {collapsed}
-      {diffs}
-      {orchTasks}
-      onToggleDir={toggleDir}
-      {onOpenTask}
-    />
-  </div>
+  <RightPanelActivityBar {tabs} bind:tab />
 </aside>
 
 <style>
   .panel {
-    width: var(--right-w);
+    position: relative;
     flex: none;
     border-left: 1px solid var(--line);
     background: var(--side);
+    display: flex;
+    flex-direction: row;
+  }
+  .main-col {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
   }
@@ -146,26 +150,13 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 0 10px;
+    padding: 0 10px 0 14px;
     border-bottom: 1px solid var(--line);
   }
-  .seg {
-    display: flex;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    padding: 3px;
-  }
-  .seg-btn {
-    height: 26px;
-    padding: 0 10px;
-    border-radius: var(--radius-pill);
+  .tab-title {
     font-size: 12px;
+    font-weight: 600;
     color: var(--muted);
-  }
-  .seg-btn.active {
-    background: var(--hover);
-    color: var(--text);
   }
   .refresh {
     margin-left: auto;

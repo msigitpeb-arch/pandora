@@ -17,7 +17,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::core_connect,
             commands::core_call,
-            commands::core_restart
+            commands::core_restart,
+            commands::open_external_url
         ])
         .run(tauri::generate_context!());
     if let Err(err) = app {

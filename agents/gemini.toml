@@ -6,6 +6,7 @@ version_pattern = '^\d+\.\d+\.\d+\s*$'
 default_args = []
 verified = false
 chat = "terminal"
+docs_url = "https://github.com/google-gemini/gemini-cli"
 notes = "Gemini CLI diganti Antigravity CLI sejak 18 Jun 2026; binary gemini bisa berupa shim Antigravity, version_pattern membedakannya; path [skills] belum terverifikasi"
 
 [model]

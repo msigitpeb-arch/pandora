@@ -6,6 +6,7 @@ version_pattern = "Claude Code"
 default_args = []
 verified = true
 chat = "transcript"
+docs_url = "https://docs.anthropic.com/en/docs/claude-code/overview"
 notes = ""
 
 [model]

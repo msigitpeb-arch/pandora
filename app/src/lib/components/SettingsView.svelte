@@ -11,26 +11,25 @@
     type AppSettings,
     type QuitBehavior
   } from '$lib/stores/settingsLogic';
+  import {
+    SETTINGS_SECTIONS,
+    matchesSettingsQuery,
+    type SettingsSectionId
+  } from '$lib/stores/settingsViewLogic';
   import type { RendererPreference } from '$lib/terminal/renderer';
   import RestartCoreDialog from './RestartCoreDialog.svelte';
-  import SettingSegments from './SettingSegments.svelte';
-  import SettingSwitch from './SettingSwitch.svelte';
+  import SettingsNav from './SettingsNav.svelte';
+  import SettingsSections from './SettingsSections.svelte';
 
   let cfg = $state<AppSettings>({ ...DEFAULT_APP_SETTINGS });
   let restartOpen = $state(false);
   let errorMsg = $state('');
+  let query = $state('');
+  let activeNav = $state<SettingsSectionId>('umum');
+  let rightPaneEl: HTMLDivElement | undefined = $state();
 
-  const themeOpts = [{ id: 'dark', label: 'Gelap' }];
-  const rendererOpts = [
-    { id: 'auto', label: 'Otomatis' },
-    { id: 'webgl', label: 'WebGL' },
-    { id: 'dom', label: 'DOM' }
-  ];
-  const quitOpts = [
-    { id: 'tanya', label: 'Tanya' },
-    { id: 'ya', label: 'Ya' },
-    { id: 'tidak', label: 'Tidak' }
-  ];
+  const visibleNav = $derived(SETTINGS_SECTIONS.filter((s) => matchesSettingsQuery(s, query)));
+  const visibleContent = $derived(visibleNav.filter((s) => !s.actionOnly));
 
   onMount(async () => {
     if (!hasTauriRuntime() || coreStore.model.connection !== 'connected') return;
@@ -68,92 +67,46 @@
     cfg = { ...cfg, quitBehavior: next };
     void saveSetting(SETTING_KEYS.quitBehavior, next);
   }
+
+  function handleNavClick(id: SettingsSectionId) {
+    if (id === 'agent') {
+      coreStore.setPage('agents');
+      return;
+    }
+    activeNav = id;
+    rightPaneEl
+      ?.querySelector(`#settings-sec-${id}`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 </script>
 
-<div class="settings">
-  <h1>Pengaturan</h1>
-  {#if errorMsg}
-    <p class="err" role="status">{errorMsg}</p>
-  {/if}
+<div class="settings-layout">
+  <SettingsNav bind:query {visibleNav} {activeNav} onSelect={handleNavClick} />
 
-  <section class="sec">
-    <h2>Tampilan</h2>
-    <SettingSegments
-      label="Tema"
-      groupLabel="Tema aplikasi"
-      options={themeOpts}
-      value="dark"
-      onSelect={() => {}}
-    />
-  </section>
+  <div class="content-col" bind:this={rightPaneEl}>
+    <div class="content-inner">
+      <h1>Pengaturan</h1>
+      {#if errorMsg}
+        <p class="err" role="status">{errorMsg}</p>
+      {/if}
 
-  <section class="sec">
-    <h2>Terminal</h2>
-    <SettingSegments
-      label="Renderer"
-      groupLabel="Renderer terminal"
-      options={rendererOpts}
-      value={cfg.renderer}
-      onSelect={setRenderer}
-    />
-    <SettingSwitch
-      label="Kirim output per frame (16 ms)"
-      checked={cfg.frameBatch}
-      onToggle={() => toggleBool('frameBatch')}
-    />
-    <SettingSwitch
-      label="Workaround NVIDIA dan Wayland"
-      hint="Untuk Linux bila WebGL/DMA-BUF bermasalah (perlu restart)."
-      checked={cfg.linuxWorkaround}
-      onToggle={() => toggleBool('linuxWorkaround')}
-    />
-  </section>
-
-  <section class="sec">
-    <h2>Lampiran</h2>
-    <SettingSwitch
-      label="Konversi docx dan xlsx"
-      hint="Diubah menjadi teks lokal di .pandora/lampiran."
-      checked={cfg.convertOffice}
-      onToggle={() => toggleBool('convertOffice')}
-    />
-    <SettingSwitch
-      label="Peringatan file sensitif"
-      hint="Tampilkan konfirmasi saat file .env, key, atau kredensial dipilih."
-      checked={cfg.warnSensitive}
-      onToggle={() => toggleBool('warnSensitive')}
-    />
-  </section>
-
-  <section class="sec">
-    <h2>Core</h2>
-    <div class="row">
-      <div>
-        <span class="label">Proses pandora-core</span>
-        <span class="hint">
-          {coreStore.model.status ? `Berjalan (PID ${coreStore.model.status.pid})` : 'Terputus'}
-        </span>
-      </div>
-      <button type="button" class="btn" onclick={() => (restartOpen = true)}>Restart core</button>
+      {#if visibleContent.length === 0}
+        <p class="empty">Tidak ada pengaturan yang cocok dengan "{query}".</p>
+      {:else}
+        {#each visibleContent as sec (sec.id)}
+          <SettingsSections
+            {sec}
+            {query}
+            {cfg}
+            onSetQuit={setQuit}
+            onSetRenderer={setRenderer}
+            onToggleBool={toggleBool}
+            onOpenRestart={() => (restartOpen = true)}
+          />
+        {/each}
+      {/if}
     </div>
-    <SettingSegments
-      label="Saat keluar dari app"
-      groupLabel="Konfirmasi keluar app"
-      options={quitOpts}
-      value={cfg.quitBehavior}
-      onSelect={setQuit}
-    />
-  </section>
-
-  <section class="sec">
-    <h2>Privasi</h2>
-    <SettingSwitch
-      label="Telemetri"
-      hint="Mati secara default. Tidak ada data yang dikirim ke luar."
-      checked={cfg.telemetry}
-      onToggle={() => toggleBool('telemetry')}
-    />
-  </section>
+  </div>
 
   <RestartCoreDialog
     open={restartOpen}
@@ -163,68 +116,50 @@
 </div>
 
 <style>
-  .settings {
-    width: 100%;
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 32px 24px;
+  .settings-layout {
+    display: flex;
     height: 100%;
+    min-height: 0;
+    animation: settings-enter 180ms ease-out;
+  }
+  @keyframes settings-enter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .content-col {
+    flex: 1;
+    min-width: 0;
     overflow: auto;
+    padding: 28px 32px;
+  }
+  .content-inner {
+    max-width: 680px;
+    margin: 0 auto;
   }
   h1 {
-    margin: 0 0 22px;
-    font-size: 28px;
+    margin: 0 0 20px;
+    font-size: 24px;
     font-weight: 600;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.02em;
   }
   .err {
     margin: 0 0 14px;
     color: var(--red);
     font-size: 13px;
   }
-  .sec {
-    background: var(--side);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 16px 18px;
-    margin-bottom: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  h2 {
-    margin: 0;
-    font-size: 12px;
-    font-family: var(--font-mono);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+  .empty {
     color: var(--faint);
+    font-size: 13px;
   }
-  .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    font-size: 13.5px;
-  }
-  .label {
-    display: block;
-    color: var(--text);
-  }
-  .hint {
-    display: block;
-    color: var(--faint);
-    font-size: 12px;
-  }
-  .btn {
-    height: 32px;
-    padding: 0 12px;
-    border-radius: 8px;
-    border: 1px solid var(--line);
-    color: var(--text);
-    font-size: 12.5px;
-  }
-  .btn:hover {
-    background: var(--hover);
+  @media (prefers-reduced-motion: reduce) {
+    .settings-layout {
+      animation: none;
+    }
   }
 </style>

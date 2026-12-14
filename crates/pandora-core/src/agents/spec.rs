@@ -49,6 +49,8 @@ pub struct AgentSpec {
     #[serde(default)]
     pub verified: bool,
     #[serde(default)]
+    pub docs_url: String,
+    #[serde(default)]
     pub notes: String,
     pub model: Option<ModelSpec>,
     pub effort: Option<EffortSpec>,

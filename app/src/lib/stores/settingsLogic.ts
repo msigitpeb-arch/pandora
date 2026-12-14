@@ -61,6 +61,7 @@ export const DEFAULT_AGENTS: AgentInfo[] = [
     id: 'claude',
     name: 'Claude Code',
     verified: true,
+    docs_url: 'https://docs.anthropic.com/en/docs/claude-code/overview',
     installed: false,
     version: null,
     matches: true
@@ -69,6 +70,7 @@ export const DEFAULT_AGENTS: AgentInfo[] = [
     id: 'agy',
     name: 'Antigravity CLI',
     verified: true,
+    docs_url: 'https://antigravity.google/docs',
     installed: false,
     version: null,
     matches: true
@@ -77,6 +79,7 @@ export const DEFAULT_AGENTS: AgentInfo[] = [
     id: 'opencode',
     name: 'OpenCode',
     verified: false,
+    docs_url: 'https://opencode.ai/docs',
     installed: false,
     version: null,
     matches: true
@@ -85,6 +88,7 @@ export const DEFAULT_AGENTS: AgentInfo[] = [
     id: 'codex',
     name: 'Codex CLI',
     verified: false,
+    docs_url: 'https://github.com/openai/codex',
     installed: false,
     version: null,
     matches: true
@@ -93,6 +97,7 @@ export const DEFAULT_AGENTS: AgentInfo[] = [
     id: 'gemini',
     name: 'Gemini CLI',
     verified: false,
+    docs_url: 'https://github.com/google-gemini/gemini-cli',
     installed: false,
     version: null,
     matches: true

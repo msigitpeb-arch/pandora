@@ -53,6 +53,8 @@ async fn agent_list_includes_chat_for_agy_and_claude() {
     assert_eq!(claude["chat"]["ack"], false);
     assert!(!claude["chat"]["models"].as_array().unwrap().is_empty());
     assert!(!claude["effort_values"].as_array().unwrap().is_empty());
+    assert!(claude["docs_url"].as_str().unwrap().starts_with("https://"));
+    assert!(agy["docs_url"].as_str().unwrap().starts_with("https://"));
 }
 
 #[tokio::test]

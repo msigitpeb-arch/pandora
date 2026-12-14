@@ -88,6 +88,7 @@ export interface AgentInfo {
   id: string;
   name: string;
   verified: boolean;
+  docs_url?: string;
   installed: boolean;
   version: string | null;
   matches: boolean;

@@ -6,6 +6,7 @@ version_pattern = '^\d+\.\d+\.\d+'
 default_args = []
 verified = true
 chat = "terminal"
+docs_url = "https://antigravity.google/docs"
 notes = "path [skills] belum terverifikasi"
 
 [model]
