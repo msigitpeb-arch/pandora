@@ -15,6 +15,7 @@ import {
   updateAgentOpenIn
 } from './coreAgentActions';
 import {
+  handleProjectChangedEvent,
   loadDiscoveredForProject,
   runProjectAdd,
   runProjectRemove,
@@ -325,6 +326,11 @@ class CoreStore {
     if (ev.topic === 'notification') {
       const item = ev.data as unknown as logic.NotificationItem;
       if (item && typeof item.title === 'string') void notifyOsIfBlurred(item);
+    }
+    const projectChanged = logic.parseProjectChangedEvent(ev);
+    if (projectChanged) {
+      void handleProjectChangedEvent(this, projectChanged);
+      return;
     }
     const refreshTopics = ['task_changed', 'core_started', 'inbox_message', 'pane_exited'];
     if (refreshTopics.includes(ev.topic)) void this.refreshSnapshot();

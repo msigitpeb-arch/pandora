@@ -4,7 +4,8 @@ import {
   computeWorkerSummary,
   createInitialCoreModel,
   formatClockTime,
-  hasUnreadAlerts
+  hasUnreadAlerts,
+  parseProjectChangedEvent
 } from './coreLogic';
 
 describe('coreLogic', () => {
@@ -128,5 +129,39 @@ describe('coreLogic', () => {
       data: { id: 10, kind: 'question', title: 'Worker 1 bertanya', read: false }
     });
     expect(hasUnreadAlerts(model)).toBe(true);
+  });
+
+  it('parses project_changed events and rejects invalid payloads', () => {
+    expect(
+      parseProjectChangedEvent({
+        v: 1,
+        topic: 'project_changed',
+        data: { project_id: 7, change: 'added' }
+      })
+    ).toEqual({ project_id: 7, change: 'added' });
+
+    expect(
+      parseProjectChangedEvent({
+        v: 1,
+        topic: 'project_changed',
+        data: { project_id: 7, change: 'removed' }
+      })
+    ).toEqual({ project_id: 7, change: 'removed' });
+
+    expect(
+      parseProjectChangedEvent({
+        v: 1,
+        topic: 'project_changed',
+        data: { project_id: '7', change: 'added' }
+      })
+    ).toBeNull();
+
+    expect(
+      parseProjectChangedEvent({
+        v: 1,
+        topic: 'task_changed',
+        data: { project_id: 7, change: 'added' }
+      })
+    ).toBeNull();
   });
 });

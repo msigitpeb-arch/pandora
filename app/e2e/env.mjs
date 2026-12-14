@@ -52,7 +52,7 @@ export function buildBinaries(repoRoot) {
   const ext = process.platform === 'win32' ? '.exe' : '';
   return {
     appBin: path.join(targetDir, 'debug', `pandora-app${ext}`),
-    cliBin: path.join(targetDir, 'debug', `pandora-cli${ext}`)
+    cliBin: path.join(targetDir, 'debug', `pandora${ext}`)
   };
 }
 
