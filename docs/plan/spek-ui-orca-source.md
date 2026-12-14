@@ -20,11 +20,8 @@ Sumber: source Orca dibaca orchestrator (AGENTS.md bagian 2, keputusan user 14 D
 | Tinggi | header app 36px, baris tab 32px, pill/tab 26px, header pane split 24px |
 | Celah kartu dan inset shell | 6px |
 | Lebar isi chat | 46rem (736px) |
-| Latar app | #0a0a0a |
-| Sidebar kiri | #171717 |
-| Kartu, popover | #171717 |
-| Permukaan editor/terminal/chat | #1e1e1e |
-| Sidebar worktree (panel daftar) | #2a2a2a, aksen baris #353535 |
+| Permukaan | tetap nilai ukur rekaman di DESIGN.md (sidebar #181818, beranda/dialog #1f1f1f, panel chat #272727, composer #2e2e2e): rekaman = tampilan Orca yang user lihat, dan sebagian besar cocok dengan default source (#171717, #1e1e1e, #2a2a2a) |
+| Kartu, popover | #1f1f1f |
 | Muted/secondary | #262626, aksen hover #404040 |
 | Teks | utama #f0f0f0, redup #acacac, tombol primer #e5e5e5 (teks gelap di atasnya) |
 | Garis | putih 7%; input putih 15%; ring fokus #737373 |
