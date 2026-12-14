@@ -21,6 +21,13 @@
       ? coreStore.model.orchestrators.filter((o) => o.project_id === coreStore.activeProject?.id)
       : []
   );
+  const newTaskDisabledHint = $derived(
+    !coreStore.activeProject
+      ? 'Tambah project dulu'
+      : projectOrchs.length === 0
+        ? 'Buat orchestrator dulu'
+        : ''
+  );
 
   const columns = $derived(
     buildWorkflowColumns(
@@ -74,9 +81,9 @@
   function formatInboxLine(body: unknown): string {
     if (typeof body === 'string') return body;
     if (body && typeof body === 'object') {
-      const rec = body as Record<string, unknown>;
-      const text = rec.summary ?? rec.message ?? rec.question ?? rec.reason ?? rec.text;
-      if (typeof text === 'string' && text.trim()) return text.trim();
+      const r = body as Record<string, unknown>;
+      const t = r.summary ?? r.message ?? r.question ?? r.reason ?? r.text;
+      if (typeof t === 'string' && t.trim()) return t.trim();
     }
     return JSON.stringify(body);
   }
@@ -128,10 +135,15 @@
         type="button"
         class="primary"
         disabled={projectOrchs.length === 0}
+        title={newTaskDisabledHint || undefined}
+        aria-describedby={newTaskDisabledHint ? 'new-task-hint' : undefined}
         onclick={() => (newTaskOpen = true)}
       >
         Task baru
       </button>
+      {#if newTaskDisabledHint}
+        <span id="new-task-hint" class="task-hint">{newTaskDisabledHint}</span>
+      {/if}
     </div>
   </header>
 
@@ -163,7 +175,6 @@
     overflow: auto;
     padding: 28px 36px;
   }
-
   .head {
     display: flex;
     align-items: flex-end;
@@ -172,28 +183,24 @@
     margin-bottom: 22px;
     flex-wrap: wrap;
   }
-
   .sub {
     display: block;
     color: var(--faint);
     font-family: var(--font-mono);
     font-size: 12px;
   }
-
   h1 {
     margin: 4px 0 0;
     font-size: 28px;
     font-weight: 600;
     letter-spacing: -0.025em;
   }
-
   .controls {
     display: flex;
     align-items: center;
     gap: 10px;
     flex-wrap: wrap;
   }
-
   .seg {
     display: inline-flex;
     background: var(--side);
@@ -202,7 +209,6 @@
     padding: 3px;
     gap: 2px;
   }
-
   .seg button {
     height: 28px;
     padding: 0 12px;
@@ -210,12 +216,10 @@
     font-size: 12.5px;
     color: var(--muted);
   }
-
   .seg button.on {
     background: var(--hover);
     color: var(--text);
   }
-
   .primary {
     height: 36px;
     padding: 0 14px;
@@ -228,15 +232,18 @@
 
   .primary:disabled {
     opacity: 0.4;
-    cursor: default;
+    cursor: not-allowed;
   }
-
+  .task-hint {
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+  }
   .err {
     margin: 0 0 14px;
     color: var(--red);
     font-size: 13px;
   }
-
   .cols {
     display: grid;
     grid-template-columns: repeat(4, minmax(230px, 1fr));
