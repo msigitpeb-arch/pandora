@@ -309,6 +309,36 @@ Setiap tiket UI: bandingkan dengan artboard mockup yang sama, screenshot sebelum
 - **Selesai kalau:** semua toggle tersimpan di core dan berpengaruh.
 - **Butuh:** 2.1, 1.14
 
+Tiket 2.12–2.15 ditambahkan 2026-12-14 setelah pengamatan alur Orca ([spek-alur-chat.md](spek-alur-chat.md)).
+
+### 2.12 Mesin chat terstruktur di core
+- **Langkah:**
+  - [ ] Sesi chat per orchestrator (`open_in: chat`): proses agent dijalankan saat pesan pertama, event jadi item chat tersimpan (migrasi 0006), IPC `session.*`.
+  - [ ] Adapter ACP (`agy acp`, `opencode acp`).
+  - [ ] Adapter Claude stream-json, hanya opt-in (`agent.structured_ack.claude`), tanpa bypass default, `--session-id` lalu `--resume`.
+- **Selesai kalau:** izin dijawab dari UI, cancel dan ganti model bekerja, test dengan agent palsu lulus.
+- **Butuh:** 1.6, 1.10
+
+### 2.13 UI chat terstruktur
+- **Langkah:**
+  - [ ] Thread per turn: bubble user, blok aktivitas (tool, pemikiran, plan), jawaban markdown aman, kartu izin.
+  - [ ] Composer chat: kirim/Stop, pill model dan effort.
+- **Selesai kalau:** orchestrator chat tampil tanpa xterm, mode terminal tidak berubah.
+- **Butuh:** 2.12
+
+### 2.14 Add project dan Workspace baru
+- **Langkah:**
+  - [ ] Add project: pilih folder (dialog OS), clone dari URL, project baru.
+  - [ ] Workspace baru: Ctrl+N, nama acak, Chat/Terminal, model dan effort.
+- **Selesai kalau:** ketiga cara tambah project dan kedua mode workspace bisa dibuat dari UI.
+- **Butuh:** 2.12
+
+### 2.15 Halaman Agent: mode chat dan opt-in Claude
+- **Langkah:**
+  - [ ] Pilihan Chat/Terminal per agent, opt-in chat Claude lewat dialog risiko, agent default.
+- **Selesai kalau:** ack hanya menyala lewat dialog, mematikannya mengembalikan mode ke terminal.
+- **Butuh:** 2.14
+
 ---
 
 ## Fase 3: Integrasi, rilis, dan agent lain
