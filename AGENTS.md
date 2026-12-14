@@ -24,8 +24,12 @@ Kalau sebuah keputusan (dari user atau usulan agent) berisiko membuat akun provi
 
 Repo ini ditulis dari nol. herdr (Apache 2.0) dan Orca (MIT) hanya menjadi acuan perilaku.
 
-- Jangan membuka, membaca, menyalin, atau menerjemahkan source code herdr atau Orca.
-- Acuan yang boleh dipakai: spek perilaku di vault, README, docs resmi, dan changelog.
+- herdr: jangan membuka, membaca, menyalin, atau menerjemahkan source code-nya.
+- Orca (keputusan user 14 Des 2026): source di `D:\WorkStation\Personal Project\Orca Official\orca` boleh DIBACA, hanya oleh orchestrator (Claude Code utama dan subagent baca-saja miliknya), untuk memahami UI/UX, alur, motion, ikon, dan cara kerja. Hasilnya ditulis sebagai spek perilaku (angka, urutan, durasi, nama ikon), tanpa potongan kode.
+- Agent penulis kode (agy, OpenCode, dll.) tidak boleh membuka folder Orca; mereka hanya menerima spek.
+- Jangan menyalin, menempel, atau menerjemahkan kode Orca baris per baris, dan jangan menulis kode di atas repo Orca.
+- Aset: logo, ilustrasi, dan gambar milik Orca tidak disalin. Ikon dari library open source yang dipakai Orca diambil langsung dari paket library itu dengan lisensinya sendiri.
+- Acuan lain yang boleh dipakai: spek perilaku di vault, README, docs resmi, dan changelog.
 - Jangan memakai nama atau logo "Orca" dan "herdr" untuk produk. "Orca x Herdr" hanya nama kerja.
 
 ## 3. Standar kode
