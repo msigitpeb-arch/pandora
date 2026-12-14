@@ -6,8 +6,8 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **Fase 2 selesai (2.1–2.22 `done`)**. 2.17–2.22 (UI/UX dari source Orca) dicek lewat e2e chat 10/10 dengan agy sungguhan; belum dicek user di `tauri dev`. Berikutnya: **3.1 Alur end to end** (`todo`).
-- **Branch:** `fase/2-ui` (dibuat dari `fase/1-backend`). Belum di-merge ke `main`.
+- **Tiket aktif:** **3.1 `done`** (UI Orca di Tauri). Berikutnya: **3.2** port namespace inti ke core Rust (`todo`), lihat `docs/plan/fase-3-port-orca.md`. Jalankan UI baru: `pnpm -C app tauri:orca` (UI Svelte lama tetap `pnpm -C app tauri dev`). Pemeriksa boot: `pnpm -C app-orca run check:tauri-boot`.
+- **Branch:** `fase/3-orca-ui` (dibuat dari `fase/2-ui`, karena core Rust yang dibutuhkan ada di sana). Belum di-merge.
 - **Cek visual 2.12–2.15 (14 Des, app terisolasi lewat CDP, agy chat sungguhan):** alur jalan. Temuan belum diperbaiki: (1) link `file:` di jawaban tampil sebagai markdown mentah (markdown-it menolak `file:`); (2) judul tool memakai path absolut panjang, sebaiknya relatif worktree; (3) kartu Claude punya tautan "Aktifkan chat Claude" dan toggle opt-in untuk hal yang sama; (4) halaman Agent: scrollbar di tengah, ruang kosong kanan; (5) dialog Add project tanpa scrim; (6) select di dialog Workspace baru bertipografi tebal, beda dengan input; (7) chevron blok aktivitas tidak berputar saat dibuka. Chat Claude belum dicek (opt-in tidak dinyalakan).
 - **Bug kritis (14 Des): diperbaiki di `1fd72a1`.** `agy acp` tidak lagi diberi `--model`/`--effort`; model/effort diterapkan lewat `session/set_config_option` setelah `session/new`. Turn gagal ditutup dengan item error, stderr agent masuk log warn, judul tool memakai path relatif. UI chat dirapikan di `ab316b3` (link `file:`, turn gagal, medan titik hanya empty state, chevron, pill model+effort). Belum diuji dengan agy sungguhan.
 - **Langkah berikutnya:** uji chat agy dan opencode sungguhan (effort terisi) lewat harness `pnpm -C app e2e`. Sisa cacat UI 4–9, 12, 13 di vault menunggu rekaman Orca per alur (`docs/plan/rekaman-orca.md`); user akan merekam. Lalu 3.1.
@@ -60,13 +60,19 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 2.20 | Chat | done | b321c02 | 2026-12-14 |
 | 2.21 | Picker, tab pill, menu plus | done | ba2d759 | 2026-12-14 |
 | 2.22 | Pengaturan, halaman Agent, panel kanan, terminal | done | 378e150 | 2026-12-14 |
-| 3.1 | Alur end to end | todo | | |
-| 3.2 | Agent gelombang 2 | todo | | |
-| 3.3 | Resume dan pemulihan | todo | | |
-| 3.4 | Performa | todo | | |
-| 3.5 | Review keamanan | todo | | |
-| 3.6 | Paket dan onboarding | todo | | |
-| 3.7 | Rilis v1 | todo | | |
+| 3.1 | UI Orca boot di Tauri, merek Pandora, title bar | done | 837bd280 | 2026-12-15 |
+| 3.2 | Port namespace inti (repos, projects, worktrees, settings, dialog, clipboard) | todo | | |
+| 3.3 | Terminal dan agent (pty, agentStatus, hooks, menu +) | todo | | |
+| 3.4 | git dan fs (panel kanan, diff, editor) | todo | | |
+| 3.5 | Default aman dan fitur belum tersedia | todo | | |
+| 3.6 | Pensiunkan UI Svelte, e2e UI baru | todo | | |
+| 4.1 | Alur end to end | todo | | |
+| 4.2 | Agent gelombang 2 | todo | | |
+| 4.3 | Resume dan pemulihan | todo | | |
+| 4.4 | Performa | todo | | |
+| 4.5 | Review keamanan | todo | | |
+| 4.6 | Paket dan onboarding | todo | | |
+| 4.7 | Rilis v1 | todo | | |
 
 ## Keputusan selama pengerjaan
 
@@ -85,6 +91,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-15, Claude Code (e2g, mode tidur) + agy, 3.1: source Orca (MIT, commit c942c198) diimpor utuh ke app-orca/, renderer jalan di webview Tauri dengan window.api stub (default aman), merek Pandora (locale, fallback i18n, logo), tema gelap, title bar Tauri. Fase integrasi lama digeser ke Fase 4. agy sempat gagal 2x karena izin baca node_modules/pnpm store (diselesaikan lewat AGY_READ, tanpa bypass). verify OK, check:tauri-boot 3 pass bersih.
 - 2026-12-14, Claude Code (e2g) + agy, 2.17–2.22: clean-room diubah (source Orca boleh dibaca orchestrator saja), spek-ui-orca-source.md, token/motion/ikon lucide, beranda, tambah project, dialog workspace + checklist, chat, picker/tab/menu +, pengaturan/agent/panel kanan. Tiap tiket 1 revisi. Celah command injection di open_external_url ditemukan saat review dan ditutup. `verify: OK`, e2e 10/10.
 - 2026-12-14, Claude Code (mode tidur) + agy, 2.16: UI dan alur mengikuti Orca dari rekaman (spek-orca-ui.md, DESIGN.md baru), core ganti agent di chat + judul otomatis + worktree ditemukan + event project_changed, skenario e2e chat. Revisi: G2 1, G3 1, G4 2. `verify: OK`, e2e chat 9/9.
 - 2026-12-14, Claude Code + agy, perbaikan 2.12/2.13: bug ACP (flag model/effort ditolak `agy acp`) dan 5 cacat UI chat dari temuan uji. 0 ronde revisi, `verify: OK`. Belum diuji dengan agent sungguhan.

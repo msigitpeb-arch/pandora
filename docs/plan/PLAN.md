@@ -341,52 +341,56 @@ Tiket 2.12–2.15 ditambahkan 2026-12-14 setelah pengamatan alur Orca ([spek-alu
 
 ---
 
-## Fase 3: Integrasi, rilis, dan agent lain
+## Fase 3: UI Orca di Tauri
+
+Ditambahkan 15 Des 2026 atas keputusan user (UI/UX, settings, fitur, flow, dan animasi mengikuti Orca 1:1). Detail dan tiket 3.1–3.6: [fase-3-port-orca.md](fase-3-port-orca.md). Fase integrasi dan rilis lama bergeser menjadi Fase 4 (nomor tiket 3.x lama menjadi 4.x).
+
+## Fase 4: Integrasi, rilis, dan agent lain
 
 
 ### 2.16 Tampilan dan alur mengikuti Orca
 
 Ditambahkan 2026-12-14 atas keputusan user. Spek: [spek-orca-ui.md](spek-orca-ui.md). Beranda, tambah project + worktree ditemukan, buat workspace, chat sampai jawaban, blok tool, ganti model dan agent di tengah chat, judul otomatis, animasi. Tanpa nama/logo Orca, pemilih akun, host remote.
 
-### 3.1 Alur end to end
+### 4.1 Alur end to end
 - **Langkah:**
   - [ ] Skenario: tambah project → O1 Claude → pecah jadi task → worker agy dan opencode → Needs you dijawab → Review → Done. O2 Antigravity paralel. Ganti agent O1 ke agy dengan handoff.
   - [ ] Tulis sebagai checklist uji manual di `docs/uji/e2e.md` + test otomatis dengan agent palsu.
 - **Selesai kalau:** skenario lulus di Windows, hasil dicatat.
 - **Butuh:** fase 2 selesai
 
-### 3.2 Agent gelombang 2: OpenCode, Codex, Gemini
+### 4.2 Agent gelombang 2: OpenCode, Codex, Gemini
 - **Langkah:**
   - [ ] Aturan status + fixture + resume untuk tiap agent. Uji sebagai orchestrator dan worker.
 - **Selesai kalau:** test fixture lulus, uji manual per agent dicatat.
 - **Butuh:** 1.7
 
-### 3.3 Resume dan pemulihan
+### 4.3 Resume dan pemulihan
 - **Langkah:**
   - [ ] Setelah restart core atau crash: layout pulih, agent dilanjutkan lewat resume resmi CLI kalau ada, kalau tidak ditandai berhenti dengan tombol Mulai ulang.
 - **Selesai kalau:** uji kill core saat 3 agent jalan, semua pulih sesuai aturan.
 - **Butuh:** 3.1
 
-### 3.4 Performa
+### 4.4 Performa
 - **Langkah:**
   - [ ] Ukur RAM dan CPU dengan 10 terminal aktif, cek kebocoran WebView2 selama 1 jam, atur batch.
 - **Selesai kalau:** angka tercatat di `docs/uji/performa.md` dan tidak ada kenaikan memori terus-menerus.
 - **Butuh:** 3.1
 
-### 3.5 Review keamanan
+### 4.5 Review keamanan
 - **Langkah:**
   - [ ] Cek: tidak ada jalur baca kredensial, tidak ada panggilan jaringan ke provider, capabilities dan CSP, bypass mati default, IPC hanya user yang sama, log tanpa secret.
 - **Selesai kalau:** semua temuan diperbaiki atau diterima user secara tertulis.
 - **Butuh:** 3.1
 
-### 3.6 Paket dan onboarding
+### 4.6 Paket dan onboarding
 - **Langkah:**
   - [ ] Installer Windows (NSIS/MSI), macOS (dmg), Linux (AppImage/deb). Updater ditandatangani, kunci di luar repo.
   - [ ] Pertama kali dibuka: deteksi CLI, minta user login di CLI-nya sendiri, tambah project pertama.
 - **Selesai kalau:** installer Windows terpasang di mesin bersih dan alur 3.1 jalan.
 - **Butuh:** 3.5
 
-### 3.7 Rilis v1
+### 4.7 Rilis v1
 - **Langkah:**
   - [ ] README pemakaian, changelog, tag `v1.0.0` lokal. Push dan rilis publik hanya atas perintah user.
 - **Selesai kalau:** user menyetujui rilis.
