@@ -27,7 +27,11 @@ export function shouldRenderCustomWindowControls({
   platform,
   isWebClient
 }: DesktopWindowChromeInput): boolean {
-  return !isWebClient && platform === 'linux'
+  if (isWebClient) {
+    return false
+  }
+  const isTauri = (globalThis as { __PANDORA_TAURI__?: boolean }).__PANDORA_TAURI__ === true
+  return platform === 'linux' || (isTauri && platform === 'win32')
 }
 
 export function resolveWindowControlsWidth(chrome: DesktopWindowChromeInput): string {

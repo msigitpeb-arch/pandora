@@ -12,7 +12,7 @@ export function createTauriIntegrationsApi(): Pick<PreloadApi, 'linear' | 'jira'
     } as Partial<PreloadApi['jira']> as PreloadApi['jira'],
     preflight: {
       check: async () => ({
-        git: { installed: false },
+        git: { installed: true },
         gh: { installed: false, authenticated: false },
         glab: { installed: false, authenticated: false },
         bitbucket: { configured: false, authenticated: false, account: null },

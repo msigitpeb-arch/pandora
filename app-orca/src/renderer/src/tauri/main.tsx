@@ -11,16 +11,21 @@ import { I18nProvider } from '../i18n/I18nProvider'
 import { installOsFileDropCancellationGuard } from '../lib/files/drop/os-file-drop-cancellation-guard'
 import { installAppKeyboardRouter } from '../lib/keyboard/app-keyboard-router'
 import { installBodyOverlayAttributes } from '../lib/overlay-interaction/body-overlay-attributes'
+import { installPandoraI18nBrand } from './brand/i18n-brand'
 import { installTauriPreloadApi } from './tauri-preload-api'
+import { installTauriWindowDrag } from './window-drag'
 
 installTauriPreloadApi()
+installPandoraI18nBrand()
 
 const disposeOsFileDropGuard = installOsFileDropCancellationGuard()
 import.meta.hot?.dispose(disposeOsFileDropGuard)
 const disposeBodyOverlayAttributes = installBodyOverlayAttributes()
 import.meta.hot?.dispose(disposeBodyOverlayAttributes)
+const disposeWindowDrag = installTauriWindowDrag()
+import.meta.hot?.dispose(disposeWindowDrag)
 installAppKeyboardRouter()
-applyDocumentTheme('system', { disableTransitions: false })
+applyDocumentTheme('dark', { disableTransitions: false })
 
 const App = lazy(() => import('../App'))
 
