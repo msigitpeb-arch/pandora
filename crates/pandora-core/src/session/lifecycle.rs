@@ -8,11 +8,13 @@ use tokio::task::JoinHandle;
 
 use super::acp::AcpAdapter;
 use super::adapter::{AdapterEvent, ProtocolAdapter, StartInfo};
+use super::claude::ClaudeStreamAdapter;
 use super::history::read_setting_str;
 use super::item::SessionState;
 use super::manager::{OrchestratorSession, SessionManager};
 use super::process::spawn_structured_process;
 use super::turn::emit_state;
+use crate::agents::spec::Protocol;
 use crate::store::orchestrator::Orchestrator;
 use crate::store::Store;
 use crate::CoreError;
@@ -63,24 +65,36 @@ impl SessionManager {
             &cwd,
             model.as_deref(),
             effort.as_deref(),
-        )
-        .await?;
-        let (acp, info, event_rx) = AcpAdapter::connect(
-            proc.stdout,
-            proc.stdin,
-            &cwd,
             orch.agent_session_id.as_deref(),
         )
         .await?;
+        let protocol = spec.structured.as_ref().map(|s| s.protocol);
+        let (adapter, info, event_rx) = match protocol {
+            Some(Protocol::ClaudeStream) => {
+                let (claude, info, rx) = ClaudeStreamAdapter::connect(
+                    proc.stdout,
+                    proc.stdin,
+                    spec,
+                    proc.session_id,
+                    model,
+                    effort,
+                );
+                (ProtocolAdapter::ClaudeStream(claude), info, rx)
+            }
+            _ => {
+                let (acp, info, rx) = AcpAdapter::connect(
+                    proc.stdout,
+                    proc.stdin,
+                    &cwd,
+                    orch.agent_session_id.as_deref(),
+                )
+                .await?;
+                (ProtocolAdapter::Acp(acp), info, rx)
+            }
+        };
         let (merged_rx, child_handle) = monitor_child_exit(proc.child, event_rx);
-        self.finish_connect(
-            session,
-            ProtocolAdapter::Acp(acp),
-            info,
-            merged_rx,
-            Some(child_handle),
-        )
-        .await;
+        self.finish_connect(session, adapter, info, merged_rx, Some(child_handle))
+            .await;
         Ok(())
     }
 
@@ -175,6 +189,9 @@ async fn run_event_loop(
     mut rx: mpsc::Receiver<AdapterEvent>,
 ) {
     while let Some(ev) = rx.recv().await {
+        if let AdapterEvent::InitModel { model } = &ev {
+            session.caps.lock().await.current_model = Some(model.clone());
+        }
         let is_err = matches!(ev, AdapterEvent::Error { .. });
         let next_state = session.buffer.lock().await.apply_event(&store, &events, ev);
         let resolved = next_state.or(if is_err {

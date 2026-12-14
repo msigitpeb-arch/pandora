@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::acp::AcpAdapter;
+use super::claude::ClaudeStreamAdapter;
 use super::item::{PermissionOption, PlanEntry, ToolStatus};
 use crate::CoreError;
 
@@ -29,6 +30,14 @@ pub struct StartInfo {
 #[derive(Debug, Clone)]
 pub enum AdapterEvent {
     AgentChunk {
+        text: String,
+    },
+    KeyedAgentChunk {
+        key: String,
+        text: String,
+    },
+    KeyedAgentFinal {
+        key: String,
         text: String,
     },
     ThoughtChunk {
@@ -68,23 +77,29 @@ pub enum AdapterEvent {
     Exited {
         code: Option<i32>,
     },
+    InitModel {
+        model: String,
+    },
 }
 
 #[derive(Clone)]
 pub enum ProtocolAdapter {
     Acp(AcpAdapter),
+    ClaudeStream(ClaudeStreamAdapter),
 }
 
 impl ProtocolAdapter {
     pub async fn prompt(&self, text: &str) -> Result<String, CoreError> {
         match self {
             Self::Acp(acp) => acp.prompt(text).await,
+            Self::ClaudeStream(claude) => claude.prompt(text).await,
         }
     }
 
     pub async fn cancel(&self) -> Result<(), CoreError> {
         match self {
             Self::Acp(acp) => acp.cancel().await,
+            Self::ClaudeStream(claude) => claude.cancel().await,
         }
     }
 
@@ -95,6 +110,7 @@ impl ProtocolAdapter {
     ) -> Result<(), CoreError> {
         match self {
             Self::Acp(acp) => acp.reply_permission(request_id, option_id).await,
+            Self::ClaudeStream(claude) => claude.reply_permission(request_id, option_id).await,
         }
     }
 
@@ -105,6 +121,7 @@ impl ProtocolAdapter {
     ) -> Result<SessionCapabilities, CoreError> {
         match self {
             Self::Acp(acp) => acp.set_model(model, effort).await,
+            Self::ClaudeStream(claude) => claude.set_model(model, effort).await,
         }
     }
 }

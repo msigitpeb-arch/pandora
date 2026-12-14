@@ -23,6 +23,7 @@ toml = "1"
 tracing = "0.1"
 tracing-appender = "0.2"
 tracing-subscriber = "0.3"
+uuid = { version = "1", features = ["v4"] }
 vt100 = "0.15"
 which = "7"
 zip = { version = "2", default-features = false, features = ["deflate"] }

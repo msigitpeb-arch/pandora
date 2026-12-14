@@ -125,14 +125,21 @@ fn resolve_open_in(
     match mode.as_str() {
         "terminal" => Ok(mode),
         "chat" => {
-            let supports = state
-                .registry
-                .get(agent)
-                .is_some_and(|spec| spec.structured.is_some());
-            if !supports {
-                return Err(CoreError::Invalid(format!(
-                    "agent '{agent}' does not support chat mode"
-                )));
+            let spec = state.registry.get(agent).ok_or_else(|| {
+                CoreError::Invalid(format!("agent '{agent}' does not support chat mode"))
+            })?;
+            let structured = spec.structured.as_ref().ok_or_else(|| {
+                CoreError::Invalid(format!("agent '{agent}' does not support chat mode"))
+            })?;
+            if structured.protocol == crate::agents::spec::Protocol::ClaudeStream {
+                let ack = state
+                    .store
+                    .get_setting(&format!("agent.structured_ack.{agent}"))?;
+                if ack != Some(serde_json::Value::Bool(true)) {
+                    return Err(CoreError::Invalid(
+                        "Chat terstruktur Claude belum diaktifkan di halaman Agent".into(),
+                    ));
+                }
             }
             Ok(mode)
         }

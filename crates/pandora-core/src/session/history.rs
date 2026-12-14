@@ -24,29 +24,27 @@ pub(super) async fn load_session_history(
         .store
         .get_orchestrator(orch_id)?
         .ok_or_else(|| CoreError::Invalid(format!("no such orchestrator: {orch_id}")))?;
-    let spec_efforts = mgr
-        .registry
-        .get(&orch.agent)
-        .and_then(|s| s.effort.as_ref())
-        .map(|e| e.values.clone())
-        .unwrap_or_default();
+    let (spec_models, spec_efforts) = spec_defaults(mgr, &orch.agent);
     let saved_model = read_setting_str(&mgr.store, &format!("orch.{orch_id}.model"));
     let saved_effort = read_setting_str(&mgr.store, &format!("orch.{orch_id}.effort"));
     if let Some(session) = mgr.sessions.lock().await.get(&orch_id).cloned() {
         let items = session.buffer.lock().await.items();
         let state = *session.state.lock().await;
         let caps = session.caps.lock().await.clone();
-        let effort_values = if caps.effort_values.is_empty() {
-            spec_efforts
-        } else {
-            caps.effort_values
-        };
         return Ok(SessionHistory {
             items,
             state,
-            models: caps.models,
+            models: if caps.models.is_empty() {
+                spec_models
+            } else {
+                caps.models
+            },
             current_model: caps.current_model.or(saved_model),
-            effort_values,
+            effort_values: if caps.effort_values.is_empty() {
+                spec_efforts
+            } else {
+                caps.effort_values
+            },
             current_effort: caps.current_effort.or(saved_effort),
         });
     }
@@ -54,11 +52,32 @@ pub(super) async fn load_session_history(
     Ok(SessionHistory {
         items,
         state: SessionState::Idle,
-        models: Vec::new(),
+        models: spec_models,
         current_model: saved_model,
         effort_values: spec_efforts,
         current_effort: saved_effort,
     })
+}
+
+fn spec_defaults(mgr: &SessionManager, agent: &str) -> (Vec<ModelOption>, Vec<String>) {
+    let spec = mgr.registry.get(agent);
+    let efforts = spec
+        .and_then(|s| s.effort.as_ref())
+        .map(|e| e.values.clone())
+        .unwrap_or_default();
+    let models = spec
+        .and_then(|s| s.structured.as_ref())
+        .map(|st| {
+            st.models
+                .iter()
+                .map(|m| ModelOption {
+                    id: m.id.clone(),
+                    name: m.name.clone(),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    (models, efforts)
 }
 
 pub(super) fn read_setting_str(store: &Store, key: &str) -> Option<String> {

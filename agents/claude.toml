@@ -22,6 +22,23 @@ args = ["--dangerously-skip-permissions"]
 last = ["--continue"]
 by_id = ["--resume", "{id}"]
 
+[structured]
+protocol = "claude_stream"
+args = [
+    "--output-format", "stream-json",
+    "--input-format", "stream-json",
+    "--verbose",
+    "--include-partial-messages",
+    "--permission-prompt-tool=stdio",
+    "--setting-sources=user,project,local",
+]
+models = [
+    { id = "default", name = "Default" },
+    { id = "opus", name = "Opus" },
+    { id = "sonnet", name = "Sonnet" },
+    { id = "haiku", name = "Haiku" },
+]
+
 [skills]
 user_dir = "~/.claude/skills"
 project_dir = ".claude/skills"

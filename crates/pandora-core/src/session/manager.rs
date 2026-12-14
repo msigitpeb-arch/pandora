@@ -10,8 +10,9 @@ use tokio::task::JoinHandle;
 
 use super::acp::AcpAdapter;
 use super::adapter::{AdapterEvent, ProtocolAdapter, SessionCapabilities};
+use super::claude::ClaudeStreamAdapter;
 pub use super::history::SessionHistory;
-use super::history::{load_items_from_db, load_session_history};
+use super::history::{load_items_from_db, load_session_history, read_setting_str};
 use super::item::SessionState;
 use super::lifecycle::stop_session_handles;
 use super::turn::{emit_state, TurnBuffer};
@@ -80,10 +81,34 @@ impl SessionManager {
     {
         let orch = self.require_chat_orch(orch_id)?;
         let session = self.get_or_create_session(orch_id).await?;
-        let cwd = PathBuf::from(orch.worktree_path.as_deref().unwrap_or("."));
-        let (acp, info, event_rx) =
-            AcpAdapter::connect(reader, writer, &cwd, orch.agent_session_id.as_deref()).await?;
-        self.finish_connect(&session, ProtocolAdapter::Acp(acp), info, event_rx, None)
+        let spec = self
+            .registry
+            .get(&orch.agent)
+            .ok_or_else(|| CoreError::Invalid(format!("unknown agent: {}", orch.agent)))?;
+        let protocol = spec.structured.as_ref().map(|s| s.protocol);
+        let (adapter, info, event_rx) = match protocol {
+            Some(Protocol::ClaudeStream) => {
+                let model = read_setting_str(&self.store, &format!("orch.{orch_id}.model"));
+                let effort = read_setting_str(&self.store, &format!("orch.{orch_id}.effort"));
+                let (claude, info, rx) = ClaudeStreamAdapter::connect(
+                    reader,
+                    writer,
+                    spec,
+                    orch.agent_session_id.clone(),
+                    model,
+                    effort,
+                );
+                (ProtocolAdapter::ClaudeStream(claude), info, rx)
+            }
+            _ => {
+                let cwd = PathBuf::from(orch.worktree_path.as_deref().unwrap_or("."));
+                let (acp, info, rx) =
+                    AcpAdapter::connect(reader, writer, &cwd, orch.agent_session_id.as_deref())
+                        .await?;
+                (ProtocolAdapter::Acp(acp), info, rx)
+            }
+        };
+        self.finish_connect(&session, adapter, info, event_rx, None)
             .await;
         Ok(())
     }
@@ -139,7 +164,7 @@ impl SessionManager {
         model: Option<&str>,
         effort: Option<&str>,
     ) -> Result<(), CoreError> {
-        let _ = self.require_chat_orch(orch_id)?;
+        let orch = self.require_chat_orch(orch_id)?;
         if let Some(m) = model {
             self.store
                 .set_setting(&format!("orch.{orch_id}.model"), &json!(m))?;
@@ -151,8 +176,17 @@ impl SessionManager {
         if let Some(session) = self.sessions.lock().await.get(&orch_id).cloned() {
             let adapter = session.adapter.lock().await.clone();
             if let Some(adapter) = adapter {
+                let is_claude = matches!(adapter, ProtocolAdapter::ClaudeStream(_));
                 let updated = adapter.set_model(model, effort).await?;
                 *session.caps.lock().await = updated;
+                let has_child = session.child_task.lock().await.is_some();
+                let is_idle = *session.state.lock().await == SessionState::Idle;
+                if is_claude && effort.is_some() && has_child && is_idle {
+                    let refreshed = self.require_chat_orch(orch.id)?;
+                    stop_session_handles(&session).await;
+                    self.ensure_started(&refreshed, &session).await?;
+                    self.set_state(&session, SessionState::Idle).await;
+                }
             }
         }
         Ok(())
@@ -193,13 +227,11 @@ impl SessionManager {
             .registry
             .get(&orch.agent)
             .ok_or_else(|| CoreError::Invalid(format!("unknown agent: {}", orch.agent)))?;
-        let structured = spec.structured.as_ref().ok_or_else(|| {
-            CoreError::Invalid(format!("agent '{}' does not support chat mode", orch.agent))
-        })?;
-        if structured.protocol == Protocol::ClaudeStream {
-            return Err(CoreError::Invalid(
-                "protocol claude_stream belum didukung".into(),
-            ));
+        if spec.structured.is_none() {
+            return Err(CoreError::Invalid(format!(
+                "agent '{}' does not support chat mode",
+                orch.agent
+            )));
         }
         Ok(orch)
     }
