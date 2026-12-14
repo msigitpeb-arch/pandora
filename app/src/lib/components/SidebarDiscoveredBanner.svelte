@@ -1,13 +1,18 @@
 <script lang="ts">
-  import type { DiscoveredBannerSummary } from '$lib/stores/discoveredWorktreesLogic';
+  import {
+    formatDiscoveredBannerLabel,
+    type DiscoveredBannerSummary,
+    type ShowDiscoveredSetting
+  } from '$lib/stores/discoveredWorktreesLogic';
 
   interface Props {
     summary: DiscoveredBannerSummary;
+    showDiscovered?: ShowDiscoveredSetting;
     onHide: () => void;
     onShow: () => void;
   }
 
-  let { summary, onHide, onShow }: Props = $props();
+  let { summary, showDiscovered = null, onHide, onShow }: Props = $props();
   let expanded = $state(false);
 </script>
 
@@ -19,7 +24,7 @@
       aria-expanded={expanded}
       onclick={() => (expanded = !expanded)}
     >
-      <span class="toggle-text">Menyembunyikan {summary.total} worktree yang ditemukan</span>
+      <span class="toggle-text">{formatDiscoveredBannerLabel(summary.total, showDiscovered)}</span>
       <svg
         width="14"
         height="14"

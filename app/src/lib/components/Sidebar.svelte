@@ -117,6 +117,7 @@
   {#if activeProject && showBanner}
     <SidebarDiscoveredBanner
       {summary}
+      {showDiscovered}
       onHide={() => onSetShowDiscovered(activeProject.id, 'hidden')}
       onShow={() => onSetShowDiscovered(activeProject.id, 'shown')}
     />

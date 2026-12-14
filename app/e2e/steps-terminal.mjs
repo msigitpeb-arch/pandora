@@ -48,7 +48,7 @@ async function stepCreateWorkspace({ page, repoDir, agentId }) {
   await page.locator('#new-ws-proj-name').fill('uji-e2e');
   await dialog.getByRole('tab', { name: 'Nama' }).click();
   await page.locator('#new-ws-title').fill('e2e');
-  await dialog.getByRole('button', { name: 'Pilih agent dan model' }).click();
+  await dialog.getByRole('button', { name: 'Pilih agent dan model', exact: true }).click();
   await selectAgentInDialog(dialog, agentId);
   await setDialogOpenIn(dialog, 'terminal');
   await dialog.locator('button[type="submit"]').click();

@@ -38,20 +38,20 @@ async function stepAddProjectCliAndBanner(ctx) {
   });
   runPandoraCli(ctx, ['project', 'add', repoDir, '--name', 'uji-e2e']);
   const sidebar = page.getByRole('complementary', { name: 'Project dan workspace' });
-  await sidebar.getByRole('button', { name: 'uji-e2e' }).waitFor({
+  await sidebar.getByRole('button', { name: 'uji-e2e', exact: true }).waitFor({
     state: 'visible',
     timeout: 15000
   });
   await sidebar
-    .getByRole('button', { name: /Menyembunyikan \d+ worktree yang ditemukan/ })
+    .getByRole('button', { name: /\d+ worktree disembunyikan/ })
     .waitFor({ state: 'visible', timeout: 15000 });
 }
 
 async function stepShowDiscoveredWorktree({ page }) {
   const sidebar = page.getByRole('complementary', { name: 'Project dan workspace' });
-  await sidebar.getByRole('button', { name: /Menyembunyikan \d+ worktree yang ditemukan/ }).click();
+  await sidebar.getByRole('button', { name: /\d+ worktree disembunyikan/ }).click();
   await sidebar.getByRole('button', { name: 'Tampilkan worktree' }).click();
-  await sidebar.getByRole('button', { name: 'fitur-lain' }).waitFor({
+  await sidebar.getByRole('button', { name: 'fitur-lain', exact: true }).waitFor({
     state: 'visible',
     timeout: 10000
   });
@@ -63,7 +63,7 @@ async function stepCreateChatWorkspace({ page, artifactsDir, agentId }) {
   await dialog.waitFor({ state: 'visible', timeout: 10000 });
   await saveStepShot(page, artifactsDir, '5a', 'dialog-buat-workspace');
 
-  await dialog.getByRole('button', { name: 'Pilih agent dan model' }).click();
+  await dialog.getByRole('button', { name: 'Pilih agent dan model', exact: true }).click();
   const picker = dialog.getByRole('dialog', { name: 'Pilih agent dan model' });
   await picker.waitFor({ state: 'visible', timeout: 5000 });
   await saveStepShot(page, artifactsDir, '5b', 'picker-agent');
@@ -113,7 +113,7 @@ async function stepCheckTabTitle({ page }) {
 }
 
 async function stepComposerModelPicker({ page, artifactsDir }) {
-  await page.getByRole('button', { name: 'Pilih model' }).click();
+  await page.getByRole('button', { name: 'Pilih model', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Pilih agent dan model' });
   await picker.waitFor({ state: 'visible', timeout: 10000 });
   await saveStepShot(page, artifactsDir, '8a', 'picker-model-composer');
@@ -147,7 +147,7 @@ async function stepToolCommandAndExpand({ page, artifactsDir }) {
   await saveStepShot(page, artifactsDir, '9b', 'selesai-perintah');
 
   await doneBtn.click();
-  const toolHead = turn2.getByRole('button', { name: /perintah/ });
+  const toolHead = turn2.getByRole('button', { name: /perintah/ }).first();
   await toolHead.waitFor({ state: 'visible', timeout: 10000 });
   if ((await toolHead.getAttribute('aria-expanded')) !== 'true') {
     await toolHead.click();

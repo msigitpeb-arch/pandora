@@ -48,3 +48,12 @@ export function shouldShowDiscoveredBanner(setting: ShowDiscoveredSetting, total
 export function shouldShowDiscoveredRows(setting: ShowDiscoveredSetting, total: number): boolean {
   return setting === 'shown' && total > 0;
 }
+
+export function formatDiscoveredBannerLabel(
+  total: number,
+  showDiscovered: ShowDiscoveredSetting
+): string {
+  return showDiscovered === 'shown'
+    ? `${total} worktree ditampilkan`
+    : `${total} worktree disembunyikan`;
+}
