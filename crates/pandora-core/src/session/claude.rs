@@ -225,7 +225,15 @@ fn build_initial_caps(
     let effort_values = spec
         .effort
         .as_ref()
-        .map(|e| e.values.clone())
+        .map(|e| {
+            e.values
+                .iter()
+                .map(|v| ModelOption {
+                    id: v.clone(),
+                    name: v.clone(),
+                })
+                .collect()
+        })
         .unwrap_or_default();
     SessionCapabilities {
         models,

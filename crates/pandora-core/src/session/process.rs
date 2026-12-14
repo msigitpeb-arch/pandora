@@ -1,9 +1,9 @@
 use std::path::Path;
 use std::process::Stdio;
 
-use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
+use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 
+use super::stderr::StderrBuffer;
 use crate::agents::spec::Protocol;
 use crate::agents::{build_args, AgentSpec, LaunchOptions, Resume};
 use crate::rpc_agent::{find_binary_core, resolve_agent_bypass};
@@ -17,13 +17,14 @@ pub struct SpawnedProcess {
     pub child: Child,
     pub stdout: ChildStdout,
     pub stdin: ChildStdin,
+    pub stderr: StderrBuffer,
     pub session_id: Option<String>,
 }
 
 pub fn build_structured_args(
     spec: &AgentSpec,
-    model: Option<&str>,
-    effort: Option<&str>,
+    _model: Option<&str>,
+    _effort: Option<&str>,
     bypass: bool,
 ) -> Result<Vec<String>, CoreError> {
     let structured = spec
@@ -36,13 +37,12 @@ pub fn build_structured_args(
         ));
     }
     let mut args = structured.args.clone();
-    let opts = LaunchOptions {
-        model: model.filter(|_| spec.model.is_some()).map(str::to_owned),
-        effort: effort.filter(|_| spec.effort.is_some()).map(str::to_owned),
-        bypass,
-        resume: None,
-    };
-    args.extend(build_args(spec, &opts)?);
+    if bypass {
+        let bypass_spec = spec.bypass.as_ref().ok_or_else(|| {
+            CoreError::Invalid(format!("agent '{}' does not support bypass", spec.id))
+        })?;
+        args.extend(bypass_spec.args.iter().cloned());
+    }
     Ok(args)
 }
 
@@ -95,13 +95,16 @@ pub async fn spawn_structured_process(
         .stdout
         .take()
         .ok_or_else(|| CoreError::Invalid("failed to capture agent stdout".into()))?;
-    if let Some(stderr) = child.stderr.take() {
-        tokio::spawn(drain_stderr(orch_id, stderr));
-    }
+    let stderr = child
+        .stderr
+        .take()
+        .map(|s| StderrBuffer::spawn_drain(orch_id, s))
+        .unwrap_or_default();
     Ok(SpawnedProcess {
         child,
         stdout,
         stdin,
+        stderr,
         session_id,
     })
 }
@@ -137,11 +140,4 @@ fn build_command(bin: &Path, args: &[String], orch_id: i64, cwd: &Path) -> Comma
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
     cmd
-}
-
-async fn drain_stderr(orch_id: i64, stderr: ChildStderr) {
-    let mut lines = BufReader::new(stderr).lines();
-    while let Ok(Some(line)) = lines.next_line().await {
-        tracing::debug!(orchestrator_id = orch_id, stderr = %line, "agent stderr");
-    }
 }

@@ -121,7 +121,10 @@ async fn claude_streaming_replaces_with_final_text_and_ignores_rate_limit_status
     assert_eq!(hist.current_model.as_deref(), Some("claude-sonnet-4-5"));
     assert_eq!(hist.models.len(), 4);
     assert_eq!(
-        hist.effort_values,
+        hist.effort_values
+            .iter()
+            .map(|e| e.id.as_str())
+            .collect::<Vec<_>>(),
         vec!["low", "medium", "high", "xhigh", "max"]
     );
     let agent_items: Vec<_> = hist

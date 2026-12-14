@@ -7,12 +7,14 @@ use tokio::sync::{broadcast, mpsc};
 use tokio::task::JoinHandle;
 
 use super::acp::AcpAdapter;
+use super::acp_config::apply_saved_acp_options;
 use super::adapter::{AdapterEvent, ProtocolAdapter, StartInfo};
 use super::claude::ClaudeStreamAdapter;
 use super::history::read_setting_str;
 use super::item::SessionState;
 use super::manager::{OrchestratorSession, SessionManager};
 use super::process::spawn_structured_process;
+use super::stderr::{truncate_chars, StderrBuffer};
 use super::turn::emit_state;
 use crate::agents::spec::Protocol;
 use crate::store::orchestrator::Orchestrator;
@@ -58,7 +60,7 @@ impl SessionManager {
             .ok_or_else(|| CoreError::Invalid("orchestrator has no worktree".into()))?;
         let model = read_setting_str(&self.store, &format!("orch.{}.model", orch.id));
         let effort = read_setting_str(&self.store, &format!("orch.{}.effort", orch.id));
-        let proc = spawn_structured_process(
+        let mut proc = spawn_structured_process(
             &self.store,
             spec,
             orch.id,
@@ -68,6 +70,7 @@ impl SessionManager {
             orch.agent_session_id.as_deref(),
         )
         .await?;
+        *session.stderr.lock().await = Some(proc.stderr.clone());
         let protocol = spec.structured.as_ref().map(|s| s.protocol);
         let (adapter, info, event_rx) = match protocol {
             Some(Protocol::ClaudeStream) => {
@@ -82,17 +85,26 @@ impl SessionManager {
                 (ProtocolAdapter::ClaudeStream(claude), info, rx)
             }
             _ => {
-                let (acp, info, rx) = AcpAdapter::connect(
+                let res = connect_acp_with_config(
+                    &self.store,
+                    orch.id,
                     proc.stdout,
                     proc.stdin,
                     &cwd,
                     orch.agent_session_id.as_deref(),
                 )
-                .await?;
-                (ProtocolAdapter::Acp(acp), info, rx)
+                .await;
+                match res {
+                    Ok((acp, info, rx)) => (ProtocolAdapter::Acp(acp), info, rx),
+                    Err(err) => {
+                        log_connect_failure(&mut proc.child, &proc.stderr, orch.id, &err).await;
+                        return Err(err);
+                    }
+                }
             }
         };
-        let (merged_rx, child_handle) = monitor_child_exit(proc.child, event_rx);
+        let (merged_rx, child_handle) =
+            monitor_child_exit(proc.child, event_rx, orch.id, proc.stderr);
         self.finish_connect(session, adapter, info, merged_rx, Some(child_handle))
             .await;
         Ok(())
@@ -162,11 +174,23 @@ impl SessionManager {
 fn monitor_child_exit(
     mut child: tokio::process::Child,
     event_rx: mpsc::Receiver<AdapterEvent>,
+    orch_id: i64,
+    stderr: StderrBuffer,
 ) -> (mpsc::Receiver<AdapterEvent>, JoinHandle<()>) {
     let (merged_tx, merged_rx) = mpsc::channel(256);
     forward_events(event_rx, merged_tx.clone());
     let child_handle = tokio::spawn(async move {
         let code = child.wait().await.ok().and_then(|s| s.code());
+        if code != Some(0) {
+            tokio::task::yield_now().await;
+            let tail = stderr.last_lines(3);
+            tracing::warn!(
+                orchestrator_id = orch_id,
+                exit_code = ?code,
+                stderr = %tail.join(" | "),
+                "agent process exited with non-zero status"
+            );
+        }
         let _ = merged_tx.send(AdapterEvent::Exited { code }).await;
     });
     (merged_rx, child_handle)
@@ -192,14 +216,11 @@ async fn run_event_loop(
         if let AdapterEvent::InitModel { model } = &ev {
             session.caps.lock().await.current_model = Some(model.clone());
         }
-        let is_err = matches!(ev, AdapterEvent::Error { .. });
+        let Some(ev) = prepare_event(&session, &store, &events, ev).await else {
+            continue;
+        };
         let next_state = session.buffer.lock().await.apply_event(&store, &events, ev);
-        let resolved = next_state.or(if is_err {
-            Some(SessionState::Idle)
-        } else {
-            None
-        });
-        if let Some(next) = resolved {
+        if let Some(next) = next_state {
             let mut st = session.state.lock().await;
             if *st != SessionState::Exited || next == SessionState::Exited {
                 *st = next;
@@ -210,6 +231,77 @@ async fn run_event_loop(
             }
         }
     }
+}
+
+async fn prepare_event(
+    session: &OrchestratorSession,
+    store: &Store,
+    events: &broadcast::Sender<Event>,
+    ev: AdapterEvent,
+) -> Option<AdapterEvent> {
+    let stderr = session.stderr.lock().await.clone();
+    match ev {
+        AdapterEvent::Error { message } => {
+            let exited = *session.state.lock().await == SessionState::Exited;
+            let active = session.buffer.lock().await.is_turn_active();
+            if exited && !active {
+                return None;
+            }
+            let msg = format_with_stderr(stderr.as_ref(), &message);
+            Some(AdapterEvent::Error { message: msg })
+        }
+        AdapterEvent::Exited { code } => {
+            let mut buf = session.buffer.lock().await;
+            if buf.is_turn_active() {
+                let base = match code {
+                    Some(c) => format!("agent exited with code {c}"),
+                    None => "agent exited unexpectedly".into(),
+                };
+                let msg = format_with_stderr(stderr.as_ref(), &base);
+                buf.fail_turn(store, events, msg);
+            }
+            Some(AdapterEvent::Exited { code })
+        }
+        other => Some(other),
+    }
+}
+
+fn format_with_stderr(stderr: Option<&StderrBuffer>, summary: &str) -> String {
+    match stderr {
+        Some(buf) => buf.format_error(summary),
+        None => truncate_chars(summary, 500),
+    }
+}
+
+async fn connect_acp_with_config(
+    store: &Store,
+    orch_id: i64,
+    stdout: tokio::process::ChildStdout,
+    stdin: tokio::process::ChildStdin,
+    cwd: &std::path::Path,
+    saved_session_id: Option<&str>,
+) -> Result<(AcpAdapter, StartInfo, mpsc::Receiver<AdapterEvent>), CoreError> {
+    let (acp, mut info, rx) = AcpAdapter::connect(stdout, stdin, cwd, saved_session_id).await?;
+    apply_saved_acp_options(store, orch_id, &acp, &mut info.capabilities).await?;
+    Ok((acp, info, rx))
+}
+
+async fn log_connect_failure(
+    child: &mut tokio::process::Child,
+    stderr: &StderrBuffer,
+    orch_id: i64,
+    err: &CoreError,
+) {
+    tokio::task::yield_now().await;
+    let exit_code = child.try_wait().ok().flatten().and_then(|s| s.code());
+    let tail = stderr.last_lines(3);
+    tracing::warn!(
+        orchestrator_id = orch_id,
+        exit_code = ?exit_code,
+        stderr = %tail.join(" | "),
+        error = %err,
+        "acp agent failed before ready"
+    );
 }
 
 pub(super) async fn stop_session_handles(session: &OrchestratorSession) {
