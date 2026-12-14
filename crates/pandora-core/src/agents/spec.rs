@@ -20,10 +20,19 @@ pub enum Protocol {
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
+pub struct StructuredModelSpec {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct StructuredSpec {
     pub protocol: Protocol,
     #[serde(default)]
     pub args: Vec<String>,
+    #[serde(default)]
+    pub models: Vec<StructuredModelSpec>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]

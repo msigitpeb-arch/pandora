@@ -1,4 +1,11 @@
+use pandora_proto::Event;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
+use tokio::sync::broadcast;
+
+use crate::events::topics;
+use crate::store::Store;
+use crate::CoreError;
 
 pub const MAX_TOOL_DETAIL_CHARS: usize = 4000;
 
@@ -132,4 +139,33 @@ pub fn truncate_detail(s: &str) -> String {
     } else {
         s.to_owned()
     }
+}
+
+pub(crate) fn persist_item(
+    store: &Store,
+    orch_id: i64,
+    item: &SessionItem,
+) -> Result<(), CoreError> {
+    let val = serde_json::to_value(item).map_err(|e| CoreError::Store(e.to_string()))?;
+    store.upsert_chat_item(
+        orch_id,
+        &item.item_id,
+        item.seq,
+        item.kind.kind_name(),
+        &val,
+    )
+}
+
+pub(crate) fn emit_item(events: &broadcast::Sender<Event>, orch_id: i64, item: &SessionItem) {
+    let _ = events.send(Event::new(
+        topics::SESSION_ITEM,
+        json!({ "orchestrator_id": orch_id, "item": item }),
+    ));
+}
+
+pub(crate) fn emit_state(events: &broadcast::Sender<Event>, orch_id: i64, state: SessionState) {
+    let _ = events.send(Event::new(
+        topics::SESSION_STATE,
+        json!({ "orchestrator_id": orch_id, "state": state }),
+    ));
 }
