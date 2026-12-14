@@ -55,9 +55,9 @@
   <p class="no-proj">Belum ada project terdaftar.</p>
 {/if}
 
-<button type="button" class="new-orch-btn" disabled={!activeProject} onclick={onOpenNewOrch}>
+<button type="button" class="new-orch-btn" onclick={onOpenNewOrch}>
   <span class="plus" aria-hidden="true">+</span>
-  <span>Orchestrator baru</span>
+  <span>Workspace baru</span>
 </button>
 
 <style>

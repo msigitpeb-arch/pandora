@@ -25,8 +25,7 @@
   function openPrimaryWorkspace() {
     const target = coreStore.activeOrch ?? coreStore.model.orchestrators[0] ?? null;
     if (target) coreStore.openOrchestrator(target.id);
-    else if (coreStore.activeProject) onOpenNewOrch();
-    else onOpenAddProject();
+    else onOpenNewOrch();
   }
 
   function openWorkspaceRow(row: ActiveWorkspaceRow) {

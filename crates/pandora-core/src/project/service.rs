@@ -19,6 +19,12 @@ pub struct ProjectInfo {
     pub dirty: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProjectBranches {
+    pub branches: Vec<String>,
+    pub current: String,
+}
+
 pub struct ProjectService<'a> {
     store: &'a Store,
     data_dir: &'a Path,
@@ -95,6 +101,14 @@ impl<'a> ProjectService<'a> {
         }
         self.store.delete_project(id)?;
         Ok(())
+    }
+
+    pub fn list_branches(&self, project_id: i64) -> Result<ProjectBranches, CoreError> {
+        let project = self.require_project(project_id)?;
+        let root = Path::new(&project.path);
+        let branches = repo::list_branches(root)?;
+        let current = repo::current_branch(root)?;
+        Ok(ProjectBranches { branches, current })
     }
 
     pub fn create_orchestrator(

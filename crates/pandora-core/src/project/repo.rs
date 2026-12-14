@@ -19,6 +19,19 @@ pub fn current_branch(root: &Path) -> Result<String, CoreError> {
     git(root, &["rev-parse", "--abbrev-ref", "HEAD"])
 }
 
+pub fn list_branches(root: &Path) -> Result<Vec<String>, CoreError> {
+    let out = git(
+        root,
+        &["for-each-ref", "--format=%(refname:short)", "refs/heads"],
+    )?;
+    Ok(out
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(str::to_owned)
+        .collect())
+}
+
 pub fn is_dirty(root: &Path) -> Result<bool, CoreError> {
     Ok(!git(root, &["status", "--porcelain"])?.is_empty())
 }
@@ -206,5 +219,14 @@ mod tests {
         assert!(validate_base_ref(&repo.0, "a b").is_err());
         assert!(validate_base_ref(&repo.0, "").is_err());
         assert!(validate_base_ref(&repo.0, "does-not-exist").is_err());
+    }
+
+    #[test]
+    fn list_branches_returns_local_branches() {
+        let repo = TempRepo::new();
+        run_git(&repo.0, &["branch", "fitur-a"]);
+        let branches = list_branches(&repo.0).unwrap();
+        assert!(branches.contains(&"main".to_owned()));
+        assert!(branches.contains(&"fitur-a".to_owned()));
     }
 }

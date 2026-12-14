@@ -1,5 +1,8 @@
 <script lang="ts">
+  import ProjectPicker from '$lib/components/ProjectPicker.svelte';
+  import { fetchBranchOptions } from '$lib/stores/coreActions';
   import type { AgentInfo, Orchestrator, ProjectInfo } from '$lib/stores/coreLogic';
+  import { loadLastAgentSetting, saveLastAgentSetting } from '$lib/stores/corePrefs';
   import {
     AGENT_DISPLAY_NAMES,
     nextOrchNumber,
@@ -9,37 +12,81 @@
   interface Props {
     open: boolean;
     project: ProjectInfo | null;
+    projects: ProjectInfo[];
     orchestrators: Orchestrator[];
     agents: AgentInfo[];
     onClose: () => void;
-    onCreate: (projectId: number, agent: string, title: string) => Promise<unknown>;
+    onAddProject: (path: string, name?: string) => Promise<ProjectInfo>;
+    onCreate: (projectId: number, agent: string, title: string, base?: string) => Promise<unknown>;
   }
 
-  let { open, project, orchestrators, agents, onClose, onCreate }: Props = $props();
+  let { open, project, projects, orchestrators, agents, onClose, onAddProject, onCreate }: Props =
+    $props();
   let dialogEl: HTMLDialogElement | undefined = $state();
+  let selectedProjectValue = $state('__new__');
+  let newPath = $state('');
+  let newName = $state('');
+  let branches = $state<string[]>([]);
+  let selectedBranch = $state('');
+  let loadingBranches = $state(false);
   let title = $state('');
   let selectedAgent = $state('claude');
   let busy = $state(false);
   let error = $state('');
+  let hasFailed = $state(false);
 
+  const isNewProject = $derived(selectedProjectValue === '__new__');
   const agentOptions = $derived(
     agents.length > 0
       ? agents.map((a) => ({ id: a.id, label: a.name }))
       : Object.entries(AGENT_DISPLAY_NAMES).map(([id, label]) => ({ id, label }))
   );
-
   const branchPreview = $derived(
-    project
-      ? `${slugifyBranchPreview(title, nextOrchNumber(orchestrators, project.id))} dari ${project.branch}`
-      : '-'
+    slugifyBranchPreview(
+      title,
+      isNewProject ? 1 : nextOrchNumber(orchestrators, Number(selectedProjectValue))
+    )
   );
+  const submitDisabled = $derived(busy || !title.trim() || (isNewProject && !newPath.trim()));
+
+  async function loadBranchesFor(val: string) {
+    if (val === '__new__') {
+      branches = [];
+      selectedBranch = '';
+      return;
+    }
+    const id = Number(val);
+    const fallback = projects.find((p) => p.id === id)?.branch ?? 'main';
+    loadingBranches = true;
+    const res = await fetchBranchOptions(id, fallback);
+    branches = res.branches;
+    selectedBranch = res.current;
+    loadingBranches = false;
+  }
+
+  async function initDialogState() {
+    title = '';
+    newPath = '';
+    newName = '';
+    error = '';
+    hasFailed = false;
+    selectedProjectValue = project
+      ? String(project.id)
+      : projects[0]
+        ? String(projects[0].id)
+        : '__new__';
+    void loadBranchesFor(selectedProjectValue);
+    const saved = await loadLastAgentSetting();
+    if (saved && agentOptions.some((a) => a.id === saved)) selectedAgent = saved;
+    else if (!agentOptions.some((a) => a.id === selectedAgent)) {
+      selectedAgent = agentOptions[0]?.id ?? 'claude';
+    }
+  }
 
   $effect(() => {
     if (!dialogEl) return;
     if (open && !dialogEl.open) {
-      title = '';
-      selectedAgent = 'claude';
-      error = '';
+      void initDialogState();
       dialogEl.showModal();
     } else if (!open && dialogEl.open) {
       dialogEl.close();
@@ -49,25 +96,31 @@
   function onBackdrop(e: MouseEvent) {
     if (e.target !== dialogEl || !dialogEl) return;
     const r = dialogEl.getBoundingClientRect();
-    if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) {
+    if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right)
       onClose();
-    }
   }
 
-  async function submit(e: SubmitEvent) {
-    e.preventDefault();
-    if (!project) return;
-    const clean = title.trim();
-    if (!clean) {
-      error = 'Judul orchestrator wajib diisi.';
-      return;
-    }
+  async function runSubmit() {
+    const cleanTitle = title.trim();
+    if (!cleanTitle || (isNewProject && !newPath.trim())) return;
     busy = true;
     error = '';
     try {
-      await onCreate(project.id, selectedAgent, clean);
+      let targetProjectId: number;
+      let baseBranch: string | undefined = selectedBranch || undefined;
+      if (isNewProject) {
+        const added = await onAddProject(newPath.trim(), newName.trim() || undefined);
+        selectedProjectValue = String(added.id);
+        targetProjectId = added.id;
+        baseBranch = undefined;
+      } else {
+        targetProjectId = Number(selectedProjectValue);
+      }
+      await saveLastAgentSetting(selectedAgent);
+      await onCreate(targetProjectId, selectedAgent, cleanTitle, baseBranch);
       onClose();
     } catch (err) {
+      hasFailed = true;
       error = err instanceof Error ? err.message : String(err);
     } finally {
       busy = false;
@@ -79,107 +132,97 @@
   bind:this={dialogEl}
   class="pandora-modal"
   closedby="any"
-  aria-labelledby="pandora-new-orch-title"
+  aria-labelledby="pandora-new-ws-title"
   onclose={onClose}
   onclick={onBackdrop}
+  onkeydown={(e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !submitDisabled) {
+      e.preventDefault();
+      void runSubmit();
+    }
+  }}
 >
-  <form class="pandora-form" onsubmit={submit}>
+  <form
+    class="pandora-form"
+    onsubmit={(e) => {
+      e.preventDefault();
+      void runSubmit();
+    }}
+  >
     <div class="pandora-modal-head">
-      <h2 id="pandora-new-orch-title">Orchestrator baru di {project?.name ?? 'Project'}</h2>
-      <button type="button" class="pandora-modal-close" aria-label="Tutup dialog" onclick={onClose}>
-        ×
-      </button>
+      <h2 id="pandora-new-ws-title">Workspace baru</h2>
+      <button type="button" class="pandora-modal-close" aria-label="Tutup dialog" onclick={onClose}
+        >×</button
+      >
     </div>
-    <p class="pandora-modal-desc">
-      Tiap orchestrator dapat worktree dan branch sendiri, jadi tidak saling menimpa file.
-      Worker-nya ikut bekerja di worktree itu. Merge ke main tetap keputusanmu.
-    </p>
-
+    <ProjectPicker
+      {projects}
+      {selectedProjectValue}
+      {newPath}
+      {newName}
+      {branches}
+      {selectedBranch}
+      {loadingBranches}
+      onSelectProject={(val) => {
+        selectedProjectValue = val;
+        void loadBranchesFor(val);
+      }}
+      onChangeNewPath={(val) => (newPath = val)}
+      onChangeNewName={(val) => (newName = val)}
+      onSelectBranch={(val) => (selectedBranch = val)}
+    />
     <div class="pandora-field">
-      <label for="new-orch-title">Judul fitur</label>
+      <label for="new-ws-title">Nama</label>
       <input
-        id="new-orch-title"
+        id="new-ws-title"
         bind:value={title}
         placeholder="Mis. Fitur scraping"
         autocomplete="off"
       />
     </div>
-
     <div class="pandora-field">
-      <span class="pandora-label">Agent</span>
-      <div class="pills" role="group" aria-label="Pilih agent">
-        {#each agentOptions as opt (opt.id)}
-          <button
-            type="button"
-            class="pill"
-            class:selected={selectedAgent === opt.id}
-            aria-pressed={selectedAgent === opt.id}
-            onclick={() => (selectedAgent = opt.id)}
-          >
-            {opt.label}
-          </button>
-        {/each}
-      </div>
+      <label for="new-ws-agent">Agent</label>
+      <select id="new-ws-agent" bind:value={selectedAgent}>
+        {#each agentOptions as opt (opt.id)}<option value={opt.id}>{opt.label}</option>{/each}
+      </select>
     </div>
-
-    <div class="meta-row border-top">
-      <span class="meta-key">Worktree</span>
-      <span class="meta-mono">{branchPreview}</span>
-    </div>
-    <div class="meta-row">
-      <span class="meta-key">Login</span>
-      <span>Dikelola CLI</span>
-    </div>
-
-    {#if error}
-      <p class="pandora-err" role="alert">{error}</p>
-    {/if}
-
+    <details class="advanced">
+      <summary>Advanced</summary>
+      <p class="adv-preview">Branch baru: <span class="meta-mono">{branchPreview}</span></p>
+    </details>
+    {#if error}<p class="pandora-err" role="alert">{error}</p>{/if}
     <div class="pandora-modal-actions">
       <button type="button" class="pandora-btn-sec" onclick={onClose}>Batal</button>
-      <button type="submit" class="pandora-btn-pri" disabled={busy || !project}>
-        {busy ? 'Membuat...' : 'Buat orchestrator'}
+      <button type="submit" class="pandora-btn-pri" disabled={submitDisabled}>
+        {busy ? 'Membuat…' : hasFailed ? 'Coba lagi' : 'Buat workspace'}
       </button>
     </div>
   </form>
 </dialog>
 
 <style>
-  .pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .pill {
-    height: 30px;
-    padding: 0 12px;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-pill);
-    background: transparent;
-    color: var(--muted);
-    font-size: 12.5px;
-    font-family: inherit;
-  }
-  .pill.selected {
-    background: var(--accent);
-    color: var(--accent-ink);
-    border-color: var(--accent);
-  }
-  .meta-row {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    font-size: 13px;
-  }
-  .meta-row.border-top {
+  .advanced {
     border-top: 1px solid var(--line);
-    padding-top: 12px;
-  }
-  .meta-key {
+    padding-top: 10px;
+    font-size: 13px;
     color: var(--muted);
+  }
+  .advanced summary {
+    cursor: pointer;
+    user-select: none;
+  }
+  .advanced summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    box-shadow: var(--focus-ring);
+    border-radius: 4px;
+  }
+  .adv-preview {
+    margin: 8px 0 0;
   }
   .meta-mono {
     font-family: var(--font-mono);
     font-size: 12.5px;
+    color: var(--text);
   }
 </style>

@@ -31,7 +31,7 @@
     <div class="no-orch">
       {#if canCreateOrch && onOpenNewOrch}
         <button type="button" class="pandora-btn-pri" onclick={onOpenNewOrch}>
-          Orchestrator baru
+          Workspace baru
         </button>
       {:else}
         <p class="hint">Tambah project di sidebar dulu untuk membuat orchestrator.</p>

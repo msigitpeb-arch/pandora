@@ -136,6 +136,10 @@ export function computeWorkerSummary(model: CoreModel): WorkerSummary {
     else if (t.status === 'needs_you') needs += 1;
     else if (t.status === 'review') review += 1;
   }
+  const livePaneIds = new Set(model.panes.filter((p) => p.status === 'running').map((p) => p.id));
+  for (const o of model.orchestrators) {
+    if (o.pane_id != null && livePaneIds.has(o.pane_id)) ongoing += 1;
+  }
   const blockedPanes = Object.values(model.paneStates).filter((s) => s === 'blocked').length;
   needs = Math.max(needs, blockedPanes);
   return {
