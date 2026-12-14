@@ -121,4 +121,11 @@
   .send-btn:hover:not(:disabled) {
     background: var(--accent-hover);
   }
+  .tool-btn:disabled,
+  .agent-btn:disabled,
+  .model-btn:disabled,
+  .send-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
 </style>
