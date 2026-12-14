@@ -38,6 +38,24 @@ export function resolveInitialAgent(
   return validIds[0] ?? 'claude';
 }
 
+export interface SmartSuggestion {
+  kind: 'branch' | 'create';
+  value: string;
+  label: string;
+}
+
+export function buildSmartSuggestions(query: string, branches: string[]): SmartSuggestion[] {
+  const q = query.trim();
+  if (!q) return [];
+  const lower = q.toLowerCase();
+  const matched: SmartSuggestion[] = branches
+    .filter((b) => b.toLowerCase().includes(lower))
+    .slice(0, 6)
+    .map((b) => ({ kind: 'branch', value: b, label: b }));
+  matched.push({ kind: 'create', value: q, label: `Buat branch baru ${q}` });
+  return matched;
+}
+
 export interface SubmitNewOrchInput {
   isNewProject: boolean;
   newPath: string;
@@ -46,6 +64,7 @@ export interface SubmitNewOrchInput {
   selectedBranch: string;
   selectedAgent: string;
   effectiveTitle: string;
+  titleAuto?: boolean;
   openIn: 'chat' | 'terminal';
   model: string;
   effort: string;
@@ -76,11 +95,13 @@ export async function submitNewOrch(
     targetProjectId = Number(input.selectedProjectValue);
   }
   await deps.saveLastAgent(input.selectedAgent);
-  await deps.onCreate(targetProjectId, input.selectedAgent, input.effectiveTitle, {
+  const createOpts: CreateOrchOptions = {
     base: baseBranch,
     openIn: input.openIn,
     model: input.model || undefined,
     effort: input.effort || undefined
-  });
+  };
+  if (input.titleAuto) createOpts.titleAuto = true;
+  await deps.onCreate(targetProjectId, input.selectedAgent, input.effectiveTitle, createOpts);
   return targetProjectId;
 }

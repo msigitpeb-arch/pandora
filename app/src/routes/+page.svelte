@@ -11,6 +11,7 @@
   import SidebarMini from '$lib/components/SidebarMini.svelte';
   import SkillsView from '$lib/components/SkillsView.svelte';
   import StatusBar from '$lib/components/StatusBar.svelte';
+  import Toast from '$lib/components/Toast.svelte';
   import WorkflowView from '$lib/components/WorkflowView.svelte';
   import WorkspaceMain from '$lib/components/WorkspaceMain.svelte';
   import { chatStore } from '$lib/stores/chat.svelte';
@@ -21,9 +22,16 @@
   import { buildSidebarRows, type SidebarRow } from '$lib/stores/sidebarLogic';
 
   let newOrchOpen = $state(false);
+  let newOrchBranch = $state<string | null>(null);
   let addProjectOpen = $state(false);
   let paletteOpen = $state(false);
   let rightTab = $state<'files' | 'changes' | 'tasks'>('files');
+
+  function openNewOrchDialog(projectId?: number, baseBranch?: string) {
+    if (projectId != null) coreStore.selectProject(projectId);
+    newOrchBranch = baseBranch ?? null;
+    newOrchOpen = true;
+  }
 
   const activeMeta = $derived(PAGE_META[coreStore.page]);
   const workPage = $derived(
@@ -64,7 +72,7 @@
     chatStore.init();
     sessionStore.init();
     const onKey = (e: KeyboardEvent) =>
-      handleGlobalKeydown(e, handleSearchTrigger, () => (newOrchOpen = true));
+      handleGlobalKeydown(e, handleSearchTrigger, () => openNewOrchDialog());
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
@@ -89,7 +97,7 @@
         canCreateOrch={true}
         onExpand={() => coreStore.toggleSidebar()}
         onOpenSearch={handleSearchTrigger}
-        onOpenNewOrch={() => (newOrchOpen = true)}
+        onOpenNewOrch={() => openNewOrchDialog()}
         onOpenRow={handleOpenRow}
       />
     {:else if showSidebar}
@@ -97,25 +105,30 @@
         projects={coreStore.model.projects}
         activeProject={coreStore.activeProject}
         rows={sidebarRows.full}
+        discoveredGroups={coreStore.activeProject
+          ? (coreStore.discoveredByProject[coreStore.activeProject.id] ?? [])
+          : []}
+        showDiscovered={coreStore.activeProject
+          ? (coreStore.showDiscoveredByProject[coreStore.activeProject.id] ?? null)
+          : null}
         onCollapse={() => coreStore.toggleSidebar()}
         onOpenSearch={handleSearchTrigger}
         onOpenAddProject={() => (addProjectOpen = true)}
         onSelectProject={(id) => coreStore.selectProject(id)}
-        onOpenNewOrch={() => (newOrchOpen = true)}
+        onOpenNewOrch={openNewOrchDialog}
         onToggleFold={(id) => coreStore.toggleFoldOrch(id)}
         onOpenRow={handleOpenRow}
+        onSetShowDiscovered={(id, val) => void coreStore.setShowDiscovered(id, val)}
+        onRemoveProject={(id) => void coreStore.removeProject(id)}
       />
     {/if}
 
     <main class="center" aria-label={activeMeta.title}>
       {#if workPage}
-        <WorkspaceMain
-          onOpenNewOrch={() => (newOrchOpen = true)}
-          onOpenDiff={() => (rightTab = 'changes')}
-        />
+        <WorkspaceMain onOpenNewOrch={() => openNewOrchDialog()} />
       {:else if coreStore.page === 'home'}
         <HomeView
-          onOpenNewOrch={() => (newOrchOpen = true)}
+          onOpenNewOrch={() => openNewOrchDialog()}
           onOpenAddProject={() => (addProjectOpen = true)}
         />
       {:else if coreStore.page === 'flow'}
@@ -166,12 +179,18 @@
 
   <ShellDialogs
     {newOrchOpen}
+    {newOrchBranch}
     {addProjectOpen}
     {paletteOpen}
-    onCloseNewOrch={() => (newOrchOpen = false)}
+    onCloseNewOrch={() => {
+      newOrchOpen = false;
+      newOrchBranch = null;
+    }}
     onCloseAddProject={() => (addProjectOpen = false)}
     onClosePalette={() => (paletteOpen = false)}
   />
+
+  <Toast />
 </div>
 
 <style>

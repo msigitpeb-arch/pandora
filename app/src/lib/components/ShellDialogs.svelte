@@ -6,6 +6,7 @@
 
   interface Props {
     newOrchOpen: boolean;
+    newOrchBranch?: string | null;
     addProjectOpen: boolean;
     paletteOpen: boolean;
     onCloseNewOrch: () => void;
@@ -15,6 +16,7 @@
 
   let {
     newOrchOpen,
+    newOrchBranch = null,
     addProjectOpen,
     paletteOpen,
     onCloseNewOrch,
@@ -29,7 +31,12 @@
   projects={coreStore.model.projects}
   orchestrators={coreStore.model.orchestrators}
   agents={coreStore.model.agents}
+  initialBranch={newOrchBranch}
   onClose={onCloseNewOrch}
+  onOpenAgentsPage={() => {
+    onCloseNewOrch();
+    coreStore.setPage('agents');
+  }}
   onAddProject={(path, name) => coreStore.addProject(path, name)}
   onCreate={(projectId, agent, title, opts) =>
     coreStore.createOrchestrator(projectId, agent, title, opts)}

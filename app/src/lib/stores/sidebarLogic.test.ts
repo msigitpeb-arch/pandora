@@ -73,4 +73,31 @@ describe('sidebarLogic', () => {
     expect(shut.mini).toHaveLength(1);
     expect(nextOrchNumber(model.orchestrators, 10)).toBe(2);
   });
+
+  it('uses orchestrator title, detects main branch, and marks working state', () => {
+    const model = createInitialCoreModel();
+    model.orchestrators = [
+      {
+        id: 2,
+        project_id: 10,
+        number: 2,
+        slug: 'old-slug',
+        title: 'Perbaiki login OAuth',
+        agent: 'claude',
+        open_in: 'chat',
+        worktree_path: '/tmp/wt2',
+        branch: 'main',
+        pane_id: null,
+        created_at: 1000
+      }
+    ];
+
+    const res = buildSidebarRows(model, 10, {}, { page: 'chat', orchId: 2, workerId: null }, 1300, {
+      2: 'working'
+    });
+    expect(res.full).toHaveLength(1);
+    expect(res.full[0].title).toBe('Perbaiki login OAuth');
+    expect(res.full[0].isMain).toBe(true);
+    expect(res.full[0].working).toBe(true);
+  });
 });

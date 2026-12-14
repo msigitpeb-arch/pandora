@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentInfo, ProjectInfo } from '$lib/stores/coreLogic';
-import { pickInitialProjectValue, resolveInitialAgent, submitNewOrch } from './newOrchLogic';
+import {
+  buildSmartSuggestions,
+  pickInitialProjectValue,
+  resolveInitialAgent,
+  submitNewOrch
+} from './newOrchLogic';
 
 const proj = (id: number): ProjectInfo => ({
   id,
@@ -95,5 +100,20 @@ describe('newOrchLogic', () => {
       model: undefined,
       effort: 'high'
     });
+  });
+
+  it('builds smart suggestions with matching branches and create-new option', () => {
+    expect(buildSmartSuggestions('   ', ['main', 'fix-login'])).toEqual([]);
+    const res = buildSmartSuggestions('fix-login', [
+      'main',
+      'fix-login-oauth',
+      'feat/ui',
+      'origin/fix-login'
+    ]);
+    expect(res).toEqual([
+      { kind: 'branch', value: 'fix-login-oauth', label: 'fix-login-oauth' },
+      { kind: 'branch', value: 'origin/fix-login', label: 'origin/fix-login' },
+      { kind: 'create', value: 'fix-login', label: 'Buat branch baru fix-login' }
+    ]);
   });
 });

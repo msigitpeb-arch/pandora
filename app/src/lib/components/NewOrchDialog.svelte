@@ -1,7 +1,5 @@
 <script lang="ts">
-  import NewOrchAgentFields from '$lib/components/NewOrchAgentFields.svelte';
-  import NewOrchFooter from '$lib/components/NewOrchFooter.svelte';
-  import ProjectPicker from '$lib/components/ProjectPicker.svelte';
+  import NewOrchFormBody from '$lib/components/NewOrchFormBody.svelte';
   import type { CreateOrchOptions } from '$lib/stores/coreActions';
   import type { AgentInfo, Orchestrator, ProjectInfo } from '$lib/stores/coreLogic';
   import {
@@ -30,7 +28,9 @@
     projects: ProjectInfo[];
     orchestrators: Orchestrator[];
     agents: AgentInfo[];
+    initialBranch?: string | null;
     onClose: () => void;
+    onOpenAgentsPage?: () => void;
     onAddProject: (path: string, name?: string) => Promise<ProjectInfo>;
     onCreate: (
       projectId: number,
@@ -40,8 +40,19 @@
     ) => Promise<unknown>;
   }
 
-  let { open, project, projects, orchestrators, agents, onClose, onAddProject, onCreate }: Props =
-    $props();
+  let {
+    open,
+    project,
+    projects,
+    orchestrators,
+    agents,
+    initialBranch = null,
+    onClose,
+    onOpenAgentsPage,
+    onAddProject,
+    onCreate
+  }: Props = $props();
+
   let dialogEl: HTMLDialogElement | undefined = $state();
   let selectedProjectValue = $state('__new__');
   let newPath = $state('');
@@ -55,6 +66,7 @@
   let openIn = $state<'chat' | 'terminal'>('terminal');
   let model = $state('');
   let effort = $state('');
+  let createMore = $state(false);
   let busy = $state(false);
   let error = $state('');
   let hasFailed = $state(false);
@@ -79,11 +91,12 @@
     );
   }
 
-  async function loadBranchesFor(val: string) {
+  async function loadBranchesFor(val: string, preferredBranch?: string | null) {
     loadingBranches = val !== '__new__';
     const res = await loadProjectBranches(val, projects);
     branches = res.branches;
-    selectedBranch = res.current;
+    selectedBranch =
+      preferredBranch && res.branches.includes(preferredBranch) ? preferredBranch : res.current;
     loadingBranches = false;
   }
 
@@ -95,7 +108,7 @@
     error = '';
     hasFailed = false;
     selectedProjectValue = pickInitialProjectValue(project, projects);
-    void loadBranchesFor(selectedProjectValue);
+    void loadBranchesFor(selectedProjectValue, initialBranch);
     const [defAgent, lastAgent] = await Promise.all([
       loadDefaultAgentSetting(),
       loadLastAgentSetting()
@@ -124,7 +137,7 @@
   }
 
   async function runSubmit() {
-    if (isNewProject && !newPath.trim()) return;
+    if (submitDisabled) return;
     busy = true;
     error = '';
     try {
@@ -136,13 +149,19 @@
         selectedBranch,
         selectedAgent,
         effectiveTitle,
+        titleAuto: !title.trim(),
         openIn,
         model,
         effort
       };
       const deps = { onAddProject, saveLastAgent: saveLastAgentSetting, onCreate };
       selectedProjectValue = String(await submitNewOrch(opts, deps));
-      onClose();
+      if (createMore) {
+        title = '';
+        placeholderName = generateWorkspaceName();
+      } else {
+        onClose();
+      }
     } catch (err) {
       hasFailed = true;
       error = err instanceof Error ? err.message : String(err);
@@ -174,19 +193,34 @@
     }}
   >
     <div class="pandora-modal-head">
-      <h2 id="pandora-new-ws-title">Workspace baru</h2>
-      <button type="button" class="pandora-modal-close" aria-label="Tutup dialog" onclick={onClose}
-        >×</button
-      >
+      <h2 id="pandora-new-ws-title">Buat workspace</h2>
+      <button type="button" class="pandora-modal-close" aria-label="Tutup dialog" onclick={onClose}>
+        ×
+      </button>
     </div>
-    <ProjectPicker
+
+    <NewOrchFormBody
       {projects}
+      {agents}
       {selectedProjectValue}
       {newPath}
       {newName}
       {branches}
       {selectedBranch}
       {loadingBranches}
+      {isNewProject}
+      {title}
+      {placeholderName}
+      {selectedAgent}
+      {openIn}
+      {model}
+      {effort}
+      {branchPreview}
+      {error}
+      {busy}
+      {hasFailed}
+      {submitDisabled}
+      {createMore}
       onSelectProject={(val) => {
         selectedProjectValue = val;
         void loadBranchesFor(val);
@@ -194,22 +228,7 @@
       onChangeNewPath={(val) => (newPath = val)}
       onChangeNewName={(val) => (newName = val)}
       onSelectBranch={(val) => (selectedBranch = val)}
-    />
-    <div class="pandora-field">
-      <label for="new-ws-title">Nama (opsional)</label>
-      <input
-        id="new-ws-title"
-        bind:value={title}
-        placeholder={placeholderName}
-        autocomplete="off"
-      />
-    </div>
-    <NewOrchAgentFields
-      {agents}
-      {selectedAgent}
-      {openIn}
-      {model}
-      {effort}
+      onChangeTitle={(val) => (title = val)}
       onSelectAgent={(id) => {
         selectedAgent = id;
         void syncAgentDefaults(id);
@@ -217,7 +236,9 @@
       onSelectOpenIn={(mode) => (openIn = mode)}
       onSelectModel={(val) => (model = val)}
       onSelectEffort={(val) => (effort = val)}
+      onToggleCreateMore={() => (createMore = !createMore)}
+      {onOpenAgentsPage}
+      {onClose}
     />
-    <NewOrchFooter {branchPreview} {error} {busy} {hasFailed} {submitDisabled} {onClose} />
   </form>
 </dialog>
