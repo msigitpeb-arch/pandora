@@ -5,6 +5,8 @@ import {
   createPendingSwitch,
   filterPickerEntries,
   formatPillParts,
+  fullEffortLabel,
+  normalizeEffortOptions,
   shortEffortLabel
 } from './agentPickerLogic';
 
@@ -109,5 +111,44 @@ describe('agentPickerLogic', () => {
       'agy'
     );
     expect(pill).toEqual({ model: 'Gemini 4 Hydrogen', effort: 'Med' });
+  });
+
+  it('formats full effort labels for dialog and omits none', () => {
+    expect(fullEffortLabel('none')).toBeNull();
+    expect(fullEffortLabel('minimal')).toBe('Minimal');
+    expect(fullEffortLabel('low')).toBe('Low');
+    expect(fullEffortLabel('medium')).toBe('Medium');
+    expect(fullEffortLabel('high')).toBe('High');
+    expect(fullEffortLabel('xhigh')).toBe('Extra high');
+    expect(fullEffortLabel('max')).toBe('Max');
+
+    expect(
+      normalizeEffortOptions([
+        { id: 'none', name: 'None' },
+        { id: 'minimal', name: 'minimal' },
+        { id: 'medium', name: 'Med' },
+        { id: 'xhigh', name: 'XHigh' }
+      ])
+    ).toEqual([
+      { id: 'minimal', name: 'Minimal' },
+      { id: 'medium', name: 'Medium' },
+      { id: 'xhigh', name: 'Extra high' }
+    ]);
+
+    const entries = buildPickerEntries(
+      sampleAgents,
+      'agy',
+      [],
+      [
+        { id: 'none', name: 'None' },
+        { id: 'medium', name: 'Med' },
+        { id: 'xhigh', name: 'Xhigh' }
+      ]
+    );
+    const agy = entries.find((e) => e.id === 'agy');
+    expect(agy?.effortValues).toEqual([
+      { id: 'medium', name: 'Medium' },
+      { id: 'xhigh', name: 'Extra high' }
+    ]);
   });
 });

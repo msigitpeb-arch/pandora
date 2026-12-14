@@ -46,7 +46,9 @@ pub(crate) fn build_agent_chat_info(
     cache: Option<&ModelsCache>,
 ) -> Option<AgentChatInfo> {
     let s = spec.structured.as_ref()?;
-    let models = if !s.models.is_empty() {
+    let models = if let Some(cached) = cache.filter(|c| !c.models.is_empty()) {
+        cached.models.clone()
+    } else {
         s.models
             .iter()
             .map(|m| ModelOption {
@@ -54,8 +56,6 @@ pub(crate) fn build_agent_chat_info(
                 name: m.name.clone(),
             })
             .collect()
-    } else {
-        cache.map(|c| c.models.clone()).unwrap_or_default()
     };
     let effort_values = resolve_effort_values(spec, cache);
     Some(AgentChatInfo {
@@ -90,5 +90,65 @@ fn capitalize_first(s: &str) -> String {
     match chars.next() {
         Some(c) => c.to_uppercase().collect::<String>() + chars.as_str(),
         None => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::agents::spec::{ChatMode, StatusSpec, StructuredModelSpec, StructuredSpec};
+
+    fn sample_spec(static_models: Vec<StructuredModelSpec>) -> AgentSpec {
+        AgentSpec {
+            id: "agy".into(),
+            name: "Antigravity".into(),
+            binary: "agy".into(),
+            version_args: vec![],
+            version_pattern: String::new(),
+            default_args: vec![],
+            verified: true,
+            notes: String::new(),
+            model: None,
+            effort: None,
+            bypass: None,
+            resume: None,
+            skills: None,
+            structured: Some(StructuredSpec {
+                protocol: Protocol::Acp,
+                args: vec!["acp".into()],
+                models: static_models,
+            }),
+            chat: ChatMode::Terminal,
+            status: StatusSpec::default(),
+        }
+    }
+
+    #[test]
+    fn build_agent_chat_info_prefers_cache_then_static() {
+        let spec = sample_spec(vec![StructuredModelSpec {
+            id: "gemini-4-hydrogen".into(),
+            name: "Gemini 4 Hydrogen".into(),
+        }]);
+
+        let without_cache = build_agent_chat_info(&spec, true, None).expect("chat info");
+        assert_eq!(without_cache.models.len(), 1);
+        assert_eq!(without_cache.models[0].id, "gemini-4-hydrogen");
+
+        let empty_cache = ModelsCache::default();
+        let with_empty = build_agent_chat_info(&spec, true, Some(&empty_cache)).expect("chat info");
+        assert_eq!(with_empty.models.len(), 1);
+        assert_eq!(with_empty.models[0].id, "gemini-4-hydrogen");
+
+        let populated_cache = ModelsCache {
+            models: vec![ModelOption {
+                id: "cached-model".into(),
+                name: "Cached Model".into(),
+            }],
+            effort_values: vec![],
+        };
+        let with_cache =
+            build_agent_chat_info(&spec, true, Some(&populated_cache)).expect("chat info");
+        assert_eq!(with_cache.models.len(), 1);
+        assert_eq!(with_cache.models[0].id, "cached-model");
     }
 }

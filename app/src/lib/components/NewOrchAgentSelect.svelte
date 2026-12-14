@@ -1,7 +1,7 @@
 <script lang="ts">
   import AgentModelPicker from '$lib/components/AgentModelPicker.svelte';
   import NewOrchAgentTrigger from '$lib/components/NewOrchAgentTrigger.svelte';
-  import { shortEffortLabel } from '$lib/stores/agentPickerLogic';
+  import { fullEffortLabel, shortEffortLabel } from '$lib/stores/agentPickerLogic';
   import type { AgentInfo } from '$lib/stores/coreLogic';
   import { canUseChat } from '$lib/stores/nameLogic';
   import { AGENT_DISPLAY_NAMES } from '$lib/stores/sidebarLogic';
@@ -41,7 +41,9 @@
   const chatAllowed = $derived(canUseChat(activeAgent).allowed);
   const effortLabel = $derived(shortEffortLabel(effort));
   const effortValues = $derived(
-    (activeAgent?.effort_values ?? []).map((id) => ({ id, name: shortEffortLabel(id) ?? id }))
+    (activeAgent?.effort_values ?? [])
+      .filter((id) => id.toLowerCase() !== 'none')
+      .map((id) => ({ id, name: fullEffortLabel(id) ?? id }))
   );
 </script>
 

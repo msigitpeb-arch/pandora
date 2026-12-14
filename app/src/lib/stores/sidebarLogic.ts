@@ -48,6 +48,7 @@ export function formatRelativeAge(
   if (!createdUnix || createdUnix <= 0) return '';
   const diff = Math.max(0, nowUnix - createdUnix);
   const mins = Math.floor(diff / 60);
+  if (mins < 1) return 'baru';
   if (mins < 60) return `${mins}m`;
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours}j`;

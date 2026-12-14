@@ -27,11 +27,37 @@ const EFFORT_SHORT: Record<string, string> = {
   max: 'Max'
 };
 
+const EFFORT_FULL: Record<string, string> = {
+  minimal: 'Minimal',
+  low: 'Low',
+  medium: 'Medium',
+  high: 'High',
+  xhigh: 'Extra high',
+  max: 'Max'
+};
+
 export function shortEffortLabel(effortId: string | null | undefined): string | null {
   if (!effortId) return null;
   const key = effortId.toLowerCase();
   if (EFFORT_SHORT[key]) return EFFORT_SHORT[key];
   return effortId;
+}
+
+export function fullEffortLabel(effortId: string | null | undefined): string | null {
+  if (!effortId) return null;
+  const key = effortId.toLowerCase();
+  if (key === 'none') return null;
+  if (EFFORT_FULL[key]) return EFFORT_FULL[key];
+  return effortId.charAt(0).toUpperCase() + effortId.slice(1);
+}
+
+export function normalizeEffortOptions(efforts: ModelOption[]): ModelOption[] {
+  return efforts
+    .filter((e) => e.id.toLowerCase() !== 'none')
+    .map((e) => ({
+      id: e.id,
+      name: fullEffortLabel(e.id) ?? e.name
+    }));
 }
 
 export function formatPillParts(
@@ -61,8 +87,9 @@ export function buildPickerEntries(
     const ackMissing = Boolean(a.chat?.ack_required && !a.chat.ack);
     const isCurrent = a.id === currentAgentId;
     const models = isCurrent && sessionModels.length > 0 ? sessionModels : (a.chat?.models ?? []);
-    const effortValues =
+    const rawEfforts =
       isCurrent && sessionEfforts.length > 0 ? sessionEfforts : (a.chat?.effort_values ?? []);
+    const effortValues = normalizeEffortOptions(rawEfforts);
     return {
       id: a.id,
       name: AGENT_DISPLAY_NAMES[a.id] ?? a.name,
