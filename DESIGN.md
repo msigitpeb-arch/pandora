@@ -18,35 +18,79 @@ Sejak 14 Des 2026 tampilan dan alur Pandora mengikuti Orca (keputusan user), diu
 ```css
 :root {
   --side: #181818;        /* icon rail, sidebar, panel kanan, bar tab, status bar */
-  --bg: #1f1f1f;          /* beranda, dialog, terminal */
+  --bg: #1f1f1f;          /* beranda, terminal */
   --pane: #272727;        /* area tengah workspace: thread chat */
   --raised: #2e2e2e;      /* composer, blok output tool, popover, input di thread */
   --field: #272727;       /* input dan select di dialog */
   --hover: #333333;       /* hover, baris terpilih, gelembung user, tab aktif */
-  --line: #2e2e2e;        /* garis pemisah */
-  --line-strong: #3a3a3a; /* border kontrol, border composer */
+  --line: rgba(255, 255, 255, 0.07);        /* garis pemisah (putih 7%) */
+  --line-strong: rgba(255, 255, 255, 0.15); /* border kontrol, input (putih 15%) */
+  --surface-float: rgba(0, 0, 0, 0.72);     /* permukaan melayang */
+  --surface-dialog: rgba(23, 23, 23, 0.96); /* latar dialog */
 
-  --text: #ececec;        /* teks utama, judul */
+  --text: #f0f0f0;        /* teks utama, judul */
   --text-body: #d9d9d9;   /* isi jawaban agent */
-  --muted: #9b9b9b;       /* "Worked for", teks pendukung */
+  --muted: #acacac;       /* "Worked for", teks redup/pendukung */
   --faint: #767676;       /* meta, waktu, placeholder, label grup */
 
-  --accent: #0b7dcd;      /* tombol utama, toggle aktif, slider */
+  --accent: #0b7dcd;      /* tombol utama dialog, toggle aktif, slider */
   --accent-hover: #1a8ad9;
   --accent-ink: #ffffff;
-  --focus: #2b8be0;       /* ring fokus 2px */
+  --focus: #737373;       /* ring fokus umum */
+  --focus-dialog: #2b8be0;/* ring fokus input dialog */
 
   --scrim: rgba(0, 0, 0, 0.62);
   --amber: #e2c98f;       /* Needs you, izin */
   --amber-bg: #2c2618;
   --amber-line: #4a4128;
-  --red: #e8a898;
+  --red: #ff6568;         /* destruktif, gagal */
   --green: #8fcf8a;       /* exit 0, Done, toast sukses */
   --diff-add: #a7d3a1;
-  --diff-del: #e8a898;
-  --brand-orange: #ff6b2c; /* logo Pandora saja */
+  --diff-del: #ff6568;
+  --status-ongoing: #eab308; /* bekerja */
+  --status-asking: #f97316;  /* bertanya */
+  --brand-orange: #ff6b2c;   /* logo Pandora saja */
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-xl: 14px;
+  --header-h: 36px;
+  --tabbar-h: 32px;
+  --tab-pill-h: 26px;
+  --pane-header-h: 24px;
+  --gap-shell: 6px;
+  --col-read-max: 46rem;
+  --text-2xs: 11px;
+  --text-3xs: 10px;
+  --text-chat-code: 12px;
+  --shadow-dialog: 0 24px 72px rgba(0, 0, 0, 0.55);
+
+  --dur-fast: 150ms;
+  --dur-dialog: 200ms;
+  --dur-collapse-in: 200ms;
+  --dur-collapse-out: 180ms;
+  --dur-row: 180ms;
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 ```
+
+### Token dan perilaku motion
+
+| Elemen | Masuk | Keluar |
+|---|---|---|
+| Popover, dropdown, menu, tooltip | 150ms (`--dur-fast`): opacity 0→1, scale .95→1, geser 8px dari sisi buka | 150ms kebalikannya |
+| Dialog | 200ms (`--dur-dialog`): opacity + scale .95→1, bayangan `--shadow-dialog` | 200ms kebalikannya |
+| Scrim dialog | fade 200ms (`--dur-dialog`) | fade |
+| Collapse (blok tool, banner worktree) | tinggi `grid-template-rows` 0fr→1fr + opacity 200ms (`--dur-collapse-in`) | 180ms (`--dur-collapse-out`) |
+| Chevron | rotasi 90° 150ms `--ease-standard` | sama |
+| Baris sidebar masuk/lipat | 180ms (`--dur-row`) `--ease-out-expo` | sama |
+| Toast | kanan bawah, 16px dari kanan, di atas status bar, lebar `min(26rem, 100vw - 2rem)`, geser dari bawah + fade 200ms | — |
+| Spinner | ikon `Loader2` berputar 1 putaran/detik bertahap `steps(12)`; `prefers-reduced-motion`: ikon `Hourglass` diam | — |
+| Isyarat memuat | tampil setelah jeda 250ms | — |
+
+Semua animasi mati di `@media (prefers-reduced-motion: reduce)`.
 
 ### Status task dan worker
 

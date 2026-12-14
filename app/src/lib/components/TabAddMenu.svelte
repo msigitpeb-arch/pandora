@@ -2,6 +2,7 @@
   import { tick } from 'svelte';
   import TabAddAgentList from '$lib/components/TabAddAgentList.svelte';
   import TabAddQuickRow from '$lib/components/TabAddQuickRow.svelte';
+  import { pop } from '$lib/motion/transitions';
   import type { AgentInfo } from '$lib/stores/coreLogic';
   import { AGENT_DISPLAY_NAMES } from '$lib/stores/sidebarLogic';
 
@@ -64,7 +65,14 @@
 </script>
 
 {#if open}
-  <div class="menu" role="menu" aria-label="Menu tambah" tabindex="-1" onkeydown={handleKeyDown}>
+  <div
+    class="menu"
+    role="menu"
+    aria-label="Menu tambah"
+    tabindex="-1"
+    transition:pop={{ side: 'top' }}
+    onkeydown={handleKeyDown}
+  >
     <input
       bind:this={searchEl}
       bind:value={query}
@@ -111,7 +119,6 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    animation: pop-in 100ms ease-out;
   }
 
   .search-input {
@@ -148,22 +155,5 @@
   .item:hover {
     background: var(--hover);
     color: var(--text);
-  }
-
-  @keyframes pop-in {
-    from {
-      opacity: 0;
-      transform: scale(0.98);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .menu {
-      animation: none;
-    }
   }
 </style>

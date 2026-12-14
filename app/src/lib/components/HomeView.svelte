@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { FolderPlus, GitBranch } from '@lucide/svelte';
   import HomeLists from '$lib/components/HomeLists.svelte';
   import { coreStore } from '$lib/stores/core.svelte';
   import {
@@ -51,42 +52,11 @@
 
     <div class="cta">
       <button type="button" class="btn-sec" onclick={onOpenAddProject}>
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M12 10v6"></path>
-          <path d="M9 13h6"></path>
-          <path
-            d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
-          ></path>
-        </svg>
+        <FolderPlus size={16} strokeWidth={1.75} aria-hidden="true" />
         <span>Tambah project</span>
       </button>
       <button type="button" class="btn-sec" onclick={onOpenNewOrch}>
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <line x1="6" y1="3" x2="6" y2="15"></line>
-          <circle cx="18" cy="6" r="3"></circle>
-          <circle cx="6" cy="18" r="3"></circle>
-          <path d="M18 9a9 9 0 0 1-9 9"></path>
-        </svg>
+        <GitBranch size={16} strokeWidth={1.75} aria-hidden="true" />
         <span>Buat workspace</span>
       </button>
     </div>

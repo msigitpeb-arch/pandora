@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { pop } from '$lib/motion/transitions';
+
   interface AgentChoice {
     id: string;
     label: string;
@@ -18,7 +20,7 @@
 </script>
 
 {#if menuItems.length > 0}
-  <div class="popover" role="listbox" aria-label="Saran ketik">
+  <div class="popover" role="listbox" aria-label="Saran ketik" transition:pop={{ side: 'bottom' }}>
     {#each menuItems as item (item)}
       <button type="button" class="pop-item mono" onclick={() => onPickMenu(item)}>{item}</button>
     {/each}
@@ -26,7 +28,12 @@
 {/if}
 
 {#if agentMenuOpen}
-  <div class="popover" role="menu" aria-label="Ganti agent orchestrator">
+  <div
+    class="popover"
+    role="menu"
+    aria-label="Ganti agent orchestrator"
+    transition:pop={{ side: 'bottom' }}
+  >
     <div class="pop-head">Ganti agent {orchCode} ke</div>
     {#each otherAgents as ag (ag.id)}
       <button type="button" role="menuitem" class="pop-item" onclick={() => onPickAgent(ag.id)}>

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { Folder, Globe, Plus } from '@lucide/svelte';
+  import Spinner from '$lib/components/Spinner.svelte';
+
   interface Props {
     scanning: boolean;
     onPickFolder: () => void;
@@ -12,20 +15,7 @@
 <div class="cards" class:dimmed={scanning}>
   <button type="button" class="big-card" disabled={scanning} onclick={onPickFolder}>
     <span class="card-icon" aria-hidden="true">
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path
-          d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"
-        ></path>
-      </svg>
+      <Folder size={18} strokeWidth={1.75} />
     </span>
     <span class="card-copy">
       <span class="card-title">Pilih folder</span>
@@ -38,20 +28,7 @@
   <div class="group-card">
     <button type="button" class="row-card" disabled={scanning} onclick={onPickClone}>
       <span class="card-icon" aria-hidden="true">
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="12" cy="12" r="10"></circle>
-          <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
-          <path d="M2 12h20"></path>
-        </svg>
+        <Globe size={16} strokeWidth={1.75} />
       </span>
       <span class="card-copy">
         <span class="card-title">Clone dari URL</span>
@@ -63,19 +40,7 @@
 
     <button type="button" class="row-card" disabled={scanning} onclick={onPickCreate}>
       <span class="card-icon" aria-hidden="true">
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M12 5v14"></path>
-          <path d="M5 12h14"></path>
-        </svg>
+        <Plus size={16} strokeWidth={1.75} />
       </span>
       <span class="card-copy">
         <span class="card-title">Project baru</span>
@@ -87,7 +52,7 @@
 
 {#if scanning}
   <div class="scan-bar" role="status">
-    <span class="spinner" aria-hidden="true"></span>
+    <Spinner size={14} delayed />
     <span>Memindai repository…</span>
   </div>
 {/if}
@@ -188,26 +153,5 @@
     gap: 10px;
     font-size: 13px;
     color: var(--muted);
-  }
-
-  .spinner {
-    width: 14px;
-    height: 14px;
-    border: 2px solid var(--line-strong);
-    border-top-color: var(--text);
-    border-radius: 50%;
-    animation: spin 800ms linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .spinner {
-      animation-duration: 1600ms !important;
-    }
   }
 </style>

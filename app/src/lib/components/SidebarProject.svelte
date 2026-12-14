@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Plus } from '@lucide/svelte';
   import SidebarProjectRow from '$lib/components/SidebarProjectRow.svelte';
   import type { ProjectInfo } from '$lib/stores/coreLogic';
   import type { ShowDiscoveredSetting } from '$lib/stores/discoveredWorktreesLogic';
@@ -41,20 +42,7 @@
     title="Tambah project"
     onclick={onOpenAddProject}
   >
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.75"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 5v14"></path>
-      <path d="M5 12h14"></path>
-    </svg>
+    <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
   </button>
 </div>
 

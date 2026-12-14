@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { RefreshCw } from '@lucide/svelte';
+  import Spinner from '$lib/components/Spinner.svelte';
   import { coreCall, hasTauriRuntime } from '$lib/ipc/client';
   import type { Orchestrator, TaskItem, WorkerRecord } from '$lib/stores/coreLogic';
   import {
@@ -99,7 +101,11 @@
         disabled={loading}
         onclick={() => void refreshWorktree(activeOrch)}
       >
-        ↻
+        {#if loading}
+          <Spinner size={14} delayed />
+        {:else}
+          <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
+        {/if}
       </button>
     {/if}
   </div>
@@ -167,7 +173,9 @@
     height: 26px;
     border-radius: 7px;
     color: var(--muted);
-    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
   .refresh:hover {
     color: var(--text);

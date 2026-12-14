@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Search } from '@lucide/svelte';
   import { coreStore } from '$lib/stores/core.svelte';
   import {
     buildPaletteSections,
@@ -89,10 +90,9 @@
 >
   <div class="box">
     <header class="search-bar">
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="7" cy="7" r="4.5" />
-        <path d="M10.5 10.5L14 14" />
-      </svg>
+      <span class="search-ic" aria-hidden="true">
+        <Search size={15} strokeWidth={1.75} />
+      </span>
       <input
         bind:this={inputEl}
         bind:value={query}
@@ -165,12 +165,18 @@
   .palette-dialog::backdrop {
     background: var(--backdrop);
   }
+  .palette-dialog[open] {
+    animation: modal-in var(--dur-dialog) var(--ease-standard);
+  }
+  .palette-dialog[open]::backdrop {
+    animation: scrim-in var(--dur-dialog) var(--ease-standard);
+  }
   .box {
     background: var(--raised);
     border: 1px solid var(--line-strong);
     border-radius: 16px;
     overflow: hidden;
-    box-shadow: var(--shadow-popover);
+    box-shadow: var(--shadow-dialog);
   }
   .search-bar {
     height: 48px;
@@ -181,12 +187,9 @@
     align-items: center;
     gap: 10px;
   }
-  .search-bar svg {
-    width: 15px;
-    height: 15px;
-    stroke: var(--faint);
-    stroke-width: 1.5;
-    fill: none;
+  .search-ic {
+    color: var(--faint);
+    display: inline-flex;
     flex-shrink: 0;
   }
   .search-bar input {

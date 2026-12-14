@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pop } from '$lib/motion/transitions';
   import type { ShowDiscoveredSetting } from '$lib/stores/discoveredWorktreesLogic';
 
   interface Props {
@@ -26,6 +27,7 @@
   role="menu"
   aria-label="Menu project"
   tabindex="-1"
+  transition:pop={{ side: 'top' }}
   bind:this={menuEl}
   onkeydown={(e) => {
     if (e.key === 'Escape') {
@@ -85,7 +87,6 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    animation: pop-in 100ms ease-out;
   }
 
   .item {
@@ -142,22 +143,5 @@
   .btn-danger {
     background: #5a2b25;
     color: var(--text);
-  }
-
-  @keyframes pop-in {
-    from {
-      opacity: 0;
-      transform: scale(0.98);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .menu {
-      animation: none;
-    }
   }
 </style>

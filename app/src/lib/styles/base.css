@@ -63,6 +63,39 @@ body {
   white-space: nowrap !important;
 }
 
+.pandora-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--dur-collapse-out) var(--ease-standard),
+    opacity var(--dur-collapse-out) var(--ease-standard);
+}
+
+.pandora-collapse.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows var(--dur-collapse-in) var(--ease-standard),
+    opacity var(--dur-collapse-in) var(--ease-standard);
+}
+
+.pandora-collapse > .pandora-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.pandora-delayed-show {
+  opacity: 0;
+  animation: pandora-appear 0ms 250ms forwards;
+}
+
+@keyframes pandora-appear {
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -71,5 +104,9 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .pandora-delayed-show {
+    opacity: 1;
+    animation: none;
   }
 }

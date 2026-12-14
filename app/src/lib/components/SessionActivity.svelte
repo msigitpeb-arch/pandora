@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { ChevronRight } from '@lucide/svelte';
   import ActivityStep from '$lib/components/ActivityStep.svelte';
+  import Spinner from '$lib/components/Spinner.svelte';
   import ToolGroup from '$lib/components/ToolGroup.svelte';
   import type { SessionItem, SessionState } from '$lib/ipc/types';
   import type { ActivityItem } from '$lib/stores/sessionLogic';
@@ -82,50 +84,43 @@
     onclick={() => activity.length > 0 && (toggled = !open)}
   >
     {#if statusDisplay.showSpinner && !statusDisplay.sub}
-      <span class="spinner" aria-hidden="true"></span>
+      <Spinner size={14} />
     {/if}
     <span>{statusDisplay.primary}</span>
     {#if activity.length > 0}
-      <svg
-        class="chev"
-        class:open
-        width="12"
-        height="12"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="m9 6 6 6-6 6" />
-      </svg>
+      <span class="chev" class:open aria-hidden="true">
+        <ChevronRight size={12} strokeWidth={1.75} />
+      </span>
     {/if}
   </button>
 
-  {#if open && grouped.length > 0}
-    <div class="act-list">
-      {#each grouped as block (block.key)}
-        {#if block.kind === 'tools'}
-          {@const groupOpen = toolGroupToggled[block.key] ?? running}
-          <ToolGroup
-            tools={block.tools}
-            {running}
-            open={groupOpen}
-            {worktreePath}
-            onToggle={() => (toolGroupToggled = { ...toolGroupToggled, [block.key]: !groupOpen })}
-          />
-        {:else}
-          <ActivityStep item={block.item} {worktreePath} turnRunning={running} />
-        {/if}
-      {/each}
+  {#if grouped.length > 0}
+    <div class="pandora-collapse" class:open inert={!open}>
+      <div class="pandora-collapse-inner">
+        <div class="act-list">
+          {#each grouped as block (block.key)}
+            {#if block.kind === 'tools'}
+              {@const groupOpen = toolGroupToggled[block.key] ?? running}
+              <ToolGroup
+                tools={block.tools}
+                {running}
+                open={groupOpen}
+                {worktreePath}
+                onToggle={() =>
+                  (toolGroupToggled = { ...toolGroupToggled, [block.key]: !groupOpen })}
+              />
+            {:else}
+              <ActivityStep item={block.item} {worktreePath} turnRunning={running} />
+            {/if}
+          {/each}
+        </div>
+      </div>
     </div>
   {/if}
 
   {#if statusDisplay.showSpinner && statusDisplay.sub && !hasAnswer}
     <div class="sub-wait">
-      <span class="spinner" aria-hidden="true"></span>
+      <Spinner size={14} />
       <span>{statusDisplay.sub}</span>
     </div>
   {/if}
@@ -154,8 +149,9 @@
   }
   .chev {
     flex-shrink: 0;
+    display: inline-flex;
     transition:
-      transform 150ms ease,
+      transform var(--dur-fast) var(--ease-standard),
       opacity 100ms ease;
   }
   .act-toggle.completed .chev {
@@ -169,38 +165,14 @@
   .chev.open {
     transform: rotate(90deg);
   }
-  .spinner {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    border: 1.75px solid var(--line-strong);
-    border-top-color: var(--muted);
-    animation: spin 800ms linear infinite;
-    flex-shrink: 0;
-  }
-  .sub-wait {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    color: var(--muted);
-  }
   .act-list {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
   @media (prefers-reduced-motion: reduce) {
     .chev {
       transition: none;
-    }
-    .spinner {
-      animation-duration: 1600ms;
     }
   }
 </style>

@@ -4,6 +4,7 @@
   import PickerEffort from '$lib/components/PickerEffort.svelte';
   import PickerFooter from '$lib/components/PickerFooter.svelte';
   import PickerSearch from '$lib/components/PickerSearch.svelte';
+  import { pop } from '$lib/motion/transitions';
   import type { ModelOption } from '$lib/ipc/types';
   import {
     buildPickerEntries,
@@ -128,6 +129,7 @@
     role="dialog"
     aria-label="Pilih agent dan model"
     tabindex="-1"
+    transition:pop={{ side: 'bottom', duration: layout === 'composer' ? 150 : 0 }}
     bind:this={popEl}
     onkeydown={(e) => handlePickerKeyDown(e, popEl, onClose)}
   >
@@ -168,26 +170,10 @@
     box-shadow: var(--shadow-popover);
     z-index: 12;
     overflow: hidden;
-    animation: pop-in 100ms ease-out;
   }
   .picker.dialog-layout {
     position: static;
     width: 100%;
     margin-bottom: 0;
-  }
-  @keyframes pop-in {
-    from {
-      opacity: 0;
-      transform: scale(0.98);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .picker {
-      animation: none;
-    }
   }
 </style>

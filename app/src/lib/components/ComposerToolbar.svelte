@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ChevronDown, Plus, Shield } from '@lucide/svelte';
   import AgentIcon from '$lib/components/AgentIcon.svelte';
   import ComposerSendButton from '$lib/components/ComposerSendButton.svelte';
 
@@ -50,19 +51,7 @@
     {disabled}
     onclick={onOpenAttach}
   >
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.75"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M5 12h14" /><path d="M12 5v14" />
-    </svg>
+    <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
   </button>
 
   <span
@@ -71,21 +60,7 @@
     title={bypassActive ? 'Izin bypass aktif' : 'Izin manual'}
     aria-label={bypassActive ? 'Izin bypass aktif' : 'Izin manual'}
   >
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.75"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <path
-        d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"
-      />
-    </svg>
+    <Shield size={16} strokeWidth={1.75} aria-hidden="true" />
   </span>
 
   {#if !chatMode}
@@ -118,20 +93,9 @@
       {#if pillEffort}
         <span class="pill-eff">{pillEffort}</span>
       {/if}
-      <svg
-        class="chev"
-        width="12"
-        height="12"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="m6 9 6 6 6-6" />
-      </svg>
+      <span class="chev" aria-hidden="true">
+        <ChevronDown size={12} strokeWidth={1.75} />
+      </span>
     </button>
   {:else}
     <button
@@ -208,6 +172,7 @@
   }
   .chev {
     color: var(--faint);
+    display: inline-flex;
     flex-shrink: 0;
   }
   .icon-btn:disabled,

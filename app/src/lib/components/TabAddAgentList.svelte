@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { ChevronRight } from '@lucide/svelte';
   import AgentIcon from '$lib/components/AgentIcon.svelte';
+  import { pop } from '$lib/motion/transitions';
   import type { AgentInfo } from '$lib/stores/coreLogic';
   import { canUseChat } from '$lib/stores/nameLogic';
   import { AGENT_DISPLAY_NAMES } from '$lib/stores/sidebarLogic';
@@ -27,11 +29,18 @@
       >
         <AgentIcon agent={ag.id} size={16} />
         <span class="item-label">{AGENT_DISPLAY_NAMES[ag.id] ?? ag.name}</span>
-        <span class="chev" aria-hidden="true">›</span>
+        <span class="chev" aria-hidden="true">
+          <ChevronRight size={14} strokeWidth={1.75} />
+        </span>
       </button>
 
       {#if openSubId === ag.id}
-        <div class="submenu" role="menu" aria-label="Mode {ag.name}">
+        <div
+          class="submenu"
+          role="menu"
+          aria-label="Mode {ag.name}"
+          transition:pop={{ side: 'left' }}
+        >
           {#if chatOk}
             <button
               type="button"
@@ -106,23 +115,5 @@
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-popover);
     z-index: 31;
-    animation: pop-in 100ms ease-out;
-  }
-
-  @keyframes pop-in {
-    from {
-      opacity: 0;
-      transform: scale(0.98);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .submenu {
-      animation: none;
-    }
   }
 </style>

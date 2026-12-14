@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Plus } from '@lucide/svelte';
   import TabAddMenu from '$lib/components/TabAddMenu.svelte';
   import TabPill from '$lib/components/TabPill.svelte';
   import type { AgentInfo } from '$lib/stores/coreLogic';
@@ -76,7 +77,7 @@
       bind:this={addBtn}
       onclick={() => (menuOpen = !menuOpen)}
     >
-      +
+      <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
     </button>
     <TabAddMenu
       open={menuOpen}
@@ -124,10 +125,12 @@
     border: none;
     background: transparent;
     color: var(--muted);
-    font-size: 16px;
     width: 30px;
     height: 30px;
     border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex: none;
   }
   .new-tab:hover:not(:disabled) {

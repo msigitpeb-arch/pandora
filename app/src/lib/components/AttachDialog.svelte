@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { X } from '@lucide/svelte';
   import { isSensitiveAttachmentError, type AttachmentInfo } from '$lib/stores/composerLogic';
 
   interface Props {
@@ -76,7 +77,7 @@
     <div class="pandora-modal-head">
       <h2 id="pandora-attach-title">Lampirkan file ke worktree</h2>
       <button type="button" class="pandora-modal-close" aria-label="Tutup dialog" onclick={onClose}>
-        ×
+        <X size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
     </div>
     <p class="pandora-modal-desc">

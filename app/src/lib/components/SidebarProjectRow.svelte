@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ChevronDown, Ellipsis, Plus } from '@lucide/svelte';
   import SidebarProjectMenu from '$lib/components/SidebarProjectMenu.svelte';
   import type { ProjectInfo } from '$lib/stores/coreLogic';
   import type { ShowDiscoveredSetting } from '$lib/stores/discoveredWorktreesLogic';
@@ -52,21 +53,9 @@
         aria-expanded={!projectFolded}
         onclick={onToggleFold}
       >
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.75"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="chev"
-          class:shut={projectFolded}
-          aria-hidden="true"
-        >
-          <path d="m6 9 6 6 6-6"></path>
-        </svg>
+        <span class="chev" class:shut={projectFolded} aria-hidden="true">
+          <ChevronDown size={14} strokeWidth={1.75} />
+        </span>
       </button>
     {/if}
     <button
@@ -76,21 +65,7 @@
       aria-expanded={menuOpen}
       onclick={onToggleMenu}
     >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <circle cx="12" cy="12" r="1"></circle>
-        <circle cx="19" cy="12" r="1"></circle>
-        <circle cx="5" cy="12" r="1"></circle>
-      </svg>
+      <Ellipsis size={14} strokeWidth={1.75} aria-hidden="true" />
     </button>
     <button
       type="button"
@@ -98,20 +73,7 @@
       aria-label="Buat workspace di {proj.name}"
       onclick={onOpenNewOrch}
     >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M12 5v14"></path>
-        <path d="M5 12h14"></path>
-      </svg>
+      <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
     </button>
   </div>
 
@@ -203,7 +165,8 @@
   }
 
   .chev {
-    transition: transform 150ms;
+    display: inline-flex;
+    transition: transform var(--dur-fast) var(--ease-standard);
   }
 
   .chev.shut {

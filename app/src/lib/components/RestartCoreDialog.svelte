@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { X } from '@lucide/svelte';
   import '$lib/styles/dialog.css';
 
   let {
@@ -46,7 +47,7 @@
     <div class="pandora-modal-head">
       <h2 id="restart-core-title">Restart pandora-core?</h2>
       <button type="button" class="pandora-modal-close" aria-label="Tutup" onclick={onClose}>
-        ×
+        <X size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
     </div>
     <p class="pandora-modal-desc">

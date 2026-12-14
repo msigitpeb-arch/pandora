@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { PanelLeft, Plus, Search } from '@lucide/svelte';
   import type { SidebarRow } from '$lib/stores/sidebarLogic';
 
   interface Props {
@@ -21,20 +22,7 @@
     title="Lebarkan sidebar"
     onclick={onExpand}
   >
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.7"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="3" y="4" width="18" height="16" rx="2"></rect>
-      <path d="M9 4v16"></path>
-    </svg>
+    <PanelLeft size={18} strokeWidth={1.7} aria-hidden="true" />
   </button>
 
   <button
@@ -44,20 +32,7 @@
     title="Cari (Ctrl K)"
     onclick={onOpenSearch}
   >
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.7"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="11" cy="11" r="7"></circle>
-      <path d="m20 20-3.5-3.5"></path>
-    </svg>
+    <Search size={16} strokeWidth={1.7} aria-hidden="true" />
   </button>
 
   <div class="divider"></div>
@@ -70,7 +45,7 @@
     disabled={!canCreateOrch}
     onclick={onOpenNewOrch}
   >
-    +
+    <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
   </button>
 
   <div class="list">
@@ -135,7 +110,9 @@
     border-radius: 10px;
     background: transparent;
     color: var(--muted);
-    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .add-btn:hover:not(:disabled) {

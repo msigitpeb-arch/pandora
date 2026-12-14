@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Terminal } from '@lucide/svelte';
   import ActivityStep from '$lib/components/ActivityStep.svelte';
   import type { SessionItem } from '$lib/ipc/types';
   import { formatToolGroupSummary } from '$lib/stores/turnStatusLogic';
@@ -20,32 +21,21 @@
 
 <div class="tool-group">
   <button type="button" class="tool-group-head" aria-expanded={open} onclick={onToggle}>
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.75"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <polyline points="4 17 10 11 4 5" />
-      <line x1="12" x2="20" y1="19" y2="19" />
-    </svg>
+    <Terminal size={14} strokeWidth={1.75} aria-hidden="true" />
     <span>{summary.text}</span>
     {#if summary.preview}
       <code class="tool-preview">{summary.preview}</code>
     {/if}
   </button>
-  {#if open}
-    <div class="tool-group-body">
-      {#each tools as t (t.item_id)}
-        <ActivityStep item={t} {worktreePath} turnRunning={running} />
-      {/each}
+  <div class="pandora-collapse" class:open inert={!open}>
+    <div class="pandora-collapse-inner">
+      <div class="tool-group-body">
+        {#each tools as t (t.item_id)}
+          <ActivityStep item={t} {worktreePath} turnRunning={running} />
+        {/each}
+      </div>
     </div>
-  {/if}
+  </div>
 </div>
 
 <style>

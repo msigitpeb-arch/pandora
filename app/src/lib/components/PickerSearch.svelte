@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { RefreshCw, Search } from '@lucide/svelte';
+
   interface Props {
     query: string;
     inputEl?: HTMLInputElement;
@@ -9,18 +11,9 @@
 </script>
 
 <div class="search-row">
-  <svg
-    class="search-ic"
-    width="15"
-    height="15"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.75"
-    aria-hidden="true"
-  >
-    <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
-  </svg>
+  <span class="search-ic" aria-hidden="true">
+    <Search size={15} strokeWidth={1.75} />
+  </span>
   <input
     bind:this={inputEl}
     bind:value={query}
@@ -36,17 +29,7 @@
       aria-label="Muat ulang daftar agent"
       onclick={onRefreshAgents}
     >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.75"
-        aria-hidden="true"
-      >
-        <path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" />
-      </svg>
+      <RefreshCw size={14} strokeWidth={1.75} aria-hidden="true" />
     </button>
   {/if}
 </div>
@@ -61,6 +44,7 @@
   }
   .search-ic {
     color: var(--faint);
+    display: inline-flex;
     flex-shrink: 0;
   }
   .search-in {
