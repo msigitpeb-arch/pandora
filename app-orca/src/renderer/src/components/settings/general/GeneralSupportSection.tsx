@@ -21,10 +21,14 @@ type SupportState =
 export function GeneralSupportStarAction(): React.JSX.Element | null {
   const t = useTranslate()
   const mountedRef = useMountedRef()
+  const isTauri = (globalThis as { __PANDORA_TAURI__?: boolean }).__PANDORA_TAURI__ === true
   // Keep gh-derived state local; nothing renders until the starred check returns.
-  const [starState, setStarState] = useState<SupportState>('loading')
+  const [starState, setStarState] = useState<SupportState>(isTauri ? 'hidden' : 'loading')
 
   useEffect(() => {
+    if (isTauri) {
+      return
+    }
     let cancelled = false
     void window.api.gh.checkOrcaStarred().then((result) => {
       if (cancelled) {

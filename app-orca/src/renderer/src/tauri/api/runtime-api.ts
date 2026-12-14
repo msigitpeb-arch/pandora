@@ -6,11 +6,19 @@ export function createTauriRuntimeApi(): PreloadApi['runtime'] {
     syncAgentStatus: async () => ({ accepted: false, reason: 'superseded' }),
     syncWindowGraph: async () => ({ connected: false }) as never,
     getStatus: async () => ({ connected: false }) as never,
-    call: async () => ({
-      id: 'tauri-unavailable',
-      ok: false,
-      error: { code: 'unavailable', message: 'Runtime is unavailable in Tauri.' }
-    }),
+    call: async (args) => {
+      if (args.method === 'bots.list') {
+        return { id: 'tauri-bots-list', ok: true, result: { bots: [] } }
+      }
+      if (args.method === 'bots.groups.list') {
+        return { id: 'tauri-bots-groups-list', ok: true, result: { groups: [] } }
+      }
+      return {
+        id: 'tauri-unavailable',
+        ok: false,
+        error: { code: 'unavailable', message: 'Runtime is unavailable in Tauri.' }
+      }
+    },
     subscribe: async () => ({ unsubscribe: noopUnsubscribe, sendBinary: () => {} }),
     getTerminalFitOverrides: () => Promise.resolve([]),
     getTerminalDrivers: () => Promise.resolve([]),
@@ -35,6 +43,23 @@ export function createTauriRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironm
     list: async () => [],
     getStatusSnapshots: async () => [],
     onStatusChanged: () => noopUnsubscribe,
+    portForwards: {
+      list: async () => [],
+      add: async () => {
+        throw new Error('Port forwarding is unavailable in Tauri.')
+      },
+      update: async () => {
+        throw new Error('Port forwarding is unavailable in Tauri.')
+      },
+      remove: async () => false,
+      ensure: async () => {
+        throw new Error('Port forwarding is unavailable in Tauri.')
+      },
+      wslHostSharesLoopback: async () => false,
+      endSession: async () => undefined,
+      takeRestoredMoves: async () => [],
+      onChanged: () => noopUnsubscribe
+    },
     wslHosts: undefined
   } as unknown as PreloadApi['runtimeEnvironments']
 }

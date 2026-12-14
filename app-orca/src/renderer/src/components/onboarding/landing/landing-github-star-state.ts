@@ -7,9 +7,13 @@ export function useLandingOrcaStarState(): [
   LandingStarState,
   Dispatch<SetStateAction<LandingStarState>>
 ] {
-  const [state, setState] = useState<LandingStarState>('loading')
+  const isTauri = (globalThis as { __PANDORA_TAURI__?: boolean }).__PANDORA_TAURI__ === true
+  const [state, setState] = useState<LandingStarState>(isTauri ? 'hidden' : 'loading')
 
   useEffect(() => {
+    if (isTauri) {
+      return
+    }
     let cancelled = false
     void window.api.gh.checkOrcaStarred().then((result) => {
       if (cancelled) {
