@@ -9,6 +9,8 @@ import {
 
 describe('sidebarLogic', () => {
   it('formats relative age and branch preview', () => {
+    expect(formatRelativeAge(1000, 1000)).toBe('baru');
+    expect(formatRelativeAge(1000, 1000 + 59)).toBe('baru');
     expect(formatRelativeAge(1000, 1000 + 12 * 60)).toBe('12m');
     expect(formatRelativeAge(1000, 1000 + 3 * 3600)).toBe('3j');
     expect(slugifyBranchPreview('Fitur Scraping!', 1)).toBe('pandora/or1-fitur-scraping');

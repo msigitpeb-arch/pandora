@@ -33,7 +33,7 @@
   let loadError = $state('');
 
   const tabs: { id: 'files' | 'changes' | 'tasks'; label: string }[] = [
-    { id: 'files', label: 'Files' },
+    { id: 'files', label: 'File' },
     { id: 'changes', label: 'Perubahan' },
     { id: 'tasks', label: 'Task' }
   ];
@@ -158,8 +158,8 @@
     color: var(--muted);
   }
   .seg-btn.active {
-    background: var(--text);
-    color: var(--accent-ink);
+    background: var(--hover);
+    color: var(--text);
   }
   .refresh {
     margin-left: auto;

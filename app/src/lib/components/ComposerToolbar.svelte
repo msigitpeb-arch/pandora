@@ -118,7 +118,20 @@
       {#if pillEffort}
         <span class="pill-eff">{pillEffort}</span>
       {/if}
-      <span class="chev" aria-hidden="true">▾</span>
+      <svg
+        class="chev"
+        width="12"
+        height="12"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="m6 9 6 6 6-6" />
+      </svg>
     </button>
   {:else}
     <button
@@ -195,7 +208,7 @@
   }
   .chev {
     color: var(--faint);
-    font-size: 11px;
+    flex-shrink: 0;
   }
   .icon-btn:disabled,
   .agent-btn:disabled,

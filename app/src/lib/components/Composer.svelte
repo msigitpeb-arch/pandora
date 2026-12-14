@@ -202,8 +202,7 @@
     gap: 8px;
   }
   .box:has(textarea:focus-visible) {
-    border-color: var(--focus);
-    box-shadow: var(--focus-ring);
+    border-color: #4a4a4a;
   }
   textarea {
     background: transparent;
