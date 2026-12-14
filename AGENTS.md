@@ -20,17 +20,16 @@ App ini hanya menjalankan CLI resmi milik user. App tidak pernah menjadi peranta
 
 Kalau sebuah keputusan (dari user atau usulan agent) berisiko membuat akun provider di-suspend atau di-banned, berhenti. Jelaskan aturan yang dilanggar, provider mana, dan risikonya, lalu tanyakan ulang sampai user mengonfirmasi secara eksplisit atau mengganti keputusannya. Persetujuan sebelumnya tidak berlaku untuk keputusan berisiko berikutnya.
 
-## 2. Clean-room
+## 2. Kode pihak ketiga (Orca dan herdr)
 
-Repo ini ditulis dari nol. herdr (Apache 2.0) dan Orca (MIT) hanya menjadi acuan perilaku.
+Keputusan user 14 Des 2026: UI/UX Pandora mengikuti Orca 1:1. Renderer React Orca dibawa ke Pandora dan dijalankan di webview Tauri; backend Electron/Node diganti core Rust Pandora.
 
-- herdr: jangan membuka, membaca, menyalin, atau menerjemahkan source code-nya.
-- Orca (keputusan user 14 Des 2026): source di `D:\WorkStation\Personal Project\Orca Official\orca` boleh DIBACA, hanya oleh orchestrator (Claude Code utama dan subagent baca-saja miliknya), untuk memahami UI/UX, alur, motion, ikon, dan cara kerja. Hasilnya ditulis sebagai spek perilaku (angka, urutan, durasi, nama ikon), tanpa potongan kode.
-- Agent penulis kode (agy, OpenCode, dll.) tidak boleh membuka folder Orca; mereka hanya menerima spek.
-- Jangan menyalin, menempel, atau menerjemahkan kode Orca baris per baris, dan jangan menulis kode di atas repo Orca.
-- Aset: logo, ilustrasi, dan gambar milik Orca tidak disalin. Ikon dari library open source yang dipakai Orca diambil langsung dari paket library itu dengan lisensinya sendiri.
-- Acuan lain yang boleh dipakai: spek perilaku di vault, README, docs resmi, dan changelog.
-- Jangan memakai nama atau logo "Orca" dan "herdr" untuk produk. "Orca x Herdr" hanya nama kerja.
+- Orca (MIT) boleh dibaca, disalin, diubah, dan diporting oleh semua agent yang bekerja di repo ini. Syarat: teks lisensi MIT dan copyright Orca disimpan di `THIRD_PARTY_NOTICES.md` dan di folder kode yang berasal dari Orca, dan file yang disalin tetap menyebut asalnya di `THIRD_PARTY_NOTICES.md`.
+- Source Orca ada di `D:\WorkStation\Personal Project\Orca Official\orca`. Folder installer Orca tidak dipakai.
+- herdr: tetap jangan membuka, membaca, menyalin, atau menerjemahkan source code-nya.
+- Nama, logo, dan aset merek Orca tidak dipakai di produk: semua teks "Orca", logo, ikon app, dan aset merek diganti Pandora. Ikon dari library open source diambil dari paketnya.
+- Fitur Orca yang berisiko ke akun provider (pemilih/ganti akun, meter usage yang memanggil API provider, judul atau nama branch lewat panggilan LLM tersembunyi, login/OAuth di app) ikut dibawa tetapi default mati sampai user memutuskan satu per satu. Bagian 1 tetap berlaku untuk keputusan itu.
+- Kode yang disalin tetap tunduk pada bagian 3 (ukuran file dan fungsi): file Orca yang melewati batas dipecah saat dibawa.
 
 ## 3. Standar kode
 
