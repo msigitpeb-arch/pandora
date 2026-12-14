@@ -1,7 +1,15 @@
 import { coreCall, hasTauriRuntime } from '$lib/ipc/client';
 import type { RendererPreference } from '$lib/terminal/renderer';
 import type { AgentInfo } from './coreLogic';
-import { bypassSettingKey, loadBypassMap, mergeAgentList } from './settingsLogic';
+import {
+  DEFAULT_AGENT_SETTING_KEY,
+  bypassSettingKey,
+  chatAckSettingKey,
+  loadBypassMap,
+  loadOpenInMap,
+  mergeAgentList,
+  openInSettingKey
+} from './settingsLogic';
 
 export interface SidebarLayout {
   sideMini?: boolean;
@@ -33,6 +41,40 @@ export async function loadBypassSettings(
 export async function setAgentBypass(agentId: string, enabled: boolean): Promise<void> {
   if (!hasTauriRuntime()) return;
   await coreCall('setting.set', { key: bypassSettingKey(agentId), value: enabled });
+}
+
+export async function loadOpenInSettings(
+  agents: AgentInfo[]
+): Promise<Record<string, 'chat' | 'terminal'> | null> {
+  if (!hasTauriRuntime()) return null;
+  return loadOpenInMap(mergeAgentList(agents));
+}
+
+export async function setAgentOpenIn(agentId: string, mode: 'chat' | 'terminal'): Promise<void> {
+  if (!hasTauriRuntime()) return;
+  await coreCall('setting.set', { key: openInSettingKey(agentId), value: mode });
+}
+
+export async function setAgentChatAck(agentId: string, enabled: boolean): Promise<void> {
+  if (!hasTauriRuntime()) return;
+  await coreCall('setting.set', { key: chatAckSettingKey(agentId), value: enabled });
+}
+
+export async function loadDefaultAgentSetting(): Promise<string | null> {
+  if (!hasTauriRuntime()) return null;
+  try {
+    const res = await coreCall<{ value: unknown }>('setting.get', {
+      key: DEFAULT_AGENT_SETTING_KEY
+    });
+    return typeof res.value === 'string' && res.value.trim() ? res.value : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setDefaultAgent(agentId: string): Promise<void> {
+  if (!hasTauriRuntime()) return;
+  await coreCall('setting.set', { key: DEFAULT_AGENT_SETTING_KEY, value: agentId });
 }
 
 export async function loadSidebarLayout(): Promise<SidebarLayout | null> {

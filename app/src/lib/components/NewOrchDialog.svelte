@@ -6,6 +6,7 @@
   import type { AgentInfo, Orchestrator, ProjectInfo } from '$lib/stores/coreLogic';
   import {
     loadAgentOpenInSetting,
+    loadDefaultAgentSetting,
     loadLastAgentSetting,
     saveLastAgentSetting
   } from '$lib/stores/corePrefs';
@@ -95,11 +96,14 @@
     hasFailed = false;
     selectedProjectValue = pickInitialProjectValue(project, projects);
     void loadBranchesFor(selectedProjectValue);
-    const saved = await loadLastAgentSetting();
+    const [defAgent, lastAgent] = await Promise.all([
+      loadDefaultAgentSetting(),
+      loadLastAgentSetting()
+    ]);
     selectedAgent = resolveInitialAgent(
       agents,
-      saved,
-      selectedAgent,
+      defAgent,
+      lastAgent,
       Object.keys(AGENT_DISPLAY_NAMES)
     );
     await syncAgentDefaults(selectedAgent);
