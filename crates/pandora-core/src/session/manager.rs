@@ -12,9 +12,10 @@ use super::acp::AcpAdapter;
 use super::acp_config::apply_saved_acp_options;
 use super::adapter::{AdapterEvent, ProtocolAdapter, SessionCapabilities};
 use super::claude::ClaudeStreamAdapter;
+use super::context::{build_context_prompt, clear_pending_context, has_pending_context};
 pub use super::history::SessionHistory;
 use super::history::{load_items_from_db, load_session_history, read_setting_str};
-use super::item::SessionState;
+use super::item::{ItemKind, SessionState};
 use super::lifecycle::stop_session_handles;
 use super::stderr::{truncate_chars, StderrBuffer};
 use super::turn::{emit_state, TurnBuffer};
@@ -61,21 +62,41 @@ impl SessionManager {
         let orch = self.require_chat_orch(orch_id)?;
         let session = self.get_or_create_session(&orch).await?;
         self.ensure_not_busy(&session).await?;
-        let item_id =
-            session
-                .buffer
-                .lock()
-                .await
-                .push_user(&self.store, &self.events, text.clone())?;
+        let pending = has_pending_context(&self.store, orch_id);
+        let prompt_text = if pending {
+            build_context_prompt(&self.store, orch_id, &orch.agent, &text)?
+        } else {
+            text.clone()
+        };
+        let (item_id, is_first_user) = {
+            let mut buf = session.buffer.lock().await;
+            let had_user = buf
+                .items()
+                .iter()
+                .any(|i| matches!(i.kind, ItemKind::User { .. }));
+            let id = buf.push_user(&self.store, &self.events, text.clone())?;
+            (id, !had_user)
+        };
+        if is_first_user {
+            crate::orch::title::apply_auto_title_if_pending(
+                &self.store,
+                &self.events,
+                orch_id,
+                &text,
+            );
+        }
         if let Err(err) = self.ensure_started(&orch, &session).await {
             self.fail_active_turn(&session, &err.to_string(), SessionState::Exited)
                 .await;
             return Err(err);
         }
-        if let Err(err) = self.spawn_prompt(&session, text).await {
+        if let Err(err) = self.spawn_prompt(&session, prompt_text).await {
             self.fail_active_turn(&session, &err.to_string(), SessionState::Exited)
                 .await;
             return Err(err);
+        }
+        if pending {
+            clear_pending_context(&self.store, orch_id);
         }
         Ok(item_id)
     }
@@ -120,7 +141,7 @@ impl SessionManager {
                 (ProtocolAdapter::Acp(acp), info, rx)
             }
         };
-        self.finish_connect(&session, adapter, info, event_rx, None)
+        self.finish_connect(&session, &orch.agent, adapter, info, event_rx, None)
             .await;
         Ok(())
     }
@@ -225,7 +246,7 @@ impl SessionManager {
         }
     }
 
-    fn require_chat_orch(&self, orch_id: i64) -> Result<Orchestrator, CoreError> {
+    pub(super) fn require_chat_orch(&self, orch_id: i64) -> Result<Orchestrator, CoreError> {
         let orch = self
             .store
             .get_orchestrator(orch_id)?
@@ -248,7 +269,7 @@ impl SessionManager {
         Ok(orch)
     }
 
-    async fn get_or_create_session(
+    pub(super) async fn get_or_create_session(
         &self,
         orch: &Orchestrator,
     ) -> Result<Arc<OrchestratorSession>, CoreError> {
@@ -299,7 +320,10 @@ impl SessionManager {
             .ok_or_else(|| CoreError::Invalid(format!("no active session for {orch_id}")))
     }
 
-    async fn ensure_not_busy(&self, session: &OrchestratorSession) -> Result<(), CoreError> {
+    pub(super) async fn ensure_not_busy(
+        &self,
+        session: &OrchestratorSession,
+    ) -> Result<(), CoreError> {
         let st = *session.state.lock().await;
         if matches!(
             st,

@@ -100,6 +100,10 @@ pub enum ItemKind {
         #[serde(skip_serializing_if = "Option::is_none")]
         code: Option<i32>,
     },
+    AgentSwitch {
+        from: String,
+        to: String,
+    },
 }
 
 impl ItemKind {
@@ -114,14 +118,17 @@ impl ItemKind {
             Self::TurnEnd { .. } => "turn_end",
             Self::Error { .. } => "error",
             Self::Exited { .. } => "exited",
+            Self::AgentSwitch { .. } => "agent_switch",
         }
     }
 
     pub fn is_final_for_persist(&self) -> bool {
         match self {
-            Self::User { .. } | Self::TurnEnd { .. } | Self::Error { .. } | Self::Exited { .. } => {
-                true
-            }
+            Self::User { .. }
+            | Self::TurnEnd { .. }
+            | Self::Error { .. }
+            | Self::Exited { .. }
+            | Self::AgentSwitch { .. } => true,
             Self::Tool { status, .. } => {
                 matches!(status, ToolStatus::Completed | ToolStatus::Failed)
             }

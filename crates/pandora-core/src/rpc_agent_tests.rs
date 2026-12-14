@@ -54,3 +54,87 @@ async fn agent_list_includes_chat_for_agy_and_claude() {
     assert!(!claude["chat"]["models"].as_array().unwrap().is_empty());
     assert!(!claude["effort_values"].as_array().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn agent_list_reads_models_and_efforts_from_cache_after_acp_connect() {
+    use std::sync::Arc;
+    use tokio::sync::broadcast;
+
+    use crate::session::SessionManager;
+    use crate::store::orchestrator::NewOrchestrator;
+
+    let reg = Arc::new(Registry::builtin().unwrap());
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let (events, _) = broadcast::channel(8);
+    let proj = store.insert_project("/tmp/repo", "repo").unwrap();
+    let orch = store
+        .insert_orchestrator(NewOrchestrator {
+            project_id: proj.id,
+            number: 1,
+            slug: Some("chat"),
+            agent: "agy",
+            worktree_path: Some("/tmp/wt"),
+            branch: Some("pandora/or1-chat"),
+        })
+        .unwrap();
+    store.set_orchestrator_open_in(orch.id, "chat").unwrap();
+
+    let (cr, cw, agent_task) = spawn_fake_agy_with_options();
+    let mgr = SessionManager::new(Arc::clone(&store), Arc::clone(&reg), events);
+    mgr.attach_duplex(orch.id, cr, cw).await.unwrap();
+    agent_task.await.unwrap();
+
+    let resp = handle_list(&reg, &store, 2).await;
+    let items = resp.result.unwrap();
+    let agy = items
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["id"] == "agy")
+        .unwrap();
+    assert_eq!(
+        agy["chat"]["models"],
+        json!([{ "id": "g4", "name": "Gemini 4" }])
+    );
+    assert_eq!(
+        agy["chat"]["effort_values"],
+        json!([{ "id": "low", "name": "Low" }, { "id": "med", "name": "Medium" }])
+    );
+}
+
+fn spawn_fake_agy_with_options() -> (
+    tokio::io::ReadHalf<tokio::io::DuplexStream>,
+    tokio::io::WriteHalf<tokio::io::DuplexStream>,
+    tokio::task::JoinHandle<()>,
+) {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+    let (client_io, agent_io) = tokio::io::duplex(64 * 1024);
+    let (cr, cw) = tokio::io::split(client_io);
+    let (ar, mut aw) = tokio::io::split(agent_io);
+    let handle = tokio::spawn(async move {
+        let mut reader = BufReader::new(ar);
+        let mut line = String::new();
+        reader.read_line(&mut line).await.unwrap();
+        let init: serde_json::Value = serde_json::from_str(&line).unwrap();
+        let r1 = json!({ "jsonrpc": "2.0", "id": init["id"], "result": { "protocolVersion": 1, "agentCapabilities": {} } });
+        aw.write_all(format!("{r1}\n").as_bytes()).await.unwrap();
+        line.clear();
+        reader.read_line(&mut line).await.unwrap();
+        let new_req: serde_json::Value = serde_json::from_str(&line).unwrap();
+        let r2 = json!({
+            "jsonrpc": "2.0",
+            "id": new_req["id"],
+            "result": {
+                "sessionId": "s-cache",
+                "configOptions": [
+                    { "id": "model", "category": "model", "type": "select", "currentValue": "g4", "options": [{ "value": "g4", "name": "Gemini 4" }] },
+                    { "id": "thought_level", "category": "thought_level", "type": "select", "currentValue": "med", "options": [{ "value": "low", "name": "Low" }, { "value": "med", "name": "Medium" }] }
+                ]
+            }
+        });
+        aw.write_all(format!("{r2}\n").as_bytes()).await.unwrap();
+        aw.flush().await.unwrap();
+    });
+    (cr, cw, handle)
+}

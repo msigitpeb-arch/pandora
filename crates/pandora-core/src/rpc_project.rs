@@ -73,6 +73,7 @@ pub async fn dispatch(
         "project.list" => handle_list(store, data_dir, req).await,
         "project.remove" => handle_remove(store, data_dir, req).await,
         "project.branches" => handle_branches(store, data_dir, req).await,
+        "project.discovered_worktrees" => handle_discovered_worktrees(store, data_dir, req).await,
         "orch.create" => handle_orch_create(store, data_dir, req).await,
         "orch.list" => handle_orch_list(store, data_dir, req).await,
         "orch.remove" => handle_orch_remove(store, data_dir, req).await,
@@ -164,6 +165,22 @@ async fn handle_branches(store: &Arc<Store>, data_dir: &Path, req: &Request) -> 
     };
     run_service(store, data_dir, req.id, move |svc| {
         let result = svc.list_branches(params.project_id)?;
+        serde_json::to_value(result).map_err(|e| CoreError::Invalid(e.to_string()))
+    })
+    .await
+}
+
+async fn handle_discovered_worktrees(
+    store: &Arc<Store>,
+    data_dir: &Path,
+    req: &Request,
+) -> Response {
+    let params: ListOrchParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    run_service(store, data_dir, req.id, move |svc| {
+        let result = svc.discovered_worktrees(params.project_id)?;
         serde_json::to_value(result).map_err(|e| CoreError::Invalid(e.to_string()))
     })
     .await

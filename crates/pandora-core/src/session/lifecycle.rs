@@ -13,6 +13,7 @@ use super::claude::ClaudeStreamAdapter;
 use super::history::read_setting_str;
 use super::item::SessionState;
 use super::manager::{OrchestratorSession, SessionManager};
+use super::models_cache::save_models_cache;
 use super::process::spawn_structured_process;
 use super::stderr::{truncate_chars, StderrBuffer};
 use super::turn::emit_state;
@@ -105,14 +106,22 @@ impl SessionManager {
         };
         let (merged_rx, child_handle) =
             monitor_child_exit(proc.child, event_rx, orch.id, proc.stderr);
-        self.finish_connect(session, adapter, info, merged_rx, Some(child_handle))
-            .await;
+        self.finish_connect(
+            session,
+            &orch.agent,
+            adapter,
+            info,
+            merged_rx,
+            Some(child_handle),
+        )
+        .await;
         Ok(())
     }
 
     pub(super) async fn finish_connect(
         &self,
         session: &Arc<OrchestratorSession>,
+        agent_id: &str,
         adapter: ProtocolAdapter,
         info: StartInfo,
         event_rx: mpsc::Receiver<AdapterEvent>,
@@ -123,6 +132,7 @@ impl SessionManager {
                 .store
                 .set_orchestrator_agent_session_id(session.orch_id, Some(sid));
         }
+        save_models_cache(&self.store, agent_id, &info.capabilities);
         *session.caps.lock().await = info.capabilities;
         *session.adapter.lock().await = Some(adapter);
         *session.child_task.lock().await = child_handle;

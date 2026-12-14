@@ -1,7 +1,9 @@
 mod acp_config_and_errors;
 mod acp_flow;
+mod auto_title;
 mod claude_flow;
 mod orch_open_in;
+mod switch_agent;
 
 use std::sync::Arc;
 use std::time::Duration;

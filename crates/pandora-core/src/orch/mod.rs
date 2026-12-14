@@ -7,6 +7,7 @@ mod rpc_task;
 pub mod switch;
 pub mod task_state;
 pub mod tasks;
+pub mod title;
 pub mod wake;
 
 pub use switch::SwitchCoordinator;

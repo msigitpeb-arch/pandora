@@ -23,7 +23,10 @@ use crate::CoreError;
 struct CreateOrchParams {
     project_id: i64,
     agent: String,
+    #[serde(default)]
     title: String,
+    #[serde(default)]
+    title_auto: bool,
     base: Option<String>,
     #[serde(default)]
     start: bool,
@@ -102,6 +105,21 @@ async fn handle_orch_create(state: &CoreState, req: &Request) -> Response {
             return map_core_error(req.id, err);
         }
         orch.open_in = open_in;
+    }
+    let trimmed_title = p.title.trim();
+    if !trimmed_title.is_empty() {
+        if let Err(err) = state.store.set_orchestrator_title(orch.id, trimmed_title) {
+            return map_core_error(req.id, err);
+        }
+        orch.title = Some(trimmed_title.to_owned());
+    }
+    if p.title_auto {
+        if let Err(err) = state
+            .store
+            .set_setting(&format!("orch.{}.title_auto", orch.id), &json!("1"))
+        {
+            return map_core_error(req.id, err);
+        }
     }
     if let Err(err) = save_orch_prefs(
         &state.store,

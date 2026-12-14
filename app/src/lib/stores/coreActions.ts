@@ -1,6 +1,11 @@
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { coreCall, hasTauriRuntime } from '$lib/ipc/client';
 import type {
+  DiscoveredWorktreesResponse,
+  SwitchSessionAgentParams,
+  SwitchSessionAgentResponse
+} from '$lib/ipc/types';
+import type {
   AgentInfo,
   NotificationItem,
   Orchestrator,
@@ -179,4 +184,18 @@ export async function setTaskStatus(taskId: number, status: string): Promise<voi
 export async function markNotificationsRead(ids: number[]): Promise<void> {
   if (!hasTauriRuntime()) return;
   await coreCall('notification.mark_read', { ids });
+}
+
+export async function switchSessionAgent(
+  params: SwitchSessionAgentParams
+): Promise<SwitchSessionAgentResponse> {
+  return coreCall<SwitchSessionAgentResponse>('session.switch_agent', { ...params });
+}
+
+export async function loadDiscoveredWorktrees(
+  projectId: number
+): Promise<DiscoveredWorktreesResponse> {
+  return coreCall<DiscoveredWorktreesResponse>('project.discovered_worktrees', {
+    project_id: projectId
+  });
 }

@@ -32,6 +32,14 @@ struct SetModelParams {
     effort: Option<String>,
 }
 
+#[derive(Deserialize)]
+struct SwitchAgentParams {
+    orchestrator_id: i64,
+    agent: String,
+    model: Option<String>,
+    effort: Option<String>,
+}
+
 pub async fn dispatch(
     sessions: &SessionManager,
     req: &Request,
@@ -42,6 +50,7 @@ pub async fn dispatch(
         "session.cancel" => handle_cancel(sessions, req).await,
         "session.permission" => handle_permission(sessions, req).await,
         "session.set_model" => handle_set_model(sessions, req).await,
+        "session.switch_agent" => handle_switch_agent(sessions, req).await,
         "session.history" => handle_history(sessions, req).await,
         _ => return None,
     };
@@ -91,6 +100,25 @@ async fn handle_set_model(sessions: &SessionManager, req: &Request) -> Response 
     };
     match sessions
         .set_model(p.orchestrator_id, p.model.as_deref(), p.effort.as_deref())
+        .await
+    {
+        Ok(()) => Response::ok(req.id, json!({ "ok": true })),
+        Err(err) => map_err(req.id, err),
+    }
+}
+
+async fn handle_switch_agent(sessions: &SessionManager, req: &Request) -> Response {
+    let p: SwitchAgentParams = match parse_params(req) {
+        Ok(p) => p,
+        Err(resp) => return resp,
+    };
+    match sessions
+        .switch_agent(
+            p.orchestrator_id,
+            &p.agent,
+            p.model.as_deref(),
+            p.effort.as_deref(),
+        )
         .await
     {
         Ok(()) => Response::ok(req.id, json!({ "ok": true })),
