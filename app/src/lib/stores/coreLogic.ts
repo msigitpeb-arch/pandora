@@ -1,7 +1,7 @@
 import type { CoreEvent, CoreStatus } from '$lib/ipc/client';
 
 export type PageId =
-  'home' | 'chat' | 'worker' | 'flow' | 'notif' | 'skills' | 'agents' | 'settings';
+  'home' | 'chat' | 'worker' | 'shell' | 'flow' | 'notif' | 'skills' | 'agents' | 'settings';
 
 export type ConnectionState = 'connecting' | 'connected' | 'restarting' | 'disconnected';
 

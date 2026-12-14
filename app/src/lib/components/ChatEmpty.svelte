@@ -3,6 +3,7 @@
 
   interface Props {
     disabled?: boolean;
+    agentName?: string;
     canCreateOrch?: boolean;
     onPickSuggestion: (text: string) => void;
     onOpenNewOrch?: () => void;
@@ -10,6 +11,7 @@
 
   let {
     disabled = false,
+    agentName,
     canCreateOrch = false,
     onPickSuggestion,
     onOpenNewOrch
@@ -25,7 +27,12 @@
 <div class="empty">
   <DitherTitle lines={['Mulai dari', 'tugas besar']} width={600} height={190} center={true} />
   <p class="lead">
-    Orchestrator memecahnya jadi task, menjalankan worker CLI, dan melapor ke Workflow.
+    {#if agentName}
+      Mulai chat dengan {agentName}. Orchestrator memecah tugas jadi task, menjalankan worker CLI,
+      dan melapor ke Workflow.
+    {:else}
+      Orchestrator memecahnya jadi task, menjalankan worker CLI, dan melapor ke Workflow.
+    {/if}
   </p>
   {#if disabled}
     <div class="no-orch">

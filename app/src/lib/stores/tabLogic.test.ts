@@ -62,4 +62,28 @@ describe('tabLogic', () => {
     const st = resolveWorkerStatus(model.workers[0], undefined, 'blocked', undefined);
     expect(st).toEqual({ label: 'Needs you', needsYou: true, live: true });
   });
+
+  it('opens, labels, and closes shell tabs', () => {
+    const model = createInitialCoreModel();
+    let tabs: TabRef[] = [{ kind: 'orch', id: 1 }];
+    tabs = openTabInList(tabs, { kind: 'shell', id: 42 });
+    tabs = openTabInList(tabs, { kind: 'shell', id: 42 });
+    expect(tabs).toEqual([
+      { kind: 'orch', id: 1 },
+      { kind: 'shell', id: 42 }
+    ]);
+
+    const views = buildTabViews(tabs, { kind: 'shell', id: 42 }, model, { 42: 2 });
+    expect(views[1]).toMatchObject({
+      key: 'shell-42',
+      kind: 'shell',
+      id: 42,
+      label: 'Shell · O2',
+      active: true
+    });
+
+    const closed = closeTabInList(tabs, { kind: 'shell', id: 42 }, { kind: 'shell', id: 42 });
+    expect(closed.tabs).toEqual([{ kind: 'orch', id: 1 }]);
+    expect(closed.nextActive).toEqual({ kind: 'orch', id: 1 });
+  });
 });

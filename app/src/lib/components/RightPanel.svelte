@@ -15,16 +15,17 @@
     activeOrch,
     tasks,
     workers,
+    tab = $bindable('files'),
     onOpenTask
   }: {
     projectName: string | null;
     activeOrch: Orchestrator | null;
     tasks: TaskItem[];
     workers: WorkerRecord[];
+    tab?: 'files' | 'changes' | 'tasks';
     onOpenTask: (task: PanelTaskRow) => void;
   } = $props();
 
-  let tab = $state<'files' | 'changes' | 'tasks'>('files');
   let files = $state<string[]>([]);
   let diffs = $state<DiffEntry[]>([]);
   let collapsed = $state<Record<string, boolean>>({});

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildChatDisplayItems,
+  chatModeFor,
   extractPermissionPrompt,
   mergeChatMessages,
   type RawChatMessage
@@ -40,5 +41,15 @@ describe('chatLogic', () => {
       'Do you want to proceed?'
     ]);
     expect(prompt).toContain('git init');
+  });
+
+  it('resolves chat mode from paneMode override or agent fallback', () => {
+    expect(chatModeFor('claude', 'terminal')).toBe('terminal');
+    expect(chatModeFor('agy', 'transcript')).toBe('transcript');
+    expect(chatModeFor('claude')).toBe('transcript');
+    expect(chatModeFor('agy')).toBe('terminal');
+    expect(chatModeFor('opencode')).toBe('terminal');
+    expect(chatModeFor('codex')).toBe('terminal');
+    expect(chatModeFor('gemini')).toBe('terminal');
   });
 });

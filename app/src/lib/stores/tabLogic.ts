@@ -1,13 +1,15 @@
 import type { CoreModel, PaneInfo, TaskItem, WorkerRecord } from './coreLogic';
 
+export type TabKind = 'orch' | 'worker' | 'shell';
+
 export interface TabRef {
-  kind: 'orch' | 'worker';
+  kind: TabKind;
   id: number;
 }
 
 export interface TabView {
   key: string;
-  kind: 'orch' | 'worker';
+  kind: TabKind;
   id: number;
   label: string;
   active: boolean;
@@ -40,7 +42,12 @@ export function closeTabInList(
   return { tabs: nextTabs, nextActive: nextTabs[nextIdx] };
 }
 
-export function buildTabViews(tabs: TabRef[], active: TabRef | null, model: CoreModel): TabView[] {
+export function buildTabViews(
+  tabs: TabRef[],
+  active: TabRef | null,
+  model: CoreModel,
+  shellOrchByPane: Record<number, number> = {}
+): TabView[] {
   const orchById = new Map(model.orchestrators.map((o) => [o.id, o]));
   const workerById = new Map(model.workers.map((w) => [w.id, w]));
   return tabs.map((t) => {
@@ -48,6 +55,11 @@ export function buildTabViews(tabs: TabRef[], active: TabRef | null, model: Core
       const o = orchById.get(t.id);
       const label = o ? `O${o.number} · ${o.agent}` : `O${t.id}`;
       return { key: `orch-${t.id}`, kind: 'orch', id: t.id, label, active: sameTab(t, active) };
+    }
+    if (t.kind === 'shell') {
+      const num = shellOrchByPane[t.id];
+      const label = num != null ? `Shell · O${num}` : `Shell · #${t.id}`;
+      return { key: `shell-${t.id}`, kind: 'shell', id: t.id, label, active: sameTab(t, active) };
     }
     const w = workerById.get(t.id);
     const code = w?.task_id ?? t.id;

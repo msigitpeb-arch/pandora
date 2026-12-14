@@ -106,6 +106,16 @@ export async function startOrchPane(orchId: number): Promise<void> {
   await coreCall('orch.start', { orchestrator_id: orchId });
 }
 
+export async function spawnShellPane(orchestratorId: number): Promise<number> {
+  const res = await coreCall<{ id: number }>('pane.spawn', { orchestrator_id: orchestratorId });
+  return res.id;
+}
+
+export async function killPane(paneId: number): Promise<void> {
+  if (!hasTauriRuntime()) return;
+  await coreCall('pane.kill', { id: paneId });
+}
+
 export async function createTask(
   orchestratorId: number,
   title: string,

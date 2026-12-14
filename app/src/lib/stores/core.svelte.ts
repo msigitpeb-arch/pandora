@@ -12,6 +12,8 @@ class CoreStore {
   activeProjectId = $state<number | null>(null);
   activeOrchId = $state<number | null>(null);
   activeWorkerId = $state<number | null>(null);
+  activeShellPaneId = $state<number | null>(null);
+  shellOrchByPane = $state<Record<number, number>>({});
   openTabs = $state<TabRef[]>([]);
   showOrchTerm = $state(false);
   rendererPref = $state<RendererPreference>('auto');
@@ -46,6 +48,9 @@ class CoreStore {
   }
 
   get activeTab(): TabRef | null {
+    if (this.page === 'shell' && this.activeShellPaneId != null) {
+      return { kind: 'shell', id: this.activeShellPaneId };
+    }
     if (this.page === 'worker' && this.activeWorkerId != null) {
       return { kind: 'worker', id: this.activeWorkerId };
     }
@@ -91,12 +96,26 @@ class CoreStore {
     this.page = 'worker';
   }
 
+  openShell(paneId: number) {
+    this.activeShellPaneId = paneId;
+    this.activeWorkerId = null;
+    this.openTabs = openTabInList(this.openTabs, { kind: 'shell', id: paneId });
+    this.page = 'shell';
+  }
+
   closeTab(ref: TabRef) {
     const res = closeTabInList(this.openTabs, ref, this.activeTab);
     this.openTabs = res.tabs;
+    if (ref.kind === 'shell') {
+      const next = { ...this.shellOrchByPane };
+      delete next[ref.id];
+      this.shellOrchByPane = next;
+      void actions.killPane(ref.id).catch(() => {});
+    }
     if (res.nextActive) {
       if (res.nextActive.kind === 'orch') this.openOrchestrator(res.nextActive.id);
-      else this.openWorker(res.nextActive.id);
+      else if (res.nextActive.kind === 'worker') this.openWorker(res.nextActive.id);
+      else this.openShell(res.nextActive.id);
     } else if (this.activeOrchId != null) {
       this.openOrchestrator(this.activeOrchId);
     } else {
@@ -139,17 +158,11 @@ class CoreStore {
     this.initialized = false;
   }
 
-  async connectAndSync() {
-    this.model = { ...this.model, connection: 'connecting', error: '' };
+  private async runConnection(fn: () => Promise<ipc.CoreStatus>, extra?: Partial<logic.CoreModel>) {
     try {
-      const status = await ipc.coreConnect();
-      this.model = { ...this.model, connection: 'connected', status, error: '' };
-      await Promise.all([
-        this.refreshSnapshot(),
-        this.loadSidebarLayout(),
-        this.loadRendererSetting()
-      ]);
-      await this.loadBypassSettings();
+      const status = await fn();
+      this.model = { ...this.model, connection: 'connected', status, error: '', ...extra };
+      await this.refreshSnapshot();
     } catch (err) {
       this.model = {
         ...this.model,
@@ -157,6 +170,14 @@ class CoreStore {
         error: err instanceof Error ? err.message : String(err)
       };
     }
+  }
+
+  async connectAndSync() {
+    this.model = { ...this.model, connection: 'connecting', error: '' };
+    await this.runConnection(() => ipc.coreConnect());
+    if (this.model.connection !== 'connected') return;
+    await Promise.all([this.loadSidebarLayout(), this.loadRendererSetting()]);
+    await this.loadBypassSettings();
   }
 
   async refreshSnapshot() {
@@ -223,8 +244,15 @@ class CoreStore {
     return orch;
   }
 
-  async startOrchPane(orchId: number) {
-    await actions.startOrchPane(orchId);
+  startOrchPane = (orchId: number) =>
+    actions.startOrchPane(orchId).then(() => this.refreshSnapshot());
+
+  async spawnShellTab() {
+    const orch = this.activeOrch;
+    if (!orch) return;
+    const paneId = await actions.spawnShellPane(orch.id);
+    this.shellOrchByPane = { ...this.shellOrchByPane, [paneId]: orch.number };
+    this.openShell(paneId);
     await this.refreshSnapshot();
   }
 
@@ -234,15 +262,11 @@ class CoreStore {
     return task;
   }
 
-  async dispatchTask(taskId: number, agent: string | null = null) {
-    await actions.dispatchTask(taskId, agent);
-    await this.refreshSnapshot();
-  }
+  dispatchTask = (taskId: number, agent: string | null = null) =>
+    actions.dispatchTask(taskId, agent).then(() => this.refreshSnapshot());
 
-  async setTaskStatus(taskId: number, status: string) {
-    await actions.setTaskStatus(taskId, status);
-    await this.refreshSnapshot();
-  }
+  setTaskStatus = (taskId: number, status: string) =>
+    actions.setTaskStatus(taskId, status).then(() => this.refreshSnapshot());
 
   async markNotificationsRead(ids: number[]) {
     if (ids.length === 0) return;
@@ -257,24 +281,7 @@ class CoreStore {
 
   async restartCore() {
     this.model = { ...this.model, connection: 'restarting', error: '' };
-    try {
-      const status = await ipc.coreRestart();
-      this.model = {
-        ...this.model,
-        connection: 'connected',
-        status,
-        restarted: true,
-        envChanged: false,
-        error: ''
-      };
-      await this.refreshSnapshot();
-    } catch (err) {
-      this.model = {
-        ...this.model,
-        connection: 'disconnected',
-        error: err instanceof Error ? err.message : String(err)
-      };
-    }
+    await this.runConnection(() => ipc.coreRestart(), { restarted: true, envChanged: false });
   }
 
   private handleEvent(ev: ipc.CoreEvent) {
@@ -283,14 +290,8 @@ class CoreStore {
       const item = ev.data as unknown as logic.NotificationItem;
       if (item && typeof item.title === 'string') void notifyOsIfBlurred(item);
     }
-    if (
-      ev.topic === 'task_changed' ||
-      ev.topic === 'core_started' ||
-      ev.topic === 'inbox_message' ||
-      ev.topic === 'pane_exited'
-    ) {
-      void this.refreshSnapshot();
-    }
+    const refreshTopics = ['task_changed', 'core_started', 'inbox_message', 'pane_exited'];
+    if (refreshTopics.includes(ev.topic)) void this.refreshSnapshot();
   }
 }
 

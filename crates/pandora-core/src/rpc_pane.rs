@@ -17,7 +17,7 @@ use crate::CoreError;
 
 #[derive(Deserialize)]
 struct SpawnParams {
-    command: String,
+    command: Option<String>,
     #[serde(default)]
     args: Vec<String>,
     cwd: Option<PathBuf>,
@@ -70,9 +70,10 @@ fn handle_spawn(pty: &PtyManager, store: &Store, req: &Request) -> Response {
         Ok(p) => p,
         Err(resp) => return resp,
     };
-    if params.command.trim().is_empty() {
-        return invalid_resp(req.id, "command must not be empty");
-    }
+    let command = match resolve_spawn_command(params.command) {
+        Ok(cmd) => cmd,
+        Err(msg) => return invalid_resp(req.id, msg),
+    };
     let cols = params.cols.unwrap_or(80);
     let rows = params.rows.unwrap_or(24);
     if cols == 0 || rows == 0 {
@@ -83,7 +84,7 @@ fn handle_spawn(pty: &PtyManager, store: &Store, req: &Request) -> Response {
         Err(msg) => return invalid_resp(req.id, msg),
     };
     let spec = SpawnSpec {
-        command: params.command,
+        command,
         args: params.args,
         cwd,
         cols,
@@ -93,6 +94,31 @@ fn handle_spawn(pty: &PtyManager, store: &Store, req: &Request) -> Response {
     match pty.spawn(spec) {
         Ok(id) => Response::ok(req.id, json!({ "id": id })),
         Err(err) => map_core_error(req.id, err),
+    }
+}
+
+pub(crate) fn default_shell() -> String {
+    #[cfg(windows)]
+    {
+        std::env::var("COMSPEC")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "cmd.exe".to_owned())
+    }
+    #[cfg(not(windows))]
+    {
+        std::env::var("SHELL")
+            .ok()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "/bin/sh".to_owned())
+    }
+}
+
+fn resolve_spawn_command(command: Option<String>) -> Result<String, String> {
+    match command {
+        Some(cmd) if cmd.trim().is_empty() => Err("command must not be empty".to_owned()),
+        Some(cmd) => Ok(cmd),
+        None => Ok(default_shell()),
     }
 }
 
@@ -275,4 +301,40 @@ fn map_core_error(id: u64, err: CoreError) -> Response {
         _ => ErrorCode::Internal,
     };
     Response::err(id, ErrorBody::new(code, err.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolve_spawn_command_handles_explicit_empty_and_default() {
+        assert_eq!(
+            resolve_spawn_command(Some("pwsh".to_owned())).unwrap(),
+            "pwsh"
+        );
+        assert!(resolve_spawn_command(Some("   ".to_owned())).is_err());
+        let shell = resolve_spawn_command(None).unwrap();
+        assert!(!shell.trim().is_empty());
+    }
+
+    #[test]
+    fn resolve_spawn_cwd_uses_orchestrator_worktree() {
+        use crate::store::orchestrator::NewOrchestrator;
+
+        let store = Store::open_in_memory().unwrap();
+        let proj = store.insert_project("/tmp/repo", "repo").unwrap();
+        let orch = store
+            .insert_orchestrator(NewOrchestrator {
+                project_id: proj.id,
+                number: 1,
+                slug: Some("demo"),
+                agent: "agy",
+                worktree_path: Some("/tmp/wt-demo"),
+                branch: None,
+            })
+            .unwrap();
+        let cwd = resolve_spawn_cwd(&store, Some(orch.id), None).unwrap();
+        assert_eq!(cwd, PathBuf::from("/tmp/wt-demo"));
+    }
 }

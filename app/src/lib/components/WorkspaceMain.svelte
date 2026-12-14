@@ -6,20 +6,51 @@
   import OrchTerminalView from '$lib/components/OrchTerminalView.svelte';
   import TabBar from '$lib/components/TabBar.svelte';
   import WorkerView from '$lib/components/WorkerView.svelte';
+  import XtermPane from '$lib/components/XtermPane.svelte';
   import { chatStore } from '$lib/stores/chat.svelte';
+  import { chatModeFor } from '$lib/stores/chatLogic';
   import { coreStore } from '$lib/stores/core.svelte';
   import { buildTabViews, type TabRef } from '$lib/stores/tabLogic';
 
   interface Props {
     onOpenNewOrch: () => void;
+    onOpenDiff: () => void;
   }
 
-  let { onOpenNewOrch }: Props = $props();
+  let { onOpenNewOrch, onOpenDiff }: Props = $props();
   let attachOpen = $state(false);
 
-  const showDotField = $derived(coreStore.page === 'chat' && !coreStore.showOrchTerm);
+  const activeOrchPane = $derived(coreStore.activeOrch?.pane_id ?? null);
+  const activeOrchMode = $derived(
+    coreStore.activeOrch
+      ? chatModeFor(
+          coreStore.activeOrch.agent,
+          activeOrchPane != null ? chatStore.modeByPane[activeOrchPane] : undefined
+        )
+      : 'transcript'
+  );
+  const showDotField = $derived(
+    coreStore.page === 'chat' &&
+      (!coreStore.activeOrch || (!coreStore.showOrchTerm && activeOrchMode === 'transcript'))
+  );
+  const showComposer = $derived(
+    coreStore.page === 'chat' &&
+      (!coreStore.activeOrch || activeOrchMode === 'terminal' || !coreStore.showOrchTerm)
+  );
+  const showTerminalArea = $derived(
+    coreStore.page === 'worker' ||
+      coreStore.page === 'shell' ||
+      (coreStore.page === 'chat' &&
+        Boolean(coreStore.activeOrch) &&
+        (activeOrchMode === 'terminal' || coreStore.showOrchTerm))
+  );
   const tabViews = $derived(
-    buildTabViews(coreStore.openTabs, coreStore.activeTab, coreStore.model)
+    buildTabViews(
+      coreStore.openTabs,
+      coreStore.activeTab,
+      coreStore.model,
+      coreStore.shellOrchByPane
+    )
   );
   const activeWorkerTask = $derived(
     coreStore.activeWorker?.task_id != null
@@ -31,7 +62,6 @@
       ? coreStore.model.panes.find((p) => p.id === coreStore.activeWorker?.pane_id)
       : undefined
   );
-  const activeOrchPane = $derived(coreStore.activeOrch?.pane_id ?? null);
   const currentMessages = $derived(
     activeOrchPane != null ? (chatStore.messagesByPane[activeOrchPane] ?? []) : []
   );
@@ -41,7 +71,8 @@
 
   function handlePickTab(ref: TabRef) {
     if (ref.kind === 'orch') coreStore.openOrchestrator(ref.id);
-    else coreStore.openWorker(ref.id);
+    else if (ref.kind === 'worker') coreStore.openWorker(ref.id);
+    else coreStore.openShell(ref.id);
   }
 
   async function handleSendToOrch(text: string) {
@@ -66,16 +97,21 @@
 
 <TabBar
   tabs={tabViews}
-  showTermToggle={coreStore.page === 'chat'}
+  showTermToggle={coreStore.page === 'chat' &&
+    Boolean(coreStore.activeOrch) &&
+    activeOrchMode === 'transcript'}
   showOrchTerm={coreStore.showOrchTerm}
   canNewTab={true}
+  hasActiveOrch={Boolean(coreStore.activeOrch)}
   onPick={handlePickTab}
   onClose={(ref) => coreStore.closeTab(ref)}
   onNewTab={onOpenNewOrch}
+  onNewShell={() => void coreStore.spawnShellTab()}
+  {onOpenDiff}
   onToggleTerm={() => coreStore.toggleOrchTerm()}
 />
 
-<div class="scroll-area">
+<div class="scroll-area" class:no-scroll={showTerminalArea}>
   {#if coreStore.page === 'worker' && coreStore.activeWorker}
     <WorkerView
       worker={coreStore.activeWorker}
@@ -86,10 +122,17 @@
         : undefined}
       rendererPref={coreStore.rendererPref}
     />
-  {:else if coreStore.page === 'chat' && coreStore.showOrchTerm && coreStore.activeOrch}
+  {:else if coreStore.page === 'shell' && coreStore.activeShellPaneId != null}
+    <div class="shell-pane">
+      {#key coreStore.activeShellPaneId}
+        <XtermPane paneId={coreStore.activeShellPaneId} rendererPref={coreStore.rendererPref} />
+      {/key}
+    </div>
+  {:else if coreStore.page === 'chat' && coreStore.activeOrch && (activeOrchMode === 'terminal' || coreStore.showOrchTerm)}
     <OrchTerminalView
       orch={coreStore.activeOrch}
       rendererPref={coreStore.rendererPref}
+      showInput={activeOrchMode === 'transcript'}
       onStartPane={(id) => coreStore.startOrchPane(id)}
     />
   {:else}
@@ -98,9 +141,6 @@
       canCreateOrch={true}
       messages={currentMessages}
       archives={currentArchives}
-      mode={activeOrchPane != null
-        ? (chatStore.modeByPane[activeOrchPane] ?? 'transcript')
-        : 'transcript'}
       blockedPrompt={activeOrchPane != null
         ? (chatStore.permPromptByPane[activeOrchPane] ?? null)
         : null}
@@ -110,7 +150,6 @@
         activeOrchPane != null && void chatStore.answerPermission(activeOrchPane, true)}
       onDeny={() =>
         activeOrchPane != null && void chatStore.answerPermission(activeOrchPane, false)}
-      onOpenTerminal={() => coreStore.toggleOrchTerm()}
       {onOpenNewOrch}
       onConfirmSwitch={() => void handleConfirmSwitch()}
       onCancelSwitch={() => void chatStore.cancelSwitch()}
@@ -118,7 +157,7 @@
   {/if}
 </div>
 
-{#if showDotField}
+{#if showComposer}
   <Composer
     orch={coreStore.activeOrch}
     agents={coreStore.model.agents}
@@ -161,5 +200,15 @@
     overflow: auto;
     display: flex;
     flex-direction: column;
+  }
+  .scroll-area.no-scroll {
+    overflow: hidden;
+  }
+  .shell-pane {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
   }
 </style>

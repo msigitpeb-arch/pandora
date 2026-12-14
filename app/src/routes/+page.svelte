@@ -24,6 +24,7 @@
     home: { title: 'Beranda', subtitle: 'Ringkasan workspace dan perhatian akan hadir di sini.' },
     chat: { title: 'Workspace', subtitle: 'Pilih atau mulai orchestrator untuk memulai.' },
     worker: { title: 'Worker', subtitle: 'Terminal worker akan tampil di sini.' },
+    shell: { title: 'Terminal shell', subtitle: 'Terminal shell di worktree aktif.' },
     flow: { title: 'Workflow', subtitle: 'Board task per project akan hadir di sini.' },
     notif: { title: 'Notifikasi', subtitle: 'Peringatan dan permintaan izin akan hadir di sini.' },
     skills: { title: 'Skills', subtitle: 'Pengelolaan skill lokal tiap agent akan hadir di sini.' },
@@ -34,9 +35,12 @@
   let newOrchOpen = $state(false);
   let addProjectOpen = $state(false);
   let paletteOpen = $state(false);
+  let rightTab = $state<'files' | 'changes' | 'tasks'>('files');
 
   const activeMeta = $derived(pageMeta[coreStore.page]);
-  const workPage = $derived(coreStore.page === 'chat' || coreStore.page === 'worker');
+  const workPage = $derived(
+    coreStore.page === 'chat' || coreStore.page === 'worker' || coreStore.page === 'shell'
+  );
   const showSidebar = $derived(coreStore.page === 'home' || workPage);
   const sidebarRows = $derived(
     buildSidebarRows(coreStore.model, coreStore.activeProject?.id ?? null, coreStore.folded, {
@@ -112,7 +116,10 @@
 
     <main class="center" aria-label={activeMeta.title}>
       {#if workPage}
-        <WorkspaceMain onOpenNewOrch={() => (newOrchOpen = true)} />
+        <WorkspaceMain
+          onOpenNewOrch={() => (newOrchOpen = true)}
+          onOpenDiff={() => (rightTab = 'changes')}
+        />
       {:else if coreStore.page === 'home'}
         <HomeView
           onOpenNewOrch={() => (newOrchOpen = true)}
@@ -141,6 +148,7 @@
 
     {#if workPage}
       <RightPanel
+        bind:tab={rightTab}
         projectName={coreStore.activeProject?.name ?? null}
         activeOrch={coreStore.activeOrch}
         tasks={coreStore.model.tasks}

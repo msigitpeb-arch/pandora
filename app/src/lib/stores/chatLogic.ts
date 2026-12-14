@@ -89,6 +89,13 @@ export function extractPermissionPrompt(lines: string[]): string | null {
   return 'minta izin untuk melanjutkan';
 }
 
+export type ChatMode = 'transcript' | 'terminal';
+
+export function chatModeFor(agentId: string, paneMode?: ChatMode): ChatMode {
+  if (paneMode) return paneMode;
+  return agentId === 'claude' ? 'transcript' : 'terminal';
+}
+
 export function mergeChatMessages(
   existing: RawChatMessage[],
   incoming: RawChatMessage[]
