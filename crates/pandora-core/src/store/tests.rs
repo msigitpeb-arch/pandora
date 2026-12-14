@@ -19,6 +19,7 @@ const TABLES: &[&str] = &[
     "setting",
     "skill_install",
     "chat_archive",
+    "chat_item",
     "notification",
 ];
 

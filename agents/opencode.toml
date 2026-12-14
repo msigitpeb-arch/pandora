@@ -20,6 +20,10 @@ user_dir = "~/.config/opencode/skills"
 project_dir = ".opencode/skills"
 format = "skill-md"
 
+[structured]
+protocol = "acp"
+args = ["acp"]
+
 [status]
 working = []
 blocked = []

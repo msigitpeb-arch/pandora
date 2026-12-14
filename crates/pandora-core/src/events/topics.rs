@@ -10,6 +10,8 @@ pub const HANDOFF_DONE: &str = "handoff_done";
 pub const HANDOFF_FAILED: &str = "handoff_failed";
 pub const CORE_STARTED: &str = "core_started";
 pub const NOTIFICATION: &str = "notification";
+pub const SESSION_ITEM: &str = "session_item";
+pub const SESSION_STATE: &str = "session_state";
 
 pub const ALL_TOPICS: &[&str] = &[
     ENV_CHANGED,
@@ -24,6 +26,8 @@ pub const ALL_TOPICS: &[&str] = &[
     HANDOFF_FAILED,
     CORE_STARTED,
     NOTIFICATION,
+    SESSION_ITEM,
+    SESSION_STATE,
 ];
 
 pub fn is_known_topic(topic: &str) -> bool {

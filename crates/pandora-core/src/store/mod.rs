@@ -1,4 +1,5 @@
 pub mod chat_archive;
+pub mod chat_item;
 pub mod kv;
 pub mod migrate;
 pub mod notification;

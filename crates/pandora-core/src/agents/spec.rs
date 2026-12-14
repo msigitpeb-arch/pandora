@@ -11,6 +11,21 @@ pub enum ChatMode {
     Terminal,
 }
 
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Protocol {
+    Acp,
+    ClaudeStream,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct StructuredSpec {
+    pub protocol: Protocol,
+    #[serde(default)]
+    pub args: Vec<String>,
+}
+
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct AgentSpec {
@@ -31,6 +46,7 @@ pub struct AgentSpec {
     pub bypass: Option<BypassSpec>,
     pub resume: Option<ResumeSpec>,
     pub skills: Option<SkillsSpec>,
+    pub structured: Option<StructuredSpec>,
     #[serde(default)]
     pub chat: ChatMode,
     #[serde(default)]

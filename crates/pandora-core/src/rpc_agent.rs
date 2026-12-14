@@ -51,6 +51,9 @@ struct AgentListItem {
     installed: bool,
     version: Option<String>,
     matches: bool,
+    structured: bool,
+    models_flag: bool,
+    effort_values: Vec<String>,
 }
 
 pub async fn dispatch(
@@ -94,6 +97,13 @@ async fn handle_list(registry: &Registry, req_id: u64) -> Response {
 fn spawn_detect(spec: AgentSpec) -> JoinHandle<AgentListItem> {
     tokio::task::spawn_blocking(move || {
         let det = detect(&spec);
+        let structured = spec.structured.is_some();
+        let models_flag = spec.model.is_some();
+        let effort_values = spec
+            .effort
+            .as_ref()
+            .map(|e| e.values.clone())
+            .unwrap_or_default();
         AgentListItem {
             id: spec.id,
             name: spec.name,
@@ -101,6 +111,9 @@ fn spawn_detect(spec: AgentSpec) -> JoinHandle<AgentListItem> {
             installed: det.installed,
             version: det.version,
             matches: det.matches,
+            structured,
+            models_flag,
+            effort_values,
         }
     })
 }
@@ -272,7 +285,7 @@ fn resolve_agent_cwd(
         .map_err(|m| err_resp(req_id, ErrorCode::InvalidMessage, m))
 }
 
-async fn find_binary_core(agent_id: &str, binary: &str) -> Result<PathBuf, CoreError> {
+pub(crate) async fn find_binary_core(agent_id: &str, binary: &str) -> Result<PathBuf, CoreError> {
     let bin = binary.to_owned();
     match tokio::task::spawn_blocking(move || which::which(&bin)).await {
         Ok(Ok(path)) => Ok(path),

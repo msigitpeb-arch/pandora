@@ -16,6 +16,7 @@ use crate::events::EventFilter;
 use crate::orch::{SwitchCoordinator, WakeCoordinator};
 use crate::pty::PtyManager;
 use crate::rpc_router;
+use crate::session::SessionManager;
 use crate::status::StatusTracker;
 use crate::store::Store;
 use crate::CoreError;
@@ -39,6 +40,7 @@ pub struct CoreState {
     pub(crate) pty: PtyManager,
     pub(crate) status: StatusTracker,
     pub(crate) chat: ChatService,
+    pub(crate) sessions: SessionManager,
     pub(crate) wake: WakeCoordinator,
     pub(crate) handoffs: SwitchCoordinator,
     pub(crate) store: Arc<Store>,
@@ -57,6 +59,8 @@ impl CoreState {
     ) -> Self {
         let status = StatusTracker::new(pty.clone(), events.clone());
         let chat = ChatService::new(pty.clone(), status.clone(), events.clone());
+        let sessions =
+            SessionManager::new(Arc::clone(&store), Arc::clone(&registry), events.clone());
         let wake = WakeCoordinator::new(
             Arc::clone(&store),
             pty.clone(),
@@ -72,6 +76,7 @@ impl CoreState {
             pty,
             status,
             chat,
+            sessions,
             wake,
             handoffs: SwitchCoordinator::new(),
             store,
