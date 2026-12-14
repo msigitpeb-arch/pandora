@@ -4,9 +4,11 @@
   import SessionActivity from '$lib/components/SessionActivity.svelte';
   import SessionMarkdown from '$lib/components/SessionMarkdown.svelte';
   import Spinner from '$lib/components/Spinner.svelte';
+  import ThreadNotice from '$lib/components/ThreadNotice.svelte';
   import type { SessionState } from '$lib/ipc/types';
   import { formatClockTime } from '$lib/stores/coreLogic';
   import type { SessionTurn } from '$lib/stores/sessionLogic';
+  import { resolveTailStatus } from '$lib/stores/turnStatusLogic';
 
   interface Props {
     turn: SessionTurn;
@@ -14,8 +16,10 @@
     worktreePath?: string | null;
     sessionState?: SessionState;
     agentName?: string;
+    stopping?: boolean;
     onAnswerPermission: (requestId: string, optionId?: string) => void;
     onReply?: (text: string) => void;
+    onRejectAndSend?: (text: string) => void;
   }
 
   let {
@@ -24,13 +28,27 @@
     worktreePath = null,
     sessionState,
     agentName = 'Agent',
+    stopping = false,
     onAnswerPermission,
-    onReply
+    onReply,
+    onRejectAndSend
   }: Props = $props();
 
   let bubbleEl: HTMLDivElement | undefined = $state();
 
   const answerText = $derived(turn.answer.map((a) => a.text).join('\n\n'));
+  const tailLabel = $derived.by(() => {
+    const last = turn.activity[turn.activity.length - 1];
+    return resolveTailStatus({
+      stopping,
+      hasThought: last?.kind === 'thought' && !answerText,
+      hasAnyAgentEvent:
+        turn.activity.length > 0 || Boolean(answerText) || Boolean(turn.pendingPermission),
+      hasOutput: Boolean(answerText) || turn.activity.some((a) => a.kind === 'tool'),
+      sessionState,
+      agentName
+    });
+  });
   const clockLabel = $derived(
     startedAtMs != null
       ? formatClockTime(Math.floor((startedAtMs + turn.durationMs) / 1000)).replace(':', '.')
@@ -61,18 +79,18 @@
   {/if}
 
   {#if turn.pendingPermission}
-    <PermissionCard item={turn.pendingPermission} onAnswer={onAnswerPermission} />
+    <PermissionCard
+      item={turn.pendingPermission}
+      {agentName}
+      onAnswer={onAnswerPermission}
+      {onRejectAndSend}
+    />
   {/if}
 
   {#if answerText}
     <article class="agent-msg">
       <SessionMarkdown text={answerText} {worktreePath} streaming={turn.running} />
-      {#if turn.running}
-        <div class="stream-wait">
-          <Spinner size={14} />
-          <span>Bekerja…</span>
-        </div>
-      {:else}
+      {#if !turn.running}
         <MessageActions
           {answerText}
           {clockLabel}
@@ -84,19 +102,24 @@
     </article>
   {/if}
 
-  {#each turn.errors as err (err.item_id)}
-    <div class="err-row" role="alert">
-      <span class="err-label">Gagal:</span>
-      <span>{err.message}</span>
+  {#if turn.running}
+    <div class="stream-wait">
+      <Spinner size={16} delayed={true} />
+      <span>{tailLabel}</span>
     </div>
+  {/if}
+
+  {#each turn.errors as err (err.item_id)}
+    <ThreadNotice kind="error" label="Gagal" message={err.message} />
   {/each}
 
   {#if turn.exited}
-    <div class="exited-row">
-      {turn.exited.code != null
+    <ThreadNotice
+      kind={turn.exited.code && turn.exited.code !== 0 ? 'warning' : 'info'}
+      message={turn.exited.code != null
         ? `Agent berhenti (kode ${turn.exited.code}). Kirim pesan untuk menjalankan lagi.`
         : 'Agent berhenti. Kirim pesan untuk menjalankan lagi.'}
-    </div>
+    />
   {/if}
 </section>
 
@@ -108,10 +131,11 @@
   }
   .bubble {
     align-self: flex-end;
-    max-width: 70%;
-    background: var(--hover);
-    border-radius: var(--radius-lg);
-    padding: 10px 16px;
+    max-width: 80%;
+    background: var(--bubble-user);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 14px;
     font-size: 14px;
     line-height: 1.55;
     color: var(--text);
@@ -130,23 +154,5 @@
     font-size: 13px;
     color: var(--muted);
     margin-top: 4px;
-  }
-  .err-row {
-    color: var(--red);
-    font-size: 13.5px;
-    display: flex;
-    gap: 6px;
-  }
-  .err-label {
-    font-weight: 500;
-  }
-  .exited-row {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--muted);
-    padding: 8px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--side);
   }
 </style>

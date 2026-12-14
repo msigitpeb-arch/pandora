@@ -7,13 +7,50 @@ import {
   formatToolGroupSummary,
   formatTurnStatusLabel,
   resolveCollapseOpen,
+  resolveTailStatus,
   toggleCollapseState
 } from './turnStatusLogic';
 
 describe('turnStatusLogic', () => {
-  it('formats duration in Indonesian seconds and minutes', () => {
-    expect(formatDuration(7000)).toBe('7 dtk');
-    expect(formatDuration(65000)).toBe('1 mnt 5 dtk');
+  it('formats duration in Indonesian seconds, minutes, and hours', () => {
+    expect(formatDuration(12000)).toBe('12 dtk');
+    expect(formatDuration(184000)).toBe('3 mnt 4 dtk');
+    expect(formatDuration(3720000)).toBe('1 jam 2 mnt');
+    expect(formatDuration(3600000)).toBe('1 jam');
+  });
+
+  it('resolves tail status label by priority', () => {
+    expect(
+      resolveTailStatus({
+        stopping: true,
+        retryText: 'Dibatasi · coba lagi 5 dtk',
+        hasThought: true,
+        sessionState: 'starting',
+        agentName: 'Claude'
+      })
+    ).toBe('Menghentikan…');
+    expect(
+      resolveTailStatus({
+        retryText: 'Dibatasi · coba lagi 5 dtk',
+        hasThought: true,
+        agentName: 'Claude'
+      })
+    ).toBe('Dibatasi · coba lagi 5 dtk');
+    expect(
+      resolveTailStatus({ hasThought: true, sessionState: 'working', agentName: 'Claude' })
+    ).toBe('Berpikir');
+    expect(
+      resolveTailStatus({ hasAnyAgentEvent: false, sessionState: 'starting', agentName: 'Claude' })
+    ).toBe('Mengirim ke Claude…');
+    expect(
+      resolveTailStatus({
+        hasAnyAgentEvent: true,
+        hasOutput: false,
+        sessionState: 'working',
+        agentName: 'Claude'
+      })
+    ).toBe('Menunggu Claude…');
+    expect(resolveTailStatus({ hasAnyAgentEvent: true, hasOutput: true })).toBe('Bekerja…');
   });
 
   it('formats activity summary for running, failed, and cancelled', () => {
@@ -37,10 +74,10 @@ describe('turnStatusLogic', () => {
     expect(formatModelEffortLabel([], null, [], null)).toBeNull();
   });
 
-  it('formats turn status labels for starting, waiting, and completed', () => {
+  it('formats turn status labels for running and completed', () => {
     expect(formatTurnStatusLabel('running', 0, 'starting', 'Antigravity', false)).toEqual({
-      primary: 'Mengirim ke Antigravity…',
-      sub: null,
+      primary: 'Bekerja 0 dtk',
+      sub: 'Mengirim ke Antigravity…',
       showSpinner: true
     });
     expect(formatTurnStatusLabel('running', 2000, 'working', 'Antigravity', false)).toEqual({

@@ -20,6 +20,11 @@ export interface AttachedChip {
   sensitive: boolean;
 }
 
+export function isMenuTriggerActive(draft: string): boolean {
+  const word = draft.split(/\s+/).pop() ?? '';
+  return word.startsWith('@') || word.startsWith('/');
+}
+
 export function buildMenuItems(draft: string, worktreeFiles: string[]): string[] {
   const word = draft.split(/\s+/).pop() ?? '';
   if (word.startsWith('@')) {

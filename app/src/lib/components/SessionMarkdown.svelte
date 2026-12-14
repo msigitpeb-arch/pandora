@@ -1,6 +1,12 @@
 <script lang="ts">
   import MarkdownIt from 'markdown-it';
+  import { onDestroy } from 'svelte';
   import { relativizeWorktreePath } from '$lib/stores/sessionLogic';
+  import {
+    advanceRevealedLength,
+    splitStreamingText,
+    subscribeStreamTick
+  } from '$lib/stores/streamScheduler';
 
   interface Props {
     text: string;
@@ -10,19 +16,53 @@
 
   let { text, worktreePath = null, streaming = false }: Props = $props();
 
-  let prevCount = 0;
+  const reducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let revealedLen = $state(0);
+  let prevTokenCount = 0;
   let stableCount = $state(0);
-  const tokens = $derived(streaming ? text.split(/(\s+)/) : []);
+  let unsubTick: (() => void) | null = null;
+
+  const visibleText = $derived(
+    streaming && !reducedMotion ? text.slice(0, Math.min(revealedLen, text.length)) : text
+  );
+  const splitParts = $derived(
+    streaming && !reducedMotion ? splitStreamingText(visibleText) : { head: '', tokens: [] }
+  );
+
+  $effect(() => {
+    if (!streaming || reducedMotion) {
+      revealedLen = text.length;
+      unsubTick?.();
+      unsubTick = null;
+      return;
+    }
+    if (!unsubTick) {
+      unsubTick = subscribeStreamTick(() => {
+        if (revealedLen < text.length) {
+          revealedLen = advanceRevealedLength(revealedLen, text.length);
+        }
+      });
+    }
+  });
 
   $effect.pre(() => {
-    const count = tokens.length;
-    if (!streaming) {
-      prevCount = 0;
+    const count = splitParts.tokens.length;
+    if (!streaming || reducedMotion) {
+      prevTokenCount = 0;
       stableCount = 0;
       return;
     }
-    stableCount = prevCount;
-    prevCount = count;
+    stableCount = count < prevTokenCount ? 0 : prevTokenCount;
+    prevTokenCount = count;
+  });
+
+  onDestroy(() => {
+    unsubTick?.();
+    unsubTick = null;
   });
 
   const md = new MarkdownIt({ html: false, linkify: true, breaks: false });
@@ -81,9 +121,9 @@
   }
 </script>
 
-{#if streaming}
+{#if streaming && !reducedMotion}
   <div class="md-body streaming">
-    {#each tokens as tok, i (i)}
+    {splitParts.head}{#each splitParts.tokens as tok, i (i)}
       {#if i >= stableCount && tok.trim().length > 0}
         <span class="stream-word">{tok}</span>
       {:else}
@@ -107,20 +147,39 @@
     white-space: pre-wrap;
   }
   .stream-word {
-    animation: word-in 200ms ease-out forwards;
+    animation: word-in 300ms ease-out forwards;
   }
   @keyframes word-in {
     from {
-      opacity: 0.35;
+      color: transparent;
+    }
+    to {
+      color: inherit;
+    }
+  }
+  @keyframes item-fade-in {
+    from {
+      opacity: 0;
     }
     to {
       opacity: 1;
     }
   }
+  .md-body :global(a),
+  .md-body :global(:not(pre) > code),
+  .md-body :global(.code-wrap),
+  .md-body :global(blockquote) {
+    animation: item-fade-in 300ms ease-out;
+  }
   @media (prefers-reduced-motion: reduce) {
-    .stream-word {
+    .stream-word,
+    .md-body :global(a),
+    .md-body :global(:not(pre) > code),
+    .md-body :global(.code-wrap),
+    .md-body :global(blockquote) {
       animation: none;
       opacity: 1;
+      color: inherit;
     }
   }
   .md-body :global(p) {

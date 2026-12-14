@@ -12,6 +12,7 @@
     orch: Orchestrator | null;
     items: SessionItem[];
     sessionState?: SessionState;
+    stopping?: boolean;
     userStartMsByItemId: Record<string, number>;
     onSend: (text: string) => void;
     onAnswerPermission: (requestId: string, optionId?: string) => void;
@@ -23,6 +24,7 @@
     orch,
     items,
     sessionState,
+    stopping = false,
     userStartMsByItemId,
     onSend,
     onAnswerPermission,
@@ -87,14 +89,17 @@
     <h1 class="visually-hidden">Chat {orch.slug ?? `O${orch.number}`}</h1>
     {#each entries as entry (entry.kind === 'turn' ? entry.turn.id : entry.id)}
       {#if entry.kind === 'agent_switch'}
-        <div class="switch-sep" role="separator">
+        {@const fromName = AGENT_DISPLAY_NAMES[entry.from] ?? entry.from}
+        {@const toName = AGENT_DISPLAY_NAMES[entry.to] ?? entry.to}
+        <div class="switch-sep" role="separator" aria-label="Berpindah dari {fromName} ke {toName}">
           <span class="switch-line"></span>
           <span class="switch-label">
-            <AgentIcon agent={entry.from} size={14} />
-            <span class="sw-from">{AGENT_DISPLAY_NAMES[entry.from] ?? entry.from}</span>
-            <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
-            <AgentIcon agent={entry.to} size={14} />
-            <strong class="sw-to">{AGENT_DISPLAY_NAMES[entry.to] ?? entry.to}</strong>
+            <AgentIcon agent={entry.from} size={12} />
+            <span class="sw-from">{fromName}</span>
+            <span class="sw-arrow" aria-hidden="true">
+              <ArrowRight size={12} strokeWidth={1.75} />
+            </span>
+            <span class="sw-to">{toName}</span>
           </span>
           <span class="switch-line"></span>
         </div>
@@ -104,9 +109,11 @@
           startedAtMs={entry.turn.user ? userStartMsByItemId[entry.turn.user.item_id] : undefined}
           worktreePath={orch.worktree_path}
           sessionState={entry.turn.running ? sessionState : undefined}
+          stopping={entry.turn.running ? stopping : false}
           {agentName}
           {onAnswerPermission}
           {onReply}
+          onRejectAndSend={onSend}
         />
       {/if}
     {/each}
@@ -149,15 +156,19 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
-    color: var(--muted);
+    font-size: 12px;
+    color: var(--faint);
   }
   .sw-from {
-    color: var(--muted);
+    color: var(--faint);
+  }
+  .sw-arrow {
+    display: inline-flex;
+    opacity: 0.6;
   }
   .sw-to {
-    color: var(--text);
-    font-weight: 600;
+    color: var(--muted);
+    font-weight: 500;
   }
   .scroll-down {
     position: sticky;

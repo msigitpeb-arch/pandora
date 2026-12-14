@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, ChevronUp, Copy, Reply } from '@lucide/svelte';
+  import { ArrowUp, Check, Copy, Reply } from '@lucide/svelte';
 
   interface Props {
     answerText: string;
@@ -33,9 +33,9 @@
     onclick={copyAnswer}
   >
     {#if copied}
-      <Check size={16} strokeWidth={1.75} aria-hidden="true" />
+      <Check size={14} strokeWidth={1.75} aria-hidden="true" />
     {:else}
-      <Copy size={16} strokeWidth={1.75} aria-hidden="true" />
+      <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
     {/if}
   </button>
   {#if onReply}
@@ -46,19 +46,22 @@
       title="Balas"
       onclick={() => onReply?.(answerText)}
     >
-      <Reply size={16} strokeWidth={1.75} aria-hidden="true" />
+      <Reply size={14} strokeWidth={1.75} aria-hidden="true" />
     </button>
   {/if}
   {#if canScrollUp}
     <button
       type="button"
       class="act-icon"
-      aria-label="Naik ke pesan user"
-      title="Naik"
+      aria-label="Gulir pesan ini ke atas"
+      title="Gulir pesan ini ke atas"
       onclick={onScrollUp}
     >
-      <ChevronUp size={16} strokeWidth={1.75} aria-hidden="true" />
+      <ArrowUp size={14} strokeWidth={1.75} aria-hidden="true" />
     </button>
+  {/if}
+  {#if copied}
+    <span class="copied-tip" role="status">Tersalin</span>
   {/if}
   <span class="clock">{clockLabel}</span>
 </div>
@@ -67,15 +70,24 @@
   .agent-foot {
     display: flex;
     align-items: center;
-    gap: 12px;
-    min-height: 28px;
+    gap: 6px;
+    min-height: 24px;
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease-standard);
+  }
+  .agent-foot:focus-within {
+    opacity: 1;
+  }
+  :global(.agent-msg:hover) .agent-foot,
+  :global(.agent-msg:focus-within) .agent-foot {
+    opacity: 1;
   }
   .act-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 28px;
-    min-height: 28px;
+    width: 24px;
+    height: 24px;
     border-radius: var(--radius-sm);
     color: var(--faint);
   }
@@ -83,8 +95,13 @@
     color: var(--text);
     background: var(--hover);
   }
+  .copied-tip {
+    font-size: 11.5px;
+    color: var(--text);
+  }
   .clock {
-    font-size: 13px;
+    font-size: 12px;
     color: var(--faint);
+    margin-left: 4px;
   }
 </style>

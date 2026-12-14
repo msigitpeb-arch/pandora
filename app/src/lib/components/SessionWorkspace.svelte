@@ -19,6 +19,7 @@
 
   const sessionItems = $derived(sessionStore.itemsByOrch[orch.id] ?? []);
   const sessionState = $derived(sessionStore.stateByOrch[orch.id]);
+  const stopping = $derived(Boolean(sessionStore.stoppingByOrch[orch.id]));
   const pendingSwitch = $derived(sessionStore.pendingSwitchByOrch[orch.id] ?? null);
   const sessionChatConfig = $derived.by(() => {
     const meta = sessionStore.metaByOrch[orch.id];
@@ -29,7 +30,8 @@
       meta?.current_effort ?? null,
       sessionState,
       () => void sessionStore.cancel(orch.id),
-      (model, effort) => void sessionStore.setModel(orch.id, model, effort)
+      (model, effort) => void sessionStore.setModel(orch.id, model, effort),
+      stopping
     );
   });
 
@@ -52,6 +54,7 @@
     {orch}
     items={sessionItems}
     {sessionState}
+    {stopping}
     userStartMsByItemId={sessionStore.userStartMsByItemId}
     onSend={(t) => void handleSendToSession(t)}
     onAnswerPermission={(reqId, optId) => void sessionStore.answerPermission(orch.id, reqId, optId)}

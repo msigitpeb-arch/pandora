@@ -8,12 +8,42 @@ export interface TurnStatusDisplay {
   showSpinner: boolean;
 }
 
+export interface TailStatusInput {
+  stopping?: boolean;
+  retryText?: string | null;
+  hasThought?: boolean;
+  hasAnyAgentEvent?: boolean;
+  hasOutput?: boolean;
+  sessionState?: SessionState;
+  agentName?: string;
+}
+
 export function formatDuration(ms: number): string {
   const totalSecs = Math.max(0, Math.floor(ms / 1000));
   if (totalSecs < 60) return `${totalSecs} dtk`;
-  const mins = Math.floor(totalSecs / 60);
-  const secs = totalSecs % 60;
-  return secs === 0 ? `${mins} mnt` : `${mins} mnt ${secs} dtk`;
+  const totalMins = Math.floor(totalSecs / 60);
+  if (totalMins < 60) {
+    const secs = totalSecs % 60;
+    return secs === 0 ? `${totalMins} mnt` : `${totalMins} mnt ${secs} dtk`;
+  }
+  const hours = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  return mins === 0 ? `${hours} jam` : `${hours} jam ${mins} mnt`;
+}
+
+export function resolveTailStatus(input: TailStatusInput): string {
+  if (input.stopping) return 'Menghentikan…';
+  const retry = input.retryText?.trim();
+  if (retry) return retry;
+  if (input.hasThought) return 'Berpikir';
+  const agent = input.agentName || 'Agent';
+  if (!input.hasAnyAgentEvent && input.sessionState === 'starting') {
+    return `Mengirim ke ${agent}…`;
+  }
+  if (!input.hasOutput) {
+    return `Menunggu ${agent}…`;
+  }
+  return 'Bekerja…';
 }
 
 export function formatTurnStatusLabel(
@@ -25,13 +55,13 @@ export function formatTurnStatusLabel(
 ): TurnStatusDisplay {
   const dur = formatDuration(durationMs);
   if (status === 'running') {
-    if (sessionState === 'starting' && !hasAnswer) {
-      return { primary: `Mengirim ke ${agentName}…`, sub: null, showSpinner: true };
-    }
-    if (!hasAnswer) {
-      return { primary: `Bekerja ${dur}`, sub: `Menunggu ${agentName}…`, showSpinner: true };
-    }
-    return { primary: `Bekerja ${dur}`, sub: 'Bekerja…', showSpinner: true };
+    const sub = resolveTailStatus({
+      sessionState,
+      agentName,
+      hasAnyAgentEvent: hasAnswer,
+      hasOutput: hasAnswer
+    });
+    return { primary: `Bekerja ${dur}`, sub, showSpinner: true };
   }
   if (status === 'failed') {
     return { primary: `Gagal setelah ${dur}`, sub: null, showSpinner: false };

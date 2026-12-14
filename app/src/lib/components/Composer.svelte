@@ -11,6 +11,7 @@
     buildMenuItems,
     formatWorktreeLabel,
     isComposerSubmitKey,
+    isMenuTriggerActive,
     listOtherAgents,
     submitComposerPayload,
     type AttachedChip
@@ -66,6 +67,15 @@
   );
 
   const menuItems = $derived(buildMenuItems(draft, worktreeFiles));
+  const menuActive = $derived(isMenuTriggerActive(draft));
+  const stopping = $derived(Boolean(sessionChat?.stopping));
+  const placeholderText = $derived(
+    !orch
+      ? 'Pilih atau buat orchestrator dulu'
+      : stopping
+        ? 'Antre pesan untuk dijalankan setelah berhenti'
+        : 'Tanya apa saja, @ untuk file, / untuk perintah'
+  );
   const agentName = $derived(
     orch ? (AGENT_DISPLAY_NAMES[orch.agent] ?? orch.agent) : 'Claude Code'
   );
@@ -103,6 +113,7 @@
   <div class="composer-inner">
     <ComposerPopovers
       {menuItems}
+      {menuActive}
       {agentMenuOpen}
       orchCode={orch ? `O${orch.number}` : ''}
       {otherAgents}
@@ -140,9 +151,7 @@
         rows="2"
         disabled={!orch}
         bind:value={draft}
-        placeholder={orch
-          ? 'Tanya apa saja, @ untuk file, / untuk perintah'
-          : 'Pilih atau buat orchestrator dulu'}
+        placeholder={placeholderText}
         oninput={() => (error = '')}
         onkeydown={handleKeyDown}
       ></textarea>
@@ -193,9 +202,10 @@
   .box {
     min-height: 96px;
     background: var(--raised);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-lg);
-    padding: 12px 14px 8px;
+    border: 1px solid var(--border-composer);
+    border-radius: 14px;
+    padding: 6px;
+    box-shadow: var(--shadow-xs);
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -210,7 +220,7 @@
     color: var(--text);
     font-size: 14px;
     line-height: 1.55;
-    padding: 2px 0;
+    padding: 8px 10px;
     font-family: inherit;
     resize: none;
   }
