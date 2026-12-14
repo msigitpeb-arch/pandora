@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_APP_SETTINGS,
   agentMonogram,
+  agentStatusInfo,
   bypassSettingKey,
+  extractAgentVersion,
+  formatDefaultSkillsDir,
   mergeAgentList,
   missingSkillAgents,
   parseQuitSetting,
@@ -34,5 +37,25 @@ describe('settingsLogic', () => {
     expect(parseRendererSetting('webgl')).toBe('webgl');
     expect(parseRendererSetting('invalid')).toBe('auto');
     expect(parseQuitSetting('tidak')).toBe('tidak');
+  });
+
+  it('extracts version numbers, flags mismatch, and formats default skills dir', () => {
+    expect(extractAgentVersion('2.1.224 (Claude Code)')).toBe('2.1.224');
+    expect(extractAgentVersion('0.66.0 (Antigravity 1.4.12)')).toBe('0.66.0');
+    expect(extractAgentVersion('opencode v1.2.3')).toBe('1.2.3');
+    expect(extractAgentVersion(null)).toBeNull();
+    expect(
+      agentStatusInfo({
+        id: 'gemini',
+        name: 'Gemini CLI',
+        verified: false,
+        installed: true,
+        version: '0.66.0 (Antigravity 1.4.12)',
+        matches: false
+      })
+    ).toEqual({ text: 'versi tidak cocok / bukan CLI resmi', mismatch: true });
+    expect(formatDefaultSkillsDir('C:\\Users\\Veng\\AppData\\Local\\pandora')).toBe(
+      'C:\\Users\\Veng\\AppData\\Local\\pandora\\skills'
+    );
   });
 });

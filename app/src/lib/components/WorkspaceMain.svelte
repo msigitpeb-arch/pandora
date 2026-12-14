@@ -95,6 +95,7 @@
   {:else}
     <ChatView
       orch={coreStore.activeOrch}
+      canCreateOrch={Boolean(coreStore.activeProject)}
       messages={currentMessages}
       archives={currentArchives}
       mode={activeOrchPane != null
@@ -110,6 +111,7 @@
       onDeny={() =>
         activeOrchPane != null && void chatStore.answerPermission(activeOrchPane, false)}
       onOpenTerminal={() => coreStore.toggleOrchTerm()}
+      {onOpenNewOrch}
       onConfirmSwitch={() => void handleConfirmSwitch()}
       onCancelSwitch={() => void chatStore.cancelSwitch()}
     />
@@ -120,6 +122,9 @@
   <Composer
     orch={coreStore.activeOrch}
     agents={coreStore.model.agents}
+    bypassActive={Boolean(
+      coreStore.activeOrch && coreStore.bypassByAgent[coreStore.activeOrch.agent]
+    )}
     worktreeFiles={coreStore.activeOrch
       ? (chatStore.filesByOrch[coreStore.activeOrch.id] ?? [])
       : []}

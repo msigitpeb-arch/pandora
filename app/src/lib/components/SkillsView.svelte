@@ -4,6 +4,7 @@
   import { coreStore } from '$lib/stores/core.svelte';
   import {
     SETTING_KEYS,
+    formatDefaultSkillsDir,
     missingSkillAgents,
     type SkillConflict,
     type SkillInfo,
@@ -11,6 +12,8 @@
     type SkillState
   } from '$lib/stores/settingsLogic';
   import SkillCard from './SkillCard.svelte';
+  import SkillsEmptyState from './SkillsEmptyState.svelte';
+  import SkillsSourceForm from './SkillsSourceForm.svelte';
 
   let skills = $state<SkillInfo[]>([]);
   let sourceDir = $state('');
@@ -18,6 +21,9 @@
   let busyKey = $state('');
   let errorMsg = $state('');
   let conflicts = $state<{ skill: string; items: SkillConflict[] } | null>(null);
+
+  const defaultSourceDir = $derived(formatDefaultSkillsDir(coreStore.model.status?.data_dir));
+  const activeSourceDir = $derived(sourceDir.trim() || defaultSourceDir);
 
   async function loadSkills() {
     if (!hasTauriRuntime() || coreStore.model.connection !== 'connected') return;
@@ -105,17 +111,14 @@
       <h1>Skills</h1>
       <p class="sub">Sinkronisasi skill lokal dari folder sumber ke masing-masing agent.</p>
     </div>
-    <form class="dir-form" onsubmit={saveSourceDir}>
-      <input bind:value={sourceDir} placeholder="Folder sumber (default data_dir/skills)" />
-      <button type="submit" disabled={busyKey === 'dir' || !hasTauriRuntime()}>Simpan</button>
-      <button
-        type="button"
-        disabled={loading || !hasTauriRuntime()}
-        onclick={() => void loadSkills()}
-      >
-        Muat ulang
-      </button>
-    </form>
+    <SkillsSourceForm
+      bind:sourceDir
+      busy={busyKey === 'dir'}
+      {loading}
+      tauriRuntime={hasTauriRuntime()}
+      onSave={saveSourceDir}
+      onReload={() => void loadSkills()}
+    />
   </header>
 
   {#if errorMsg}
@@ -141,11 +144,7 @@
   {/if}
 
   {#if skills.length === 0}
-    <p class="empty">
-      {hasTauriRuntime()
-        ? 'Belum ada skill di folder sumber.'
-        : 'Sambungkan ke pandora-core untuk membaca daftar skill lokal.'}
-    </p>
+    <SkillsEmptyState tauriRuntime={hasTauriRuntime()} {activeSourceDir} />
   {:else}
     <ul class="list">
       {#each skills as skill (skill.name)}
@@ -171,10 +170,8 @@
   }
   .head {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 16px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 14px;
     margin-bottom: 22px;
   }
   h1 {
@@ -183,35 +180,10 @@
     font-weight: 600;
     letter-spacing: -0.025em;
   }
-  .sub,
-  .empty {
+  .sub {
     margin: 6px 0 0;
     color: var(--muted);
     font-size: 13.5px;
-  }
-  .dir-form {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .dir-form input {
-    width: 240px;
-    height: 34px;
-    padding: 0 10px;
-    border-radius: 9px;
-    border: 1px solid var(--line);
-    background: var(--side);
-    color: var(--text);
-    font-family: var(--font-mono);
-    font-size: 12px;
-  }
-  .dir-form button {
-    height: 34px;
-    padding: 0 12px;
-    border-radius: 9px;
-    border: 1px solid var(--line);
-    color: var(--text);
-    font-size: 12.5px;
   }
   .err {
     color: var(--red);

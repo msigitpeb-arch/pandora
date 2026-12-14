@@ -3,12 +3,14 @@
     label,
     hint = '',
     checked,
+    disabled = false,
     amber = false,
     onToggle
   }: {
     label: string;
     hint?: string;
     checked: boolean;
+    disabled?: boolean;
     amber?: boolean;
     onToggle: () => void;
   } = $props();
@@ -26,6 +28,7 @@
     role="switch"
     aria-label={label}
     aria-checked={checked}
+    {disabled}
     class="switch"
     class:on={checked}
     class:amber
@@ -83,5 +86,9 @@
   }
   .switch.on .knob {
     background: var(--accent-ink);
+  }
+  .switch:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 </style>

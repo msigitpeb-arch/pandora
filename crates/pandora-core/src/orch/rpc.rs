@@ -13,7 +13,7 @@ use crate::agents::{LaunchOptions, Registry};
 use crate::chat::ChatService;
 use crate::project::ProjectService;
 use crate::pty::PtyManager;
-use crate::rpc_agent::{start_agent_pane, AgentStartConfig};
+use crate::rpc_agent::{resolve_agent_bypass, start_agent_pane, AgentStartConfig};
 use crate::server::CoreState;
 use crate::status::StatusTracker;
 use crate::store::Store;
@@ -34,8 +34,7 @@ struct StartOrchParams {
     orchestrator_id: i64,
     model: Option<String>,
     effort: Option<String>,
-    #[serde(default)]
-    bypass: bool,
+    bypass: Option<bool>,
     cols: Option<u16>,
     rows: Option<u16>,
 }
@@ -63,19 +62,19 @@ pub async fn dispatch(
 pub(crate) struct StartOrchOptions {
     pub model: Option<String>,
     pub effort: Option<String>,
-    pub bypass: bool,
+    pub bypass: Option<bool>,
     pub cols: u16,
     pub rows: u16,
 }
 
 impl StartOrchOptions {
-    fn normalized(self) -> (u16, u16, LaunchOptions) {
+    fn normalized(self, default_bypass: bool) -> (u16, u16, LaunchOptions) {
         let cols = if self.cols == 0 { 80 } else { self.cols };
         let rows = if self.rows == 0 { 24 } else { self.rows };
         let launch = LaunchOptions {
             model: self.model,
             effort: self.effort,
-            bypass: self.bypass,
+            bypass: self.bypass.unwrap_or(default_bypass),
             resume: None,
         };
         (cols, rows, launch)
@@ -203,7 +202,8 @@ fn build_orch_start_config(
         .worktree_path
         .map(PathBuf::from)
         .ok_or_else(|| CoreError::Invalid("orchestrator has no worktree".into()))?;
-    let (cols, rows, launch_opts) = opts.normalized();
+    let default_bypass = resolve_agent_bypass(store, &orch.agent);
+    let (cols, rows, launch_opts) = opts.normalized(default_bypass);
     Ok(AgentStartConfig {
         agent: orch.agent,
         cwd,

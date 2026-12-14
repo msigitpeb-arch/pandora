@@ -24,6 +24,7 @@ import {
 } from './coreLogic';
 import { closeTabInList, openTabInList, type TabRef } from './tabLogic';
 import { notifyOsIfBlurred } from './homeLogic';
+import { bypassSettingKey, loadBypassMap, mergeAgentList } from './settingsLogic';
 
 interface SidebarLayout {
   sideMini?: boolean;
@@ -42,6 +43,7 @@ class CoreStore {
   rendererPref = $state<RendererPreference>('auto');
   sideMini = $state(false);
   folded = $state<Record<number, boolean>>({});
+  bypassByAgent = $state<Record<string, boolean>>({});
   private unlisten: (() => void) | null = null;
   private initialized = false;
 
@@ -173,6 +175,7 @@ class CoreStore {
         this.loadSidebarLayout(),
         this.loadRendererSetting()
       ]);
+      await this.loadBypassSettings();
     } catch (err) {
       this.model = {
         ...this.model,
@@ -229,6 +232,18 @@ class CoreStore {
     } catch {
       // Keep default renderer preference
     }
+  }
+
+  async loadBypassSettings() {
+    if (!hasTauriRuntime()) return;
+    const ids = mergeAgentList(this.model.agents).map((a) => a.id);
+    this.bypassByAgent = await loadBypassMap(ids);
+  }
+
+  async setAgentBypass(agentId: string, enabled: boolean) {
+    this.bypassByAgent = { ...this.bypassByAgent, [agentId]: enabled };
+    if (!hasTauriRuntime()) return;
+    await coreCall('setting.set', { key: bypassSettingKey(agentId), value: enabled });
   }
 
   async loadSidebarLayout() {

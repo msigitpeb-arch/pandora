@@ -24,8 +24,7 @@ struct StartParams {
     cwd: Option<PathBuf>,
     model: Option<String>,
     effort: Option<String>,
-    #[serde(default)]
-    bypass: bool,
+    bypass: Option<bool>,
     cols: Option<u16>,
     rows: Option<u16>,
 }
@@ -179,7 +178,7 @@ async fn handle_start(
     store: &Store,
     req: &Request,
 ) -> Response {
-    let params = match parse_start_params(req) {
+    let params = match parse_start_params(store, req) {
         Ok(p) => p,
         Err(resp) => return resp,
     };
@@ -227,7 +226,14 @@ fn parse_params<T: DeserializeOwned>(req: &Request) -> Result<T, Response> {
     })
 }
 
-fn parse_start_params(req: &Request) -> Result<ParsedStartParams, Response> {
+pub(crate) fn resolve_agent_bypass(store: &Store, agent_id: &str) -> bool {
+    matches!(
+        store.get_setting(&format!("agent.bypass.{agent_id}")),
+        Ok(Some(serde_json::Value::Bool(true)))
+    )
+}
+
+fn parse_start_params(store: &Store, req: &Request) -> Result<ParsedStartParams, Response> {
     let params: StartParams = parse_params(req)?;
     let cols = params.cols.unwrap_or(80);
     let rows = params.rows.unwrap_or(24);
@@ -238,6 +244,9 @@ fn parse_start_params(req: &Request) -> Result<ParsedStartParams, Response> {
             "cols and rows must be > 0",
         ));
     }
+    let bypass = params
+        .bypass
+        .unwrap_or_else(|| resolve_agent_bypass(store, &params.agent));
     Ok(ParsedStartParams {
         agent: params.agent,
         orchestrator_id: params.orchestrator_id,
@@ -245,7 +254,7 @@ fn parse_start_params(req: &Request) -> Result<ParsedStartParams, Response> {
         opts: LaunchOptions {
             model: params.model,
             effort: params.effort,
-            bypass: params.bypass,
+            bypass,
             resume: None,
         },
         cols,
@@ -284,4 +293,45 @@ fn map_core_error(id: u64, err: CoreError) -> Response {
         _ => ErrorCode::Internal,
     };
     err_resp(id, code, err.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn start_params_reads_agent_bypass_only_when_true() {
+        let store = Store::open_in_memory().unwrap();
+        let req = Request::new(1, "agent.start", json!({ "agent": "claude" }));
+
+        let p = parse_start_params(&store, &req).unwrap();
+        assert!(!p.opts.bypass);
+
+        store
+            .set_setting("agent.bypass.claude", &json!("true"))
+            .unwrap();
+        assert!(!parse_start_params(&store, &req).unwrap().opts.bypass);
+
+        store
+            .set_setting("agent.bypass.claude", &json!(false))
+            .unwrap();
+        assert!(!parse_start_params(&store, &req).unwrap().opts.bypass);
+
+        store
+            .set_setting("agent.bypass.claude", &json!(true))
+            .unwrap();
+        assert!(parse_start_params(&store, &req).unwrap().opts.bypass);
+
+        let override_req = Request::new(
+            2,
+            "agent.start",
+            json!({ "agent": "claude", "bypass": false }),
+        );
+        assert!(
+            !parse_start_params(&store, &override_req)
+                .unwrap()
+                .opts
+                .bypass
+        );
+    }
 }
