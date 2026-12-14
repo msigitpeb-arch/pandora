@@ -7,6 +7,7 @@ node_modules/
 dist/
 build/
 target/
+target-e2e/
 
 .idea/
 .vscode/
@@ -19,5 +20,6 @@ Thumbs.db
 
 app/build/
 app/.svelte-kit/
+app/e2e-artifacts/
 app/src-tauri/gen/schemas/
 .agy-commit-msg
