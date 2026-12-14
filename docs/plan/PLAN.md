@@ -343,6 +343,11 @@ Tiket 2.12–2.15 ditambahkan 2026-12-14 setelah pengamatan alur Orca ([spek-alu
 
 ## Fase 3: Integrasi, rilis, dan agent lain
 
+
+### 2.16 Tampilan dan alur mengikuti Orca
+
+Ditambahkan 2026-12-14 atas keputusan user. Spek: [spek-orca-ui.md](spek-orca-ui.md). Beranda, tambah project + worktree ditemukan, buat workspace, chat sampai jawaban, blok tool, ganti model dan agent di tengah chat, judul otomatis, animasi. Tanpa nama/logo Orca, pemilih akun, host remote.
+
 ### 3.1 Alur end to end
 - **Langkah:**
   - [ ] Skenario: tambah project → O1 Claude → pecah jadi task → worker agy dan opencode → Needs you dijawab → Review → Done. O2 Antigravity paralel. Ganti agent O1 ke agy dengan handoff.
