@@ -240,7 +240,7 @@ async fn handle_start(
     };
     let resumed = params.opts.resume.is_some();
     let cfg = build_start_config(
-        &store,
+        store,
         cwd,
         params.agent,
         params.opts,
