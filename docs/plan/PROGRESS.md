@@ -6,7 +6,7 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **3.2 `done`** (Tambah project, Create worktree, klik kanan, settings jalan di app sungguhan lewat core). Berikutnya: **3.3** terminal dan agent (`todo`), lihat `docs/plan/fase-3-port-orca.md`. Jalankan UI baru: `pnpm -C app tauri:orca`. Cek: `pnpm -C app-orca run check:tauri-boot`, uji live `check:tauri-live` (lihat tiket 3.2).
+- **Tiket aktif:** **3.3 `paused`** (terminal jalan; peluncuran agent lewat core dan Delete dengan terminal aktif belum selesai; agy kena kuota). Baca "Titik jeda" di `docs/plan/tickets/3.3.md`.
 - **Branch:** `fase/3-orca-ui` (dibuat dari `fase/2-ui`, karena core Rust yang dibutuhkan ada di sana). Belum di-merge.
 - **Cek visual 2.12–2.15 (14 Des, app terisolasi lewat CDP, agy chat sungguhan):** alur jalan. Temuan belum diperbaiki: (1) link `file:` di jawaban tampil sebagai markdown mentah (markdown-it menolak `file:`); (2) judul tool memakai path absolut panjang, sebaiknya relatif worktree; (3) kartu Claude punya tautan "Aktifkan chat Claude" dan toggle opt-in untuk hal yang sama; (4) halaman Agent: scrollbar di tengah, ruang kosong kanan; (5) dialog Add project tanpa scrim; (6) select di dialog Workspace baru bertipografi tebal, beda dengan input; (7) chevron blok aktivitas tidak berputar saat dibuka. Chat Claude belum dicek (opt-in tidak dinyalakan).
 - **Bug kritis (14 Des): diperbaiki di `1fd72a1`.** `agy acp` tidak lagi diberi `--model`/`--effort`; model/effort diterapkan lewat `session/set_config_option` setelah `session/new`. Turn gagal ditutup dengan item error, stderr agent masuk log warn, judul tool memakai path relatif. UI chat dirapikan di `ab316b3` (link `file:`, turn gagal, medan titik hanya empty state, chevron, pill model+effort). Belum diuji dengan agy sungguhan.
@@ -62,7 +62,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 2.22 | Pengaturan, halaman Agent, panel kanan, terminal | done | 378e150 | 2026-12-14 |
 | 3.1 | UI Orca boot di Tauri, merek Pandora, title bar | done | 837bd280 | 2026-12-15 |
 | 3.2 | Port namespace inti (repos, projects, worktrees, settings, dialog, clipboard) | done | 711e93f9 | 2026-12-15 |
-| 3.3 | Terminal dan agent (pty, agentStatus, hooks, menu +) | todo | | |
+| 3.3 | Terminal dan agent (pty, agentStatus, hooks, menu +) | paused | | |
 | 3.4 | git dan fs (panel kanan, diff, editor) | todo | | |
 | 3.5 | Default aman dan fitur belum tersedia | todo | | |
 | 3.6 | Pensiunkan UI Svelte, e2e UI baru | todo | | |
@@ -91,6 +91,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-15, Claude Code (e2g) + agy, 3.3: terminal Orca lewat pane core jalan live; menu + agent, agent.start aman, agentStatus, default izin dipaksa aman (wip). Dijeda: kuota agy habis (429) saat rev1 (routing agent terminal-tui ke agent.start, Delete dengan terminal aktif, worktree setengah terhapus).
 - 2026-12-15, Claude Code (e2g) + agy, 3.2: core dapat orch.create tanpa agent + branch kustom, event orch, preflight.git, open_path; UI Orca memanggil core untuk repos/worktrees/project groups/settings/session/keybindings; stub agar Settings dan Create workspace tidak crash. Uji live CDP di app sungguhan 6/6 PASS. Ditemukan dan diperbaiki: jendela tauri:orca 3.1 memuat entry Electron. verify OK.
 - 2026-12-15, Claude Code (e2g, mode tidur) + agy, 3.1: source Orca (MIT, commit c942c198) diimpor utuh ke app-orca/, renderer jalan di webview Tauri dengan window.api stub (default aman), merek Pandora (locale, fallback i18n, logo), tema gelap, title bar Tauri. Fase integrasi lama digeser ke Fase 4. agy sempat gagal 2x karena izin baca node_modules/pnpm store (diselesaikan lewat AGY_READ, tanpa bypass). verify OK, check:tauri-boot 3 pass bersih.
 - 2026-12-14, Claude Code (e2g) + agy, 2.17–2.22: clean-room diubah (source Orca boleh dibaca orchestrator saja), spek-ui-orca-source.md, token/motion/ikon lucide, beranda, tambah project, dialog workspace + checklist, chat, picker/tab/menu +, pengaturan/agent/panel kanan. Tiap tiket 1 revisi. Celah command injection di open_external_url ditemukan saat review dan ditutup. `verify: OK`, e2e 10/10.

@@ -79,12 +79,22 @@ export function createTauriPtyApi(): Partial<PtyApi> {
     if (!isTauriRuntime()) {
       throw new Error('Terminal PTY tidak tersedia di luar Tauri')
     }
-    if (opts.launchAgent) {
-      return launchAgentPane(opts)
-    }
     if (opts.sessionId) {
       const reattached = await tryReattach(opts.sessionId)
-      if (reattached) return reattached
+      if (reattached) {
+        if (opts.tabId && opts.leafId) {
+          bindPanePtyId(`${opts.tabId}:${opts.leafId}`, reattached.id)
+        }
+        return opts.launchAgent ? { ...reattached, launchAgent: opts.launchAgent } : reattached
+      }
+    }
+    if (opts.launchAgent) {
+      return launchAgentPane(opts, {
+        onSpawned: (id) => {
+          stream.trackActivePane(id)
+          stream.emitSpawned(id)
+        }
+      })
     }
 
     const shell = opts.shellOverride?.trim() || resolveDefaultShell()
@@ -95,8 +105,11 @@ export function createTauriPtyApi(): Partial<PtyApi> {
       cols: opts.cols,
       rows: opts.rows
     })
-    await coreCall<{ scrollback: string }>('pane.attach', { id: spawned.id })
     const id = String(spawned.id)
+    if (opts.tabId && opts.leafId) {
+      bindPanePtyId(`${opts.tabId}:${opts.leafId}`, id)
+    }
+    await coreCall<{ scrollback: string }>('pane.attach', { id: spawned.id })
     stream.trackActivePane(id)
     stream.emitSpawned(id)
 

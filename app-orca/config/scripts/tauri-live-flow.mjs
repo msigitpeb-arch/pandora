@@ -1,9 +1,11 @@
 import { mkdirSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
+import { runLiveAgentLaunchStep, runLiveTerminalStep } from './tauri-boot/live-flow-terminal.mjs'
 
 const CDP_URL = process.env.PANDORA_CDP_URL || 'http://127.0.0.1:9222'
 const LIVE_REPO = process.env.PANDORA_LIVE_REPO || ''
+const LIVE_AGENT = (process.env.PANDORA_LIVE_AGENT || '').trim()
 const TIMEOUT_MS = 20_000
 const ONBOARDING_TIMEOUT_MS = 60_000
 const SIDEBAR_SELECTOR = '[data-contextual-tour-target="workspace-list"]'
@@ -211,6 +213,20 @@ async function main() {
     }
     await page.locator(RAIL_ITEM_SELECTOR).first().click()
   })
+
+  await runStep(results, 'g.terminal', () =>
+    runLiveTerminalStep(page, { timeoutMs: TIMEOUT_MS, dismissDialogs: dismissOpenDialogs })
+  )
+
+  if (LIVE_AGENT) {
+    await runStep(results, 'h.agent_launch', () =>
+      runLiveAgentLaunchStep(page, {
+        agentId: LIVE_AGENT,
+        timeoutMs: TIMEOUT_MS,
+        dismissDialogs: dismissOpenDialogs
+      })
+    )
+  }
 
   await runStep(results, 'f.delete_worktree', async () => {
     await openWorktreeContextMenu(page, 'live-wt-1')

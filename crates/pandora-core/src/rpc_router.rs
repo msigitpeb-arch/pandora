@@ -102,12 +102,27 @@ async fn dispatch_orch(
         if req.method == "orch.remove" {
             if let Some(id) = req.params.get("id").and_then(|v| v.as_i64()) {
                 state.sessions.stop_orchestrator(id).await;
+                stop_worktree_panes(state, id).await;
             }
         }
         return rpc_project::dispatch(&state.store, &state.data_dir, &state.events, req, out_tx)
             .await;
     }
     None
+}
+
+async fn stop_worktree_panes(state: &CoreState, orch_id: i64) {
+    let Ok(Some(orch)) = state.store.get_orchestrator(orch_id) else {
+        return;
+    };
+    let Some(wt_str) = orch.worktree_path else {
+        return;
+    };
+    if let Ok(killed) = state.pty.remove_in_dir(std::path::Path::new(&wt_str)) {
+        if killed > 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        }
+    }
 }
 
 async fn dispatch_agent(

@@ -8,7 +8,7 @@ use portable_pty::{native_pty_system, ChildKiller, MasterPty};
 use tokio::sync::broadcast;
 
 use super::io::spawn_io_tasks;
-use super::pane::{PaneInfo, PaneStatus};
+use super::pane::{path_in_dir, PaneInfo, PaneStatus};
 use super::ring::RingBuffer;
 use super::screen::parser_lines;
 use super::spawn::{build_command, build_pane_entry, master_io, pty_size};
@@ -259,6 +259,42 @@ impl PtyManager {
             }
         }
         Ok(())
+    }
+
+    pub fn remove_in_dir(&self, dir: &std::path::Path) -> Result<usize, CoreError> {
+        let mut removed = Vec::new();
+        {
+            let mut guard = self.lock_inner()?;
+            let ids: Vec<u64> = guard
+                .panes
+                .iter()
+                .filter(|(_, p)| path_in_dir(&p.info.cwd, dir))
+                .map(|(id, _)| *id)
+                .collect();
+            for id in ids {
+                if let Some(pane) = guard.panes.remove(&id) {
+                    removed.push((id, pane));
+                }
+            }
+        }
+        let mut killed_running = 0usize;
+        for (id, mut pane) in removed {
+            if matches!(pane.info.status, PaneStatus::Running) {
+                let _ = pane.killer.kill();
+                killed_running += 1;
+            }
+            if let Some(store) = &self.store {
+                store.pane_delete(id)?;
+            }
+        }
+        if let Some(store) = &self.store {
+            for rec in store.list_panes()? {
+                if path_in_dir(&rec.cwd, dir) {
+                    store.pane_delete(rec.id)?;
+                }
+            }
+        }
+        Ok(killed_running)
     }
 
     fn lock_inner(&self) -> Result<MutexGuard<'_, ManagerInner>, CoreError> {
