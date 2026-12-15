@@ -8,7 +8,7 @@ Salinan di repo dari note vault `D:\Obsidian Vault\02 - Projects\Orca x herdr\Fa
 
 - Branch `fase/3-orca-ui` (dari `fase/2-ui`), belum di-merge, belum di-push.
 - Selesai: 3.1 boot dan merek, 3.2 namespace inti, 3.3 terminal dan agent, 3.4 git dan fs, 3.5 default aman, 3.6 UI Svelte dihapus (`app/` tinggal shell Tauri, `pnpm -C app dev` / `pnpm -C app e2e`).
-- Fase 4: 4.1 alur end to end selesai (`fb2f7f57`). Sisa 6 tiket: 4.2 agent gelombang 2, 4.3 resume dan pemulihan, 4.4 performa, 4.5 review keamanan, 4.6 paket dan onboarding, 4.7 rilis v1.
+- Fase 4: 4.1 alur end to end selesai (`fb2f7f57`), 4.2 agent gelombang 2 selesai (`a1a71e64`). Sisa 5 tiket: 4.3 resume dan pemulihan, 4.4 performa, 4.5 review keamanan, 4.6 paket dan onboarding, 4.7 rilis v1.
 
 ## Arsitektur
 
@@ -34,6 +34,7 @@ Method yang belum punya adapter jatuh ke `web/preload-api/web-fallback-api.ts` d
 
 - **Editor dibuka lokal:** di Tauri `layout.apply` untuk perintah editor ditolak, supaya renderer membuka tab sendiri (`layout-apply-send.ts`, `preview-tab-promotion.ts`).
 - **Refresh Changes dari luar UI:** `git_changed` dan `fs_changed` yang menyentuh `.git/HEAD`, `.git/index`, `refs/*`, `packed-refs` (debounce 200 ms) serta perubahan file kerja di worktree (debounce 300 ms; `.git/objects` dan `.git/logs` diabaikan) diteruskan ke `onGitStatusMetadataChanged` (`git-change-signal.ts`). Commit dan file baru dari terminal/agent tampil di panel dalam ±0,3 detik.
+- **Deteksi shim agent (4.2):** `agent.list` menurunkan `verified` dan mengisi `unverified_reason` bila output `--version` tidak cocok `version_pattern`. Di PC uji, `gemini` adalah shim Antigravity, bukan Gemini CLI. Aturan status Gemini/Codex dari dokumentasi, OpenCode idle dari layar asli.
 - **Watcher core:** `orch.remove` melepas watcher worktree; `watch` mengganti entri yang task-nya sudah mati; `unwatch` tetap bisa melepas folder yang sudah terhapus (4.1). Sebelumnya worktree yang dibuat ulang di path sama tidak pernah mengirim `fs_changed`.
 - **Ketersediaan fitur:** `tauri/feature-availability.ts` membedakan dua jenis:
   - *coming-soon*: bots, plugins, browser, SSH/WSL/servers, mobile emulator, VM, integrasi (GitHub/GitLab/Linear/Jira/Bitbucket), hosted review/PR checks, computer use. Tampil dengan badge "Coming soon" dan notice "Not available in Pandora yet"; menu + menonaktifkan Browser dan Mobile Emulator dengan alasan.
