@@ -8,7 +8,7 @@ Salinan di repo dari note vault `D:\Obsidian Vault\02 - Projects\Orca x herdr\Fa
 
 - Branch `fase/3-orca-ui` (dari `fase/2-ui`), belum di-merge, belum di-push.
 - Selesai: 3.1 boot dan merek, 3.2 namespace inti, 3.3 terminal dan agent, 3.4 git dan fs, 3.5 default aman, 3.6 UI Svelte dihapus (`app/` tinggal shell Tauri, `pnpm -C app dev` / `pnpm -C app e2e`).
-- Sisa 7 tiket, Fase 4: 4.1 alur end to end, 4.2 agent gelombang 2, 4.3 resume dan pemulihan, 4.4 performa, 4.5 review keamanan, 4.6 paket dan onboarding, 4.7 rilis v1.
+- Fase 4: 4.1 alur end to end selesai (`fb2f7f57`). Sisa 6 tiket: 4.2 agent gelombang 2, 4.3 resume dan pemulihan, 4.4 performa, 4.5 review keamanan, 4.6 paket dan onboarding, 4.7 rilis v1.
 
 ## Arsitektur
 
@@ -33,7 +33,8 @@ Method yang belum punya adapter jatuh ke `web/preload-api/web-fallback-api.ts` d
 ### Pola penting
 
 - **Editor dibuka lokal:** di Tauri `layout.apply` untuk perintah editor ditolak, supaya renderer membuka tab sendiri (`layout-apply-send.ts`, `preview-tab-promotion.ts`).
-- **Refresh Changes dari luar UI:** `git_changed` dan `fs_changed` yang menyentuh `.git/HEAD`, `.git/index`, `refs/*`, `packed-refs` diteruskan ke `onGitStatusMetadataChanged` (debounce 200 ms, `git-change-signal.ts`). Commit dari terminal/agent tampil di panel dalam ±0,3 detik.
+- **Refresh Changes dari luar UI:** `git_changed` dan `fs_changed` yang menyentuh `.git/HEAD`, `.git/index`, `refs/*`, `packed-refs` (debounce 200 ms) serta perubahan file kerja di worktree (debounce 300 ms; `.git/objects` dan `.git/logs` diabaikan) diteruskan ke `onGitStatusMetadataChanged` (`git-change-signal.ts`). Commit dan file baru dari terminal/agent tampil di panel dalam ±0,3 detik.
+- **Watcher core:** `orch.remove` melepas watcher worktree; `watch` mengganti entri yang task-nya sudah mati; `unwatch` tetap bisa melepas folder yang sudah terhapus (4.1). Sebelumnya worktree yang dibuat ulang di path sama tidak pernah mengirim `fs_changed`.
 - **Ketersediaan fitur:** `tauri/feature-availability.ts` membedakan dua jenis:
   - *coming-soon*: bots, plugins, browser, SSH/WSL/servers, mobile emulator, VM, integrasi (GitHub/GitLab/Linear/Jira/Bitbucket), hosted review/PR checks, computer use. Tampil dengan badge "Coming soon" dan notice "Not available in Pandora yet"; menu + menonaktifkan Browser dan Mobile Emulator dengan alasan.
   - *policy* (sengaja tidak ada): akun provider ("Signed in through official CLIs") dan akun cloud ("Pandora has no cloud account. Everything runs on this computer.").
@@ -72,7 +73,9 @@ Hasil terakhir (3.5): live 8/9; vitest 88; typecheck, build, boot check, verify 
 ## Jebakan yang sudah ditemui
 
 - **Halaman Settings tertinggal terbuka** membuat semua langkah uji live gagal beruntun (daftar workspace tidak terlihat). Tutup dengan "Back to app" sebelum menjalankan `check:tauri-live`.
-- **Langkah `i.files_and_changes` rapuh**: kadang timeout menunggu baris explorer. Probe manual membuktikan explorer, stage, commit, dan refresh jalan. Tindak lanjut.
+- **Langkah `i.files_and_changes`** dulu rapuh karena dua bug nyata (refresh file kerja dan watcher worktree), diperbaiki di 4.1. Run pertama setelah app dingin masih bisa timeout klik Stage.
+- **Uji live gagal di satu langkah**: lihat `app-orca/out/live-fail-<langkah>.png` dan detail diagnostik di pesan FAIL.
+- **`verify.cmd` saat app jalan** gagal link (`Permission denied`) karena exe di `CARGO_TARGET_DIR` yang sama terkunci. Hentikan app dulu.
 - **Branch `live-wt-1` sisa** membuat uji ulang gagal di create worktree.
 - **Repo uji butuh identitas git lokal**, kalau tidak commit gagal.
 - **Dialog Create worktree**: tombol submit "Create", agent default Claude; skrip memakai `Control+Enter`. Pilihan "Blank Terminal" belum bisa dipilih skrip.
