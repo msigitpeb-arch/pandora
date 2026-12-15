@@ -87,3 +87,71 @@ async fn project_branches_unknown_id_returns_invalid_error() {
     let err = resp.error.expect("expected error response");
     assert_eq!(err.code, ErrorCode::InvalidMessage);
 }
+
+#[tokio::test]
+async fn orch_remove_cleans_up_half_deleted_worktree_inside_data_dir() {
+    let tmp = TempDir::new();
+    let (repo, data) = init_repo(&tmp.0);
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let svc = ProjectService::new(&store, &data);
+    let project = svc.add_project(&repo).unwrap();
+    let orch = svc
+        .create_orchestrator(project.id, "claude", "Half Deleted", None)
+        .unwrap();
+    let wt_path = PathBuf::from(orch.worktree_path.as_deref().unwrap());
+    std::fs::remove_file(wt_path.join(".git")).unwrap();
+    std::fs::write(wt_path.join("leftover.txt"), "lock").unwrap();
+
+    let resp = call(
+        &store,
+        &data,
+        Request::new(3, "orch.remove", json!({ "id": orch.id, "force": false })),
+    )
+    .await;
+    assert!(resp.error.is_none(), "unexpected error: {:?}", resp.error);
+    assert!(!wt_path.exists());
+    assert!(store.get_orchestrator(orch.id).unwrap().is_none());
+}
+
+#[tokio::test]
+async fn orch_remove_never_deletes_path_outside_worktrees_dir() {
+    use crate::store::orchestrator::NewOrchestrator;
+
+    let tmp = TempDir::new();
+    let (repo, data) = init_repo(&tmp.0);
+    std::fs::create_dir_all(data.join("worktrees")).unwrap();
+    let outside = tmp.0.join("outside-user-dir");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("keep.txt"), "important").unwrap();
+    let in_data_other = data.join("notes");
+    std::fs::create_dir_all(&in_data_other).unwrap();
+    std::fs::write(in_data_other.join("keep.txt"), "important").unwrap();
+
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let project = ProjectService::new(&store, &data)
+        .add_project(&repo)
+        .unwrap();
+
+    for (idx, bad_path) in [&outside, &in_data_other].into_iter().enumerate() {
+        let bad_str = bad_path.to_string_lossy().into_owned();
+        let orch = store
+            .insert_orchestrator(NewOrchestrator {
+                project_id: project.id,
+                number: (idx + 1) as i64,
+                slug: Some("outside"),
+                agent: "claude",
+                worktree_path: Some(&bad_str),
+                branch: None,
+            })
+            .unwrap();
+        let resp = call(
+            &store,
+            &data,
+            Request::new(10 + idx as u64, "orch.remove", json!({ "id": orch.id, "force": true })),
+        )
+        .await;
+        assert!(resp.error.is_some());
+        assert!(bad_path.exists());
+        assert!(bad_path.join("keep.txt").exists());
+    }
+}

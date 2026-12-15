@@ -35,6 +35,10 @@ import { createTauriUiWindowApi } from './window-api'
 
 export const FORCED_SAFE_SETTINGS: Partial<GlobalSettings> = {
   claudeOAuthUsageEnabled: false,
+  agentPermissionDefault: 'ask',
+  agentPermissionOverrides: {},
+  agentWorkspaceTrustEnabled: false,
+  agentStatusHooksEnabled: false,
   commitMessageAi: { ...getDefaultCommitMessageAiSettings(), enabled: false },
   sourceControlAi: { ...getDefaultSourceControlAiSettings(), enabled: false },
   botsEnabled: false,

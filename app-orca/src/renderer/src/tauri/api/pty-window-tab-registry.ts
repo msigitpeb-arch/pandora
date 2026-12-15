@@ -32,6 +32,15 @@ export function getBoundPanePtyId(paneKey: string): string | undefined {
   return boundPtyByPaneKey.get(paneKey)
 }
 
+export function getPaneKeyByPtyId(ptyId: string): string | undefined {
+  for (const [paneKey, boundId] of boundPtyByPaneKey) {
+    if (boundId === ptyId) {
+      return paneKey
+    }
+  }
+  return undefined
+}
+
 export function bindPanePtyId(paneKey: string, ptyId: string): void {
   boundPtyByPaneKey.set(paneKey, ptyId)
 }

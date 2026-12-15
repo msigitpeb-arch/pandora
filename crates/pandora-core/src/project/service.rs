@@ -128,7 +128,13 @@ impl<'a> ProjectService<'a> {
             .ok_or_else(|| CoreError::Invalid(format!("no such orchestrator: {id}")))?;
         let project = self.require_project(orch.project_id)?;
         if let Some(wt_str) = orch.worktree_path.as_deref() {
-            remove_worktree(Path::new(&project.path), Path::new(wt_str), wt_str, force)?;
+            remove_worktree(
+                Path::new(&project.path),
+                self.data_dir,
+                Path::new(wt_str),
+                wt_str,
+                force,
+            )?;
         }
         self.store.delete_orchestrator(id)?;
         Ok(orch.project_id)
@@ -166,24 +172,84 @@ impl<'a> ProjectService<'a> {
 
 fn remove_worktree(
     project_root: &Path,
+    data_dir: &Path,
     wt_path: &Path,
     wt_str: &str,
     force: bool,
 ) -> Result<(), CoreError> {
     if !wt_path.exists() {
+        let _ = git(project_root, &["worktree", "prune"]);
         return Ok(());
     }
-    if !force && repo::is_dirty(wt_path)? {
+    if !wt_path.join(".git").exists() {
+        return cleanup_broken_worktree(project_root, data_dir, wt_path);
+    }
+    if !force {
+        match repo::is_dirty(wt_path) {
+            Ok(true) => {
+                return Err(CoreError::Invalid(
+                    "worktree has uncommitted changes".into(),
+                ));
+            }
+            Ok(false) => {}
+            Err(CoreError::Git(msg)) if is_not_git_worktree_err(&msg) => {
+                return cleanup_broken_worktree(project_root, data_dir, wt_path);
+            }
+            Err(err) => return Err(err),
+        }
+    }
+    let args = if force {
+        &["worktree", "remove", "--force", wt_str][..]
+    } else {
+        &["worktree", "remove", wt_str][..]
+    };
+    match git(project_root, args) {
+        Ok(_) => Ok(()),
+        Err(CoreError::Git(msg))
+            if is_not_git_worktree_err(&msg) || !wt_path.join(".git").exists() =>
+        {
+            cleanup_broken_worktree(project_root, data_dir, wt_path)
+        }
+        Err(err) => Err(err),
+    }
+}
+
+fn cleanup_broken_worktree(
+    project_root: &Path,
+    data_dir: &Path,
+    wt_path: &Path,
+) -> Result<(), CoreError> {
+    git(project_root, &["worktree", "prune"])?;
+    if !wt_path.exists() {
+        return Ok(());
+    }
+    validate_worktree_delete_path(data_dir, wt_path)?;
+    std::fs::remove_dir_all(wt_path)?;
+    Ok(())
+}
+
+fn validate_worktree_delete_path(data_dir: &Path, wt_path: &Path) -> Result<(), CoreError> {
+    let worktrees_root = canonical_path(&data_dir.join("worktrees")).map_err(|_| {
+        CoreError::Invalid("refusing to delete path outside data_dir/worktrees".into())
+    })?;
+    let meta = std::fs::symlink_metadata(wt_path)?;
+    if meta.file_type().is_symlink() {
         return Err(CoreError::Invalid(
-            "worktree has uncommitted changes".into(),
+            "refusing to delete symlink worktree path".into(),
         ));
     }
-    if force {
-        git(project_root, &["worktree", "remove", "--force", wt_str])?;
-    } else {
-        git(project_root, &["worktree", "remove", wt_str])?;
+    let wt_canon = canonical_path(wt_path)?;
+    if wt_canon == worktrees_root || !wt_canon.starts_with(&worktrees_root) {
+        return Err(CoreError::Invalid(
+            "refusing to delete path outside data_dir/worktrees".into(),
+        ));
     }
     Ok(())
+}
+
+fn is_not_git_worktree_err(msg: &str) -> bool {
+    let lower = msg.to_ascii_lowercase();
+    lower.contains("not a git repository") || lower.contains("is not a working tree")
 }
 
 pub(super) fn canonical_path(path: &Path) -> Result<PathBuf, CoreError> {

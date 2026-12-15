@@ -196,15 +196,50 @@ describe('pty-api', () => {
     expect(mockState.coreCall).toHaveBeenLastCalledWith('pane.kill', { id: 7 })
   })
 
-  it('rejects launchAgent with T2 placeholder error', async () => {
+  it('launches supported agent via agent.start without bypass and ignores renderer command', async () => {
+    mockState.coreCall.mockImplementation(async (method: string) => {
+      if (method === 'agent.start') return { pane_id: 33 }
+      if (method === 'pane.attach') return { scrollback: '' }
+      return { ok: true }
+    })
+
+    const api = createTauriPtyApi()
+    const res = await api.spawn!({
+      cols: 100,
+      rows: 30,
+      cwd: 'D:/repo',
+      tabId: 'tab-a',
+      leafId: 'leaf-a',
+      launchAgent: 'claude',
+      command: 'claude --dangerously-skip-permissions',
+      startupCommandDelivery: 'shell-ready',
+      trustWorktreeId: 'wt-1'
+    })
+
+    expect(res).toEqual({ id: '33', launchAgent: 'claude' })
+    expect(mockState.coreCall).toHaveBeenNthCalledWith(1, 'agent.start', {
+      agent: 'claude',
+      cwd: 'D:/repo',
+      cols: 100,
+      rows: 30
+    })
+    expect(mockState.coreCall).toHaveBeenNthCalledWith(2, 'pane.attach', { id: 33 })
+    const startParams = mockState.coreCall.mock.calls[0][1] as Record<string, unknown>
+    expect(startParams).not.toHaveProperty('bypass')
+    expect(startParams).not.toHaveProperty('command')
+    expect(startParams).not.toHaveProperty('model')
+    expect(startParams).not.toHaveProperty('effort')
+  })
+
+  it('rejects unsupported launchAgent with a clear error', async () => {
     const api = createTauriPtyApi()
     await expect(
       api.spawn!({
         cols: 80,
         rows: 24,
-        launchAgent: 'claude'
+        launchAgent: 'aider'
       })
-    ).rejects.toThrow('T2')
+    ).rejects.toThrow('tidak didukung')
     expect(mockState.coreCall).not.toHaveBeenCalled()
   })
 
