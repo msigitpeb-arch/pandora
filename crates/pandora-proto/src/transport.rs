@@ -66,78 +66,7 @@ pub struct WriteHalf {
     inner: SharedStream,
 }
 
-pub fn default_endpoint() -> Result<String, ProtoError> {
-    if let Ok(val) = std::env::var("PANDORA_SOCKET") {
-        if !val.is_empty() {
-            return Ok(val);
-        }
-    }
-    platform_default_endpoint()
-}
-
-#[cfg(windows)]
-fn platform_default_endpoint() -> Result<String, ProtoError> {
-    let raw = std::env::var("USERNAME").unwrap_or_else(|_| "user".into());
-    let sanitized: String = raw
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    let name = if sanitized.is_empty() {
-        "user"
-    } else {
-        sanitized.as_str()
-    };
-    Ok(format!("pandora-core-{name}"))
-}
-
-#[cfg(unix)]
-fn platform_default_endpoint() -> Result<String, ProtoError> {
-    use std::path::PathBuf;
-
-    let dir = match std::env::var("XDG_RUNTIME_DIR") {
-        Ok(rt) if !rt.is_empty() => PathBuf::from(rt).join("pandora"),
-        _ => {
-            let tmp = std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".into());
-            let user = std::env::var("USER").unwrap_or_else(|_| "user".into());
-            PathBuf::from(tmp).join(format!("pandora-{user}"))
-        }
-    };
-    std::fs::create_dir_all(&dir)?;
-    verify_and_secure_unix_dir(&dir)?;
-    Ok(dir.join("core.sock").to_string_lossy().into_owned())
-}
-
-#[cfg(unix)]
-fn verify_and_secure_unix_dir(dir: &std::path::Path) -> Result<(), ProtoError> {
-    use std::os::unix::fs::{MetadataExt, PermissionsExt};
-
-    let meta = std::fs::symlink_metadata(dir)?;
-    if meta.file_type().is_symlink() {
-        return Err(ProtoError::Io(std::io::Error::new(
-            std::io::ErrorKind::PermissionDenied,
-            format!("runtime directory {} is a symlink", dir.display()),
-        )));
-    }
-    let current_uid = unsafe { libc::getuid() };
-    if meta.uid() != current_uid {
-        return Err(ProtoError::Io(std::io::Error::new(
-            std::io::ErrorKind::PermissionDenied,
-            format!(
-                "runtime directory {} is owned by uid {}, expected {current_uid}",
-                dir.display(),
-                meta.uid()
-            ),
-        )));
-    }
-    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
-    Ok(())
-}
+pub use crate::endpoint::default_endpoint;
 
 fn to_socket_name(endpoint: &str) -> Result<Name<'_>, ProtoError> {
     #[cfg(windows)]
