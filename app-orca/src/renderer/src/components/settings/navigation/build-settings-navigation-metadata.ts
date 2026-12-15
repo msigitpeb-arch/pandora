@@ -20,7 +20,25 @@ import {
   buildProjectSettingsSections,
   buildRemoteSettingsSections
 } from './settings-navigation-remote-sections'
+import { getPandoraUnavailableFeature } from '@/tauri/feature-availability'
 import { buildWorkflowSettingsSections } from './settings-navigation-workflow-sections'
+
+function applyPandoraUnavailableNavMetadata(section: SettingsNavSection): SettingsNavSection {
+  const unavailable = getPandoraUnavailableFeature(section.id)
+  if (!unavailable) {
+    return section
+  }
+  return {
+    ...section,
+    title: unavailable.settingsTitle ?? section.title,
+    description:
+      unavailable.settingsDescription === null
+        ? unavailable.description
+        : (unavailable.settingsDescription ?? section.description),
+    badge: unavailable.badge ?? undefined,
+    badgeVariant: unavailable.badge ? 'comingSoon' : undefined
+  }
+}
 
 export function buildSettingsNavigationMetadata(
   {
@@ -109,7 +127,7 @@ export function buildSettingsNavigationMetadata(
     projectGrouping
   }
 
-  return [
+  const sections = [
     ...buildCapabilitySettingsSections(options, t),
     ...buildSetupSettingsSections(options, t),
     ...buildBotsPageSettingsSections(options),
@@ -120,4 +138,5 @@ export function buildSettingsNavigationMetadata(
     ...buildBotSettingsSections(options),
     ...buildProjectSettingsSections(options, reposById, t)
   ]
+  return sections.map(applyPandoraUnavailableNavMetadata)
 }

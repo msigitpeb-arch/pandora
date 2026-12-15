@@ -26,8 +26,37 @@ import {
   useMobilePairingAddressPreference
 } from './use-mobile-pairing-address-preference'
 import { appStoreActions } from '@/store/actions'
+import { RailPage, RailPageBody } from '@/components/rail-page/RailPage'
+import { RailPageHeader } from '@/components/rail-page/RailPageHeader'
+import {
+  getPandoraUnavailableFeature,
+  type PandoraUnavailableFeatureInfo
+} from '@/tauri/feature-availability'
+import { PandoraUnavailableNotice } from '@/tauri/PandoraUnavailableNotice'
 
-export default function MobilePage(): React.JSX.Element {
+function UnavailableMobilePage({
+  feature
+}: {
+  feature: PandoraUnavailableFeatureInfo
+}): React.JSX.Element {
+  return (
+    <RailPage as="main" aria-label="Pandora Mobile">
+      <RailPageHeader
+        title="Pandora Mobile"
+        close={{
+          label: 'Close mobile',
+          tooltip: 'Close · Esc',
+          onClose: appStoreActions.closeMobilePage
+        }}
+      />
+      <RailPageBody>
+        <PandoraUnavailableNotice feature={feature} variant="panel" />
+      </RailPageBody>
+    </RailPage>
+  )
+}
+
+function AvailableMobilePage(): React.JSX.Element {
   const [stepIdx, setStepIdx] = useState<StepIndex>(0)
 
   const [platform, setPlatform] = useState<Platform>('ios')
@@ -383,4 +412,12 @@ export default function MobilePage(): React.JSX.Element {
       toggleMobileSidebarButton={toggleMobileSidebarButton}
     />
   )
+}
+
+export default function MobilePage(): React.JSX.Element {
+  const unavailable = getPandoraUnavailableFeature('mobile')
+  if (unavailable) {
+    return <UnavailableMobilePage feature={unavailable} />
+  }
+  return <AvailableMobilePage />
 }

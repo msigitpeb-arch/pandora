@@ -140,6 +140,7 @@ export type SettingsNavSection = {
   searchEntries: SettingsSearchEntry[]
   group: string
   badge?: string
+  badgeVariant?: 'comingSoon'
   installStatus?: SettingsNavInstallStatus
   /** A bot's page: its nav row shows the bot's avatar in place of the icon. */
   bot?: Pick<Bot, 'id' | 'name' | 'avatar' | 'hostId'>

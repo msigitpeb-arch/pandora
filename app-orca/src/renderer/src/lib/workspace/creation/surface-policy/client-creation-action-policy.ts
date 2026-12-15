@@ -18,6 +18,11 @@ import {
 } from '@/store/slices/runtime-status/views/runtime-status-subscriptions'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
 import { translate } from '@/i18n/i18n'
+import {
+  isPandoraTauriRuntime,
+  PANDORA_UNAVAILABLE_TITLE,
+  pandoraUnavailableReason
+} from '@/tauri/feature-availability'
 
 function getManagedBrowserUnavailableMessage(): string {
   return translate(
@@ -66,6 +71,7 @@ export type ClientCreationActionProvider = 'local-client' | 'paired-runtime'
 
 export type ClientCreationActionAvailability =
   | { state: 'enabled'; provider: ClientCreationActionProvider }
+  | { state: 'disabled'; reason: string }
   | { state: 'hidden'; reason: string }
 
 export type ClientCreationActionPolicy = Record<
@@ -73,8 +79,13 @@ export type ClientCreationActionPolicy = Record<
   ClientCreationActionAvailability
 >
 
+function pandoraDisabledReason(featureId: 'browser' | 'mobile-emulator'): string {
+  const detail = pandoraUnavailableReason(featureId, true)
+  return detail ? `${PANDORA_UNAVAILABLE_TITLE}. ${detail}` : PANDORA_UNAVAILABLE_TITLE
+}
+
 export function resolveClientCreationActionPolicy(args: {
-  surface: 'electron' | 'paired-web'
+  surface: 'electron' | 'paired-web' | 'tauri'
   runtimeStatus: Pick<RuntimeStatus, 'capabilities' | 'hostPlatform'> | null
   floatingWorkspace?: boolean
   /** The runtime places its pages on this desktop (see runtimeHostsPagesOnThisDesktop). */
@@ -82,6 +93,12 @@ export function resolveClientCreationActionPolicy(args: {
   /** The runtime is another person's shared workspace host, reached as a collaborator. */
   sharedWorkspaceHost?: boolean
 }): ClientCreationActionPolicy {
+  if (args.surface === 'tauri' || (args.surface === 'electron' && isPandoraTauriRuntime())) {
+    return {
+      'managed-browser': { state: 'disabled', reason: pandoraDisabledReason('browser') },
+      'mobile-emulator': { state: 'disabled', reason: pandoraDisabledReason('mobile-emulator') }
+    }
+  }
   const browserStreamingAvailable = args.runtimeStatus?.capabilities?.includes(
     BROWSER_SCREENCAST_RUNTIME_CAPABILITY
   )
@@ -154,7 +171,11 @@ function creationPolicyForRuntime(
   const runtimeStatus = runtimeEnvironmentId ? hostStatusOf(statuses, runtimeEnvironmentId) : null
 
   return resolveClientCreationActionPolicy({
-    surface: isPairedWebClientWindow() ? 'paired-web' : 'electron',
+    surface: isPandoraTauriRuntime()
+      ? 'tauri'
+      : isPairedWebClientWindow()
+        ? 'paired-web'
+        : 'electron',
     runtimeStatus,
     floatingWorkspace,
     runtimeHostsPagesOnThisDesktop:

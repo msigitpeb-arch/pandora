@@ -32,7 +32,7 @@ vi.mock('../core/core-client', () => ({
   }
 }))
 
-import { createTauriFsApi } from './fs-api'
+import { createTauriFsApi, subscribeCoreGitFsChanged } from './fs-api'
 
 describe('createTauriFsApi', () => {
   beforeEach(() => {
@@ -176,5 +176,21 @@ describe('createTauriFsApi', () => {
     unsub()
     mockState.emit('fs_changed', { rootPath: 'C:\\repo', paths: ['later.txt'] })
     expect(received).toHaveLength(1)
+  })
+
+  it('subscribeCoreGitFsChanged forwards only .git/HEAD, .git/index, and refs changes', () => {
+    const received: string[] = []
+    const unsub = subscribeCoreGitFsChanged((worktreePath) => received.push(worktreePath))
+
+    mockState.emit('fs_changed', { rootPath: 'C:\\repo', paths: ['hello.txt', 'src/main.ts'] })
+    mockState.emit('fs_changed', { rootPath: 'C:\\repo', paths: ['.git/index'] })
+    mockState.emit('fs_changed', { rootPath: 'C:\\repo', paths: ['.git/HEAD'] })
+    mockState.emit('fs_changed', { rootPath: 'C:\\repo', paths: ['.git/refs/heads/main'] })
+
+    expect(received).toEqual(['C:\\repo', 'C:\\repo', 'C:\\repo'])
+
+    unsub()
+    mockState.emit('fs_changed', { rootPath: 'C:\\repo', paths: ['.git/index'] })
+    expect(received).toHaveLength(3)
   })
 })

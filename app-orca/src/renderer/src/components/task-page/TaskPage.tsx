@@ -1,4 +1,12 @@
 import React from 'react'
+import { RailPage, RailPageBody } from '@/components/rail-page/RailPage'
+import { RailPageHeader } from '@/components/rail-page/RailPageHeader'
+import { appStoreActions } from '@/store/actions'
+import {
+  getPandoraUnavailableFeature,
+  type PandoraUnavailableFeatureInfo
+} from '@/tauri/feature-availability'
+import { PandoraUnavailableNotice } from '@/tauri/PandoraUnavailableNotice'
 import { useTaskPageStoreBindings } from './use-task-page-store-bindings'
 import { useTaskPageRepoSelection } from './use-task-page-repo-selection'
 import { useTaskPageRuntimeHosts } from './use-task-page-runtime-hosts'
@@ -41,7 +49,34 @@ import { useTaskPageJiraListEffects } from './jira/listing/use-task-page-jira-li
 import { useTaskPageComposerActions } from './use-task-page-composer-actions'
 import { TaskPageSurface } from './Surface'
 
-export default function TaskPage(): React.JSX.Element {
+function UnavailableTaskPage({
+  feature
+}: {
+  feature: PandoraUnavailableFeatureInfo
+}): React.JSX.Element {
+  return (
+    <div
+      data-task-page=""
+      className="relative flex h-full min-h-0 flex-1 overflow-hidden bg-background text-foreground"
+    >
+      <RailPage>
+        <RailPageHeader
+          title="Tasks"
+          close={{
+            label: 'Close tasks',
+            tooltip: 'Close · Esc',
+            onClose: appStoreActions.closeTaskPage
+          }}
+        />
+        <RailPageBody>
+          <PandoraUnavailableNotice feature={feature} variant="panel" />
+        </RailPageBody>
+      </RailPage>
+    </div>
+  )
+}
+
+function AvailableTaskPage(): React.JSX.Element {
   const stage1 = useTaskPageStoreBindings()
   const stage2 = useTaskPageRepoSelection(stage1)
   const stage3 = useTaskPageRuntimeHosts(stage2)
@@ -83,4 +118,12 @@ export default function TaskPage(): React.JSX.Element {
   const stage39 = useTaskPageJiraListEffects(stage38)
   const stage40 = useTaskPageComposerActions(stage39)
   return <TaskPageSurface model={stage40} />
+}
+
+export default function TaskPage(): React.JSX.Element {
+  const unavailable = getPandoraUnavailableFeature('tasks')
+  if (unavailable) {
+    return <UnavailableTaskPage feature={unavailable} />
+  }
+  return <AvailableTaskPage />
 }

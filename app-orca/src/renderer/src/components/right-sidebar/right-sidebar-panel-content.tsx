@@ -4,6 +4,8 @@ import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { BotChatsSkeleton } from '../bots/BotChatsSkeleton'
 import type { ActiveRightSidebarTab } from '../../../../shared/ui-chrome/ui-chrome-types'
 import { physicalWorkspaceOf } from '../../../../shared/workspace/identity/person-workspace-key'
+import { getPandoraUnavailableFeature } from '@/tauri/feature-availability'
+import { PandoraUnavailableNotice } from '@/tauri/PandoraUnavailableNotice'
 
 const FileExplorer = lazy(() => import('./file-explorer/panel/FileExplorer'))
 const FolderWorkspaceSourceControl = lazy(
@@ -42,6 +44,7 @@ export function RightSidebarPanelContent({
       ? physicalWorkspaceOf(state.activeWorkspaceKey).startsWith('folder:')
       : false
   )
+  const hostedReviewUnavailable = getPandoraUnavailableFeature('hosted-review')
   return (
     <div
       className="flex min-h-0 flex-1 flex-col overflow-hidden"
@@ -56,7 +59,12 @@ export function RightSidebarPanelContent({
           ) : (
             <SourceControl />
           ))}
-        {effectiveTab === 'checks' && <ChecksPanel />}
+        {effectiveTab === 'checks' &&
+          (hostedReviewUnavailable ? (
+            <PandoraUnavailableNotice feature={hostedReviewUnavailable} variant="panel" />
+          ) : (
+            <ChecksPanel />
+          ))}
         {/* SSH forwarding needs raw ports.detect data absent from the workspace-scoped status popover. */}
         {effectiveTab === 'ports' && (
           <PortsPanel isVisible={rightSidebarOpen && effectiveTab === 'ports'} />
@@ -68,11 +76,14 @@ export function RightSidebarPanelContent({
           />
         )}
         {effectiveTab === 'workspaces' && <FolderWorkspaceWorktreesPanel />}
-        {effectiveTab === 'pr-checks' && (
-          <FolderWorkspacePrChecksPanel
-            isVisible={rightSidebarOpen && effectiveTab === 'pr-checks'}
-          />
-        )}
+        {effectiveTab === 'pr-checks' &&
+          (hostedReviewUnavailable ? (
+            <PandoraUnavailableNotice feature={hostedReviewUnavailable} variant="panel" />
+          ) : (
+            <FolderWorkspacePrChecksPanel
+              isVisible={rightSidebarOpen && effectiveTab === 'pr-checks'}
+            />
+          ))}
         {effectiveTab === 'bot-activity' && <BotActivityPanel />}
         {effectiveTab === 'bot-connectors' && <BotConnectorsPanel />}
         {effectiveTab === 'bot-chats' && <BotChatsPanel />}

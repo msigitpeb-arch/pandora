@@ -21,7 +21,6 @@ type WorktreeUnsupportedKeys =
   | 'dismissBranchAutoRename'
   | 'waitBranchAutoRenameAttempt'
   | 'onBranchAutoRenameAttempt'
-  | 'onGitStatusMetadataChanged'
   | 'onMetadataSet'
   | 'onHeadIdentitiesChanged'
   | 'onBaseStatus'
@@ -61,7 +60,6 @@ export function createWorktreeUnsupportedApi(): WorktreeUnsupportedApi {
     dismissBranchAutoRename: async () => ({ dismissed: false }),
     waitBranchAutoRenameAttempt: async () => null,
     onBranchAutoRenameAttempt: noopUnsub,
-    onGitStatusMetadataChanged: noopUnsub,
     onMetadataSet: noopUnsub,
     onHeadIdentitiesChanged: noopUnsub,
     onBaseStatus: noopUnsub,

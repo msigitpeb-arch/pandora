@@ -30,7 +30,9 @@ export function useTabBarCreateMenuController({
   showAgentLaunchItems = true,
   mobileEmulatorEnabled,
   managedBrowserCreationEnabled,
+  managedBrowserDisabledReason,
   mobileEmulatorCreationEnabled,
+  mobileEmulatorDisabledReason,
   workspaceHasSimulatorTab,
   showWindowsShellMenu,
   projectRuntimeShellMenuMode,
@@ -55,7 +57,9 @@ export function useTabBarCreateMenuController({
   showAgentLaunchItems?: boolean
   mobileEmulatorEnabled: boolean
   managedBrowserCreationEnabled: boolean
+  managedBrowserDisabledReason?: string | null
   mobileEmulatorCreationEnabled: boolean
+  mobileEmulatorDisabledReason?: string | null
   workspaceHasSimulatorTab: boolean
   showWindowsShellMenu: boolean
   projectRuntimeShellMenuMode: ReturnType<typeof getProjectRuntimeShellMenuMode>
@@ -134,6 +138,7 @@ export function useTabBarCreateMenuController({
         terminalOnly,
         windowsShellEntries,
         hasNewBrowser: !terminalOnly && managedBrowserCreationEnabled,
+        browserDisabledReason: !terminalOnly ? (managedBrowserDisabledReason ?? null) : null,
         hasNewMarkdown: !terminalOnly && Boolean(onNewFileTab),
         hasOpenMarkdown: !terminalOnly && Boolean(onOpenFileTab),
         hasSimulator:
@@ -141,12 +146,15 @@ export function useTabBarCreateMenuController({
           mobileEmulatorEnabled &&
           mobileEmulatorCreationEnabled &&
           Boolean(onNewSimulatorTab),
+        simulatorDisabledReason: !terminalOnly ? (mobileEmulatorDisabledReason ?? null) : null,
         simulatorIsGoTo: workspaceHasSimulatorTab
       }),
     [
       mobileEmulatorEnabled,
       managedBrowserCreationEnabled,
+      managedBrowserDisabledReason,
       mobileEmulatorCreationEnabled,
+      mobileEmulatorDisabledReason,
       onNewFileTab,
       onNewSimulatorTab,
       onOpenFileTab,

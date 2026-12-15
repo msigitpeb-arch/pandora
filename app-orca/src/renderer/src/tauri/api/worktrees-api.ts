@@ -12,9 +12,16 @@ import type {
 } from '../../../../shared/worktree/create-types'
 import type { WorktreeMeta } from '../../../../shared/worktree/meta-types'
 import type { WorktreeRemovalRefusedReply } from '../../../../shared/worktree/removal/structured-session-teardown-refusal'
-import type { DetectedWorktreeListResult, Worktree } from '../../../../shared/worktree/types'
+import type { DetectedWorktreeListResult, GitStatusMetadataChangedEvent, Worktree } from '../../../../shared/worktree/types'
 import { coreCall, isTauriRuntime, onCoreEvent } from '../core/core-client'
 import { META_KEYS, updateMetaBlob } from '../core/meta-store'
+import { subscribeCoreGitFsChanged } from './fs-api'
+import { subscribeCoreGitChanged } from './git-api'
+import {
+  createDebouncedWorktreeNotifier,
+  registerWorktreeRepoPath,
+  resolveRepoIdForWorktreePath
+} from './git-change-signal'
 import { clearBoundPaneByPtyId } from './pty-window-tab-registry'
 import {
   type CoreOrch,
@@ -125,6 +132,7 @@ async function createWorktree(args: CreateWorktreeArgs): Promise<CreateWorktreeR
   if (args.baseBranch) params.base = args.baseBranch
 
   const orch = await coreCall<CoreOrch>('orch.create', params)
+  registerWorktreeRepoPath(orch.worktree_path, args.repoId)
   const id = `${args.repoId}::${orch.worktree_path}`
   const createdAt = orch.created_at * 1000
   const initialMeta = buildInitialWorktreeMeta(args, createdAt)
@@ -240,6 +248,27 @@ function subscribeWorktreeChanges(callback: (data: { repoId: string }) => void):
   }
 }
 
+function subscribeGitStatusMetadataChanges(
+  callback: (data: GitStatusMetadataChangedEvent) => void
+): () => void {
+  let disposed = false
+  const debouncer = createDebouncedWorktreeNotifier((worktreePath) => {
+    void resolveRepoIdForWorktreePath(worktreePath).then((repoId) => {
+      if (!disposed && repoId) {
+        callback({ repoId, worktreePaths: [worktreePath] })
+      }
+    })
+  })
+  const unsubGit = subscribeCoreGitChanged(debouncer.schedule)
+  const unsubFs = subscribeCoreGitFsChanged(debouncer.schedule)
+  return () => {
+    disposed = true
+    debouncer.dispose()
+    unsubGit()
+    unsubFs()
+  }
+}
+
 export function createTauriWorktreesApi(): WorktreeApi {
   return {
     ...createWorktreeUnsupportedApi(),
@@ -248,6 +277,7 @@ export function createTauriWorktreesApi(): WorktreeApi {
     adoptProvisionedRoot: createWorktree,
     remove: removeWorktree,
     updateMeta: updateWorktreeMeta,
-    onChanged: subscribeWorktreeChanges
+    onChanged: subscribeWorktreeChanges,
+    onGitStatusMetadataChanged: subscribeGitStatusMetadataChanges
   }
 }

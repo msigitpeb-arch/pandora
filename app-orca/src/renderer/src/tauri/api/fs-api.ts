@@ -19,6 +19,7 @@ import {
   mapCoreStat,
   normalizeFsPathKey
 } from './fs-mapping'
+import { hasGitMetadataFsChange } from './git-change-signal'
 import { createFsUnsupportedApi } from './fs-unsupported'
 
 interface CachedMtime {
@@ -29,6 +30,17 @@ interface CachedMtime {
 function isDiskConflictError(err: unknown): boolean {
   const message = err instanceof Error ? err.message : String(err)
   return /file changed on disk/i.test(message)
+}
+
+export function subscribeCoreGitFsChanged(
+  onWorktreeChanged: (worktreePath: string) => void
+): () => void {
+  return onCoreEvent<CoreFsChangedEvent>('fs_changed', (ev) => {
+    const rootPath = typeof ev?.rootPath === 'string' ? ev.rootPath.trim() : ''
+    if (rootPath && hasGitMetadataFsChange(ev)) {
+      onWorktreeChanged(rootPath)
+    }
+  })
 }
 
 export function createTauriFsApi(): FilesystemApi['fs'] {

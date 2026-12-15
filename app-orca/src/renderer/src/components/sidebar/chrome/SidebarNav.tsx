@@ -15,6 +15,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { useBotsEnabled } from '@/lib/bot-catalog'
+import { isPandoraTauriRuntime, isPandoraUnavailableFeature } from '@/tauri/feature-availability'
 import { selectAppRailVisible } from '../../app-rail/app-rail-layout'
 import { useCurrentWindowProjectClaim } from '@/lib/workspace/ownership/window-ownership-client'
 import { findProjectWindowRepo } from '@/lib/workspace/creation/project-window-create-target'
@@ -68,7 +69,7 @@ const SidebarNav = React.memo(function SidebarNav({
   projectScoped?: boolean
 }) {
   const t = useTranslate()
-  const botsEnabled = useBotsEnabled()
+  const botsEnabled = useBotsEnabled() && !isPandoraUnavailableFeature('bots')
   // Subscribe across this memo boundary; translate still handles pseudo-localization.
   useTranslation()
   const projectClaim = useCurrentWindowProjectClaim()
@@ -289,7 +290,9 @@ const SidebarNav = React.memo(function SidebarNav({
                       strokeWidth={mobileActive ? 2.25 : 1.75}
                     />
                     <span className="min-w-0 flex-1 truncate">
-                      {t('auto.components.sidebar.SidebarNav.1b5c41caee', 'Orca Mobile')}
+                      {isPandoraTauriRuntime()
+                        ? 'Pandora Mobile'
+                        : t('auto.components.sidebar.SidebarNav.1b5c41caee', 'Orca Mobile')}
                     </span>
                     {mobileOnboardingBadge.visible ? (
                       <span className="shrink-0 rounded-full bg-primary px-1.5 py-px text-[10px] font-semibold text-primary-foreground">

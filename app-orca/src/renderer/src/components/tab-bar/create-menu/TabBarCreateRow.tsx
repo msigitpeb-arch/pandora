@@ -86,6 +86,9 @@ export function TabBarCreateRow({
   useShortcutRecorderFocus(recordingActionId !== null)
 
   const run = (item: TabBarCreateRowItem): void => {
+    if (item.disabled) {
+      return
+    }
     item.run()
     closeMenu()
   }
@@ -94,13 +97,31 @@ export function TabBarCreateRow({
     return (
       <>
         {visible.map((item) => {
-          const shortcut = item.actionId
-            ? formatOptionalPrimaryShortcutLabel(item.actionId, keybindings)
-            : null
+          const shortcut =
+            item.actionId && !item.disabled
+              ? formatOptionalPrimaryShortcutLabel(item.actionId, keybindings)
+              : null
           return (
-            <DropdownMenuItem key={item.id} onSelect={() => item.run()} variant="create">
+            <DropdownMenuItem
+              key={item.id}
+              disabled={item.disabled}
+              title={item.disabledReason}
+              onSelect={() => {
+                if (!item.disabled) {
+                  item.run()
+                }
+              }}
+              variant="create"
+            >
               <span className="flex text-muted-foreground">{item.icon}</span>
-              <span className="flex-1">{item.label}</span>
+              <span className="flex-1">
+                {item.label}
+                {item.disabledReason ? (
+                  <span className="block text-2xs text-muted-foreground">
+                    {item.disabledReason}
+                  </span>
+                ) : null}
+              </span>
               {shortcut ? <DropdownMenuShortcut>{shortcut}</DropdownMenuShortcut> : null}
             </DropdownMenuItem>
           )
@@ -272,7 +293,13 @@ export function TabBarCreateRow({
       </DropdownMenuSub>
       {/* The row is one menu item; announce which icon ←/→ landed on. */}
       <span className="sr-only" aria-live="polite">
-        {keyboardActive ? (activeItem?.label ?? customizeLabel) : ''}
+        {keyboardActive
+          ? activeItem
+            ? activeItem.disabledReason
+              ? `${activeItem.label}, ${activeItem.disabledReason}`
+              : activeItem.label
+            : customizeLabel
+          : ''}
       </span>
       {below}
     </>

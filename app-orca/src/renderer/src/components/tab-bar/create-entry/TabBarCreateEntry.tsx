@@ -237,6 +237,9 @@ function TabBarCreateEntrySession({
       return
     }
     if (selectedOption.kind === 'menu') {
+      if (selectedOption.option.disabled) {
+        return false
+      }
       onSelectMenuOption?.(selectedOption.option)
       onDidOpenEntry?.()
       return

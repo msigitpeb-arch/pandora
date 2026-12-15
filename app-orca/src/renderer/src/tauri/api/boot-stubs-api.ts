@@ -1,6 +1,7 @@
 import type { PreloadApi } from '../../../../preload/api-types'
 import { createWebPluginsApi } from '../../web/preload-api/host-capabilities/web-plugins-api'
 import { noopUnsubscribe } from '../../web/preload-api/web-storage'
+import { createEphemeralVmStub } from './ephemeral-vm-stub'
 
 export function createTauriBootStubsApi(): Pick<
   PreloadApi,
@@ -43,17 +44,7 @@ export function createTauriBootStubsApi(): Pick<
     nativeChat: {
       publishVisualGuestTheme: () => {}
     } as Partial<PreloadApi['nativeChat']> as PreloadApi['nativeChat'],
-    ephemeralVm: {
-      listRecipes: async () => ({ status: 'ok', repoPath: null, recipes: [], diagnostics: [] }),
-      listRecipeCatalog: async () => [],
-      listCredentialEnvNames: async () => [],
-      listRuntimes: async () => [],
-      listPendingCheckouts: async () => [],
-      publishPendingCheckouts: () => {},
-      onProvisionEvent: () => noopUnsubscribe,
-      onRuntimesChanged: () => noopUnsubscribe,
-      onPendingCheckoutsChanged: () => noopUnsubscribe
-    } as Partial<PreloadApi['ephemeralVm']> as PreloadApi['ephemeralVm'],
+    ephemeralVm: createEphemeralVmStub(),
     workspaceCleanup: {
       getCachedScan: async () => null,
       onRunFinished: () => noopUnsubscribe

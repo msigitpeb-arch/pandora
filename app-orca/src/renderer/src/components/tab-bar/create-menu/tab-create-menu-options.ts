@@ -30,15 +30,19 @@ export type TabCreateMenuOption = {
   kind: TabCreateMenuOptionKind
   keywords: readonly string[]
   label: string
+  disabled?: boolean
+  disabledReason?: string
   shell?: BuiltInWindowsTerminalShell
   pluginNewFile?: TabCreateMenuPluginNewFile
 }
 
 export type TabCreateMenuOptionsContext = {
   hasNewBrowser: boolean
+  browserDisabledReason?: string | null
   hasNewMarkdown: boolean
   hasOpenMarkdown: boolean
   hasSimulator: boolean
+  simulatorDisabledReason?: string | null
   simulatorIsGoTo: boolean
   terminalOnly: boolean
   windowsShellEntries?: readonly { label: string; shell: BuiltInWindowsTerminalShell }[]
@@ -121,12 +125,15 @@ export function buildTabCreateMenuOptions(
     })
   }
 
-  if (context.hasNewBrowser) {
+  if (context.hasNewBrowser || context.browserDisabledReason) {
     const label = t('auto.components.tab.bar.TabBar.4833fb2cbe', 'New Browser Tab')
     options.push({
       id: 'new-browser',
       kind: 'new-browser',
       label,
+      ...(context.browserDisabledReason
+        ? { disabled: true, disabledReason: context.browserDisabledReason }
+        : {}),
       keywords: [
         t('auto.components.tab.bar.tab.create.menu.options.4f2a91e15b', 'browser'),
         t('auto.components.tab.bar.tab.create.menu.options.6d0e6a4b7a', 'new browser'),
@@ -167,7 +174,7 @@ export function buildTabCreateMenuOptions(
     })
   }
 
-  if (context.hasSimulator) {
+  if (context.hasSimulator || context.simulatorDisabledReason) {
     const label = context.simulatorIsGoTo
       ? t('auto.components.tab.bar.TabBar.b426bb2615', 'Go to Mobile Emulator')
       : t('auto.components.tab.bar.TabBar.fd2b42aaa3', 'New Mobile Emulator')
@@ -175,6 +182,9 @@ export function buildTabCreateMenuOptions(
       id: context.simulatorIsGoTo ? 'go-to-simulator' : 'new-simulator',
       kind: context.simulatorIsGoTo ? 'go-to-simulator' : 'new-simulator',
       label,
+      ...(context.simulatorDisabledReason
+        ? { disabled: true, disabledReason: context.simulatorDisabledReason }
+        : {}),
       keywords: [
         t('auto.components.tab.bar.tab.create.menu.options.bbaf4f85a4', 'mobile emulator'),
         t('auto.components.tab.bar.tab.create.menu.options.3784b83bd4', 'emulator'),
