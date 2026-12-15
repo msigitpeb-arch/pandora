@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use pandora_proto::{ErrorBody, ErrorCode, Message, Request, Response};
 use serde::de::DeserializeOwned;
@@ -8,32 +7,16 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::sync::mpsc;
 
-use super::{rpc_switch, rpc_task, WakeCoordinator};
+use super::{rpc_create, rpc_switch, rpc_task, WakeCoordinator};
 use crate::agents::{LaunchOptions, Registry};
 use crate::chat::ChatService;
-use crate::project::ProjectService;
 use crate::pty::PtyManager;
 use crate::rpc_agent::{resolve_agent_bypass, start_agent_pane, AgentStartConfig};
 use crate::server::CoreState;
 use crate::status::StatusTracker;
+use crate::store::orchestrator::NO_AGENT;
 use crate::store::Store;
 use crate::CoreError;
-
-#[derive(Deserialize)]
-struct CreateOrchParams {
-    project_id: i64,
-    agent: String,
-    #[serde(default)]
-    title: String,
-    #[serde(default)]
-    title_auto: bool,
-    base: Option<String>,
-    #[serde(default)]
-    start: bool,
-    open_in: Option<String>,
-    model: Option<String>,
-    effort: Option<String>,
-}
 
 #[derive(Deserialize)]
 struct StartOrchParams {
@@ -51,7 +34,7 @@ pub async fn dispatch(
     out_tx: &mpsc::Sender<Message>,
 ) -> Option<bool> {
     let resp = match req.method.as_str() {
-        "orch.create" => handle_orch_create(state, req).await,
+        "orch.create" => rpc_create::handle_orch_create(state, req).await,
         "orch.start" => handle_orch_start(state, req).await,
         _ => {
             if let Some(r) = rpc_switch::dispatch(state, req).await {
@@ -87,121 +70,7 @@ impl StartOrchOptions {
     }
 }
 
-async fn handle_orch_create(state: &CoreState, req: &Request) -> Response {
-    let p: CreateOrchParams = match parse_params(req) {
-        Ok(p) => p,
-        Err(resp) => return resp,
-    };
-    let open_in = match resolve_open_in(state, &p.agent, p.open_in.as_deref()) {
-        Ok(mode) => mode,
-        Err(err) => return map_core_error(req.id, err),
-    };
-    let mut orch = match create_orch_record(state, &p).await {
-        Ok(o) => o,
-        Err(err) => return map_core_error(req.id, err),
-    };
-    if open_in != "terminal" {
-        if let Err(err) = state.store.set_orchestrator_open_in(orch.id, &open_in) {
-            return map_core_error(req.id, err);
-        }
-        orch.open_in = open_in;
-    }
-    let trimmed_title = p.title.trim();
-    if !trimmed_title.is_empty() {
-        if let Err(err) = state.store.set_orchestrator_title(orch.id, trimmed_title) {
-            return map_core_error(req.id, err);
-        }
-        orch.title = Some(trimmed_title.to_owned());
-    }
-    if p.title_auto {
-        if let Err(err) = state
-            .store
-            .set_setting(&format!("orch.{}.title_auto", orch.id), &json!("1"))
-        {
-            return map_core_error(req.id, err);
-        }
-    }
-    if let Err(err) = save_orch_prefs(
-        &state.store,
-        orch.id,
-        p.model.as_deref(),
-        p.effort.as_deref(),
-    ) {
-        return map_core_error(req.id, err);
-    }
-    if p.start && orch.open_in == "terminal" {
-        match start_orchestrator_from_state(state, orch.id, StartOrchOptions::default()).await {
-            Ok(pane_id) => orch.pane_id = Some(pane_id as i64),
-            Err(err) => return map_core_error(req.id, err),
-        }
-    }
-    to_json_resp(req.id, Ok(orch))
-}
-
-fn resolve_open_in(
-    state: &CoreState,
-    agent: &str,
-    requested: Option<&str>,
-) -> Result<String, CoreError> {
-    let mode = match requested {
-        Some(v) => v.to_owned(),
-        None => match state.store.get_setting(&format!("agent.open_in.{agent}"))? {
-            Some(serde_json::Value::String(s)) => s,
-            _ => "terminal".to_owned(),
-        },
-    };
-    match mode.as_str() {
-        "terminal" => Ok(mode),
-        "chat" => {
-            let spec = state.registry.get(agent).ok_or_else(|| {
-                CoreError::Invalid(format!("agent '{agent}' does not support chat mode"))
-            })?;
-            let structured = spec.structured.as_ref().ok_or_else(|| {
-                CoreError::Invalid(format!("agent '{agent}' does not support chat mode"))
-            })?;
-            if structured.protocol == crate::agents::spec::Protocol::ClaudeStream {
-                let ack = state
-                    .store
-                    .get_setting(&format!("agent.structured_ack.{agent}"))?;
-                if ack != Some(serde_json::Value::Bool(true)) {
-                    return Err(CoreError::Invalid(
-                        "Chat terstruktur Claude belum diaktifkan di halaman Agent".into(),
-                    ));
-                }
-            }
-            Ok(mode)
-        }
-        other => Err(CoreError::Invalid(format!(
-            "invalid open_in '{other}': expected 'chat' or 'terminal'"
-        ))),
-    }
-}
-
-async fn create_orch_record(
-    state: &CoreState,
-    p: &CreateOrchParams,
-) -> Result<crate::store::orchestrator::Orchestrator, CoreError> {
-    let store = Arc::clone(&state.store);
-    let data_dir = state.data_dir.clone();
-    let (project_id, agent, title, base) = (
-        p.project_id,
-        p.agent.clone(),
-        p.title.clone(),
-        p.base.clone(),
-    );
-    tokio::task::spawn_blocking(move || {
-        ProjectService::new(&store, &data_dir).create_orchestrator(
-            project_id,
-            &agent,
-            &title,
-            base.as_deref(),
-        )
-    })
-    .await
-    .map_err(|e| CoreError::Invalid(e.to_string()))?
-}
-
-async fn start_orchestrator_from_state(
+pub(super) async fn start_orchestrator_from_state(
     state: &CoreState,
     orchestrator_id: i64,
     opts: StartOrchOptions,
@@ -268,21 +137,6 @@ pub(crate) async fn start_orchestrator_with(
     Ok(pane_id)
 }
 
-fn save_orch_prefs(
-    store: &Store,
-    orch_id: i64,
-    model: Option<&str>,
-    effort: Option<&str>,
-) -> Result<(), CoreError> {
-    if let Some(m) = model.map(str::trim).filter(|s| !s.is_empty()) {
-        store.set_setting(&format!("orch.{orch_id}.model"), &json!(m))?;
-    }
-    if let Some(e) = effort.map(str::trim).filter(|s| !s.is_empty()) {
-        store.set_setting(&format!("orch.{orch_id}.effort"), &json!(e))?;
-    }
-    Ok(())
-}
-
 fn read_str_setting(store: &Store, key: &str) -> Option<String> {
     match store.get_setting(key) {
         Ok(Some(serde_json::Value::String(s))) if !s.trim().is_empty() => Some(s),
@@ -300,6 +154,11 @@ fn build_orch_start_config(
     let orch = store
         .get_orchestrator(orchestrator_id)?
         .ok_or_else(|| CoreError::Invalid(format!("no such orchestrator: {orchestrator_id}")))?;
+    if orch.agent == NO_AGENT || orch.agent.trim().is_empty() {
+        return Err(CoreError::Invalid(
+            "orchestrator has no agent configured".into(),
+        ));
+    }
     let running = orch
         .pane_id
         .and_then(|id| u64::try_from(id).ok())

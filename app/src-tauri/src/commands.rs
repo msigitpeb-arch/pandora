@@ -88,9 +88,71 @@ pub async fn open_external_url(url: String) -> Result<(), String> {
     }
 }
 
+pub fn validate_local_path(raw: &str) -> Result<std::path::PathBuf, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("path tidak boleh kosong".into());
+    }
+    if trimmed.starts_with('-') {
+        return Err("path tidak boleh diawali '-'".into());
+    }
+    let path = std::path::Path::new(trimmed);
+    if !path.is_absolute() {
+        return Err("path harus absolut".into());
+    }
+    if !path.exists() {
+        return Err("path tidak ditemukan di disk".into());
+    }
+    let canon =
+        std::fs::canonicalize(path).map_err(|err| format!("gagal memvalidasi path: {err}"))?;
+    Ok(strip_verbatim_prefix(canon))
+}
+
+#[cfg(windows)]
+fn strip_verbatim_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
+    if let Some(s) = path.to_str() {
+        if let Some(stripped) = s.strip_prefix(r"\\?\") {
+            if stripped.as_bytes().get(1) == Some(&b':') {
+                return std::path::PathBuf::from(stripped);
+            }
+        }
+    }
+    path
+}
+
+#[cfg(not(windows))]
+fn strip_verbatim_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
+    path
+}
+
+#[tauri::command]
+pub async fn open_path(path: String) -> Result<(), String> {
+    let canon = validate_local_path(&path)?;
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg(&canon)
+            .spawn()
+            .map(|_| ())
+            .map_err(|err| format!("gagal membuka path: {err}"))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        #[cfg(target_os = "macos")]
+        let status = std::process::Command::new("open").arg(&canon).status();
+        #[cfg(not(target_os = "macos"))]
+        let status = std::process::Command::new("xdg-open").arg(&canon).status();
+        match status {
+            Ok(s) if s.success() => Ok(()),
+            Ok(s) => Err(format!("gagal membuka path (exit {})", s)),
+            Err(err) => Err(format!("gagal membuka path: {err}")),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::is_safe_external_url;
+    use super::{is_safe_external_url, validate_local_path};
 
     #[test]
     fn accepts_agent_docs_urls() {
@@ -132,5 +194,22 @@ mod tests {
         }
         let too_long = format!("https://example.com/{}", "a".repeat(2040));
         assert!(!is_safe_external_url(&too_long));
+    }
+
+    #[test]
+    fn validate_local_path_rejects_relative_missing_and_dash() {
+        assert!(validate_local_path("").is_err());
+        assert!(validate_local_path("relative/path").is_err());
+        assert!(validate_local_path("-flag").is_err());
+        let missing = std::env::temp_dir().join("pandora-nonexistent-path-999999");
+        assert!(validate_local_path(&missing.to_string_lossy()).is_err());
+    }
+
+    #[test]
+    fn validate_local_path_accepts_existing_absolute_dir() {
+        let dir = std::env::temp_dir();
+        let canon = validate_local_path(&dir.to_string_lossy()).unwrap();
+        assert!(canon.is_absolute());
+        assert!(canon.exists());
     }
 }

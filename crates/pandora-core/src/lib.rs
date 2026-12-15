@@ -32,6 +32,7 @@ pub mod rpc_events;
 pub mod rpc_hook;
 pub mod rpc_kv;
 pub mod rpc_pane;
+pub mod rpc_preflight;
 pub mod rpc_project;
 mod rpc_router;
 pub mod rpc_skills;

@@ -7,7 +7,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::sync::{broadcast, mpsc};
 
-use crate::project::ProjectService;
+use crate::events::topics;
+use crate::project::{CreateOrchOptions, ProjectService};
 use crate::store::Store;
 use crate::CoreError;
 
@@ -38,8 +39,14 @@ struct IdParams {
 #[derive(Deserialize)]
 struct CreateOrchParams {
     project_id: i64,
-    agent: String,
+    #[serde(default)]
+    agent: Option<String>,
+    #[serde(default)]
     title: String,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    branch: Option<String>,
     base: Option<String>,
 }
 
@@ -77,7 +84,7 @@ pub async fn dispatch(
         "project.discovered_worktrees" => handle_discovered_worktrees(store, data_dir, req).await,
         "orch.create" => handle_orch_create(store, data_dir, req).await,
         "orch.list" => handle_orch_list(store, data_dir, req).await,
-        "orch.remove" => handle_orch_remove(store, data_dir, req).await,
+        "orch.remove" => handle_orch_remove(store, data_dir, events, req).await,
         "worktree.files" => handle_worktree_files(store, data_dir, req).await,
         "worktree.diff" => handle_worktree_diff(store, data_dir, req).await,
         _ => return None,
@@ -104,38 +111,40 @@ where
     }
 }
 
-async fn handle_add(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
-    let params: AddProjectParams = match parse_params(req) {
+async fn run_json<P, T, F>(store: &Arc<Store>, data_dir: &Path, req: &Request, f: F) -> Response
+where
+    P: DeserializeOwned + Send + 'static,
+    T: serde::Serialize,
+    F: FnOnce(&ProjectService<'_>, P) -> Result<T, CoreError> + Send + 'static,
+{
+    let params: P = match parse_params(req) {
         Ok(p) => p,
         Err(resp) => return resp,
     };
     run_service(store, data_dir, req.id, move |svc| {
-        let project = svc.add_project_with_name(&params.path, params.name.as_deref())?;
-        serde_json::to_value(project).map_err(|e| CoreError::Invalid(e.to_string()))
+        let val = f(svc, params)?;
+        serde_json::to_value(val).map_err(|e| CoreError::Invalid(e.to_string()))
+    })
+    .await
+}
+
+async fn handle_add(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
+    run_json(store, data_dir, req, |svc, p: AddProjectParams| {
+        svc.add_project_with_name(&p.path, p.name.as_deref())
     })
     .await
 }
 
 async fn handle_clone(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
-    let params: CloneProjectParams = match parse_params(req) {
-        Ok(p) => p,
-        Err(resp) => return resp,
-    };
-    run_service(store, data_dir, req.id, move |svc| {
-        let project = svc.clone_project(&params.url, &params.parent_dir, params.name.as_deref())?;
-        serde_json::to_value(project).map_err(|e| CoreError::Invalid(e.to_string()))
+    run_json(store, data_dir, req, |svc, p: CloneProjectParams| {
+        svc.clone_project(&p.url, &p.parent_dir, p.name.as_deref())
     })
     .await
 }
 
 async fn handle_create(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
-    let params: CreateProjectParams = match parse_params(req) {
-        Ok(p) => p,
-        Err(resp) => return resp,
-    };
-    run_service(store, data_dir, req.id, move |svc| {
-        let project = svc.create_project(&params.parent_dir, &params.name)?;
-        serde_json::to_value(project).map_err(|e| CoreError::Invalid(e.to_string()))
+    run_json(store, data_dir, req, |svc, p: CreateProjectParams| {
+        svc.create_project(&p.parent_dir, &p.name)
     })
     .await
 }
@@ -149,25 +158,16 @@ async fn handle_list(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Resp
 }
 
 async fn handle_remove(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
-    let params: IdParams = match parse_params(req) {
-        Ok(p) => p,
-        Err(resp) => return resp,
-    };
-    run_service(store, data_dir, req.id, move |svc| {
-        svc.remove_project(params.id)?;
+    run_json(store, data_dir, req, |svc, p: IdParams| {
+        svc.remove_project(p.id)?;
         Ok(json!({ "ok": true }))
     })
     .await
 }
 
 async fn handle_branches(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
-    let params: ListOrchParams = match parse_params(req) {
-        Ok(p) => p,
-        Err(resp) => return resp,
-    };
-    run_service(store, data_dir, req.id, move |svc| {
-        let result = svc.list_branches(params.project_id)?;
-        serde_json::to_value(result).map_err(|e| CoreError::Invalid(e.to_string()))
+    run_json(store, data_dir, req, |svc, p: ListOrchParams| {
+        svc.list_branches(p.project_id)
     })
     .await
 }
@@ -177,78 +177,76 @@ async fn handle_discovered_worktrees(
     data_dir: &Path,
     req: &Request,
 ) -> Response {
-    let params: ListOrchParams = match parse_params(req) {
-        Ok(p) => p,
-        Err(resp) => return resp,
-    };
-    run_service(store, data_dir, req.id, move |svc| {
-        let result = svc.discovered_worktrees(params.project_id)?;
-        serde_json::to_value(result).map_err(|e| CoreError::Invalid(e.to_string()))
+    run_json(store, data_dir, req, |svc, p: ListOrchParams| {
+        svc.discovered_worktrees(p.project_id)
     })
     .await
 }
 
 async fn handle_orch_create(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
-    let params: CreateOrchParams = match parse_params(req) {
-        Ok(p) => p,
-        Err(resp) => return resp,
-    };
-    run_service(store, data_dir, req.id, move |svc| {
-        let orch = svc.create_orchestrator(
-            params.project_id,
-            &params.agent,
-            &params.title,
-            params.base.as_deref(),
-        )?;
-        serde_json::to_value(orch).map_err(|e| CoreError::Invalid(e.to_string()))
+    run_json(store, data_dir, req, |svc, p: CreateOrchParams| {
+        svc.create_orchestrator_with(CreateOrchOptions {
+            project_id: p.project_id,
+            agent: p.agent.as_deref(),
+            title: &p.title,
+            name: p.name.as_deref(),
+            branch: p.branch.as_deref(),
+            base: p.base.as_deref(),
+        })
     })
     .await
 }
 
 async fn handle_orch_list(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
-    let params: ListOrchParams = match parse_params(req) {
-        Ok(p) => p,
-        Err(resp) => return resp,
-    };
-    run_service(store, data_dir, req.id, move |svc| {
-        let orchs = svc.list_orchestrators(params.project_id)?;
-        serde_json::to_value(orchs).map_err(|e| CoreError::Invalid(e.to_string()))
+    run_json(store, data_dir, req, |svc, p: ListOrchParams| {
+        svc.list_orchestrators(p.project_id)
     })
     .await
 }
 
-async fn handle_orch_remove(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
+async fn handle_orch_remove(
+    store: &Arc<Store>,
+    data_dir: &Path,
+    events: &broadcast::Sender<Event>,
+    req: &Request,
+) -> Response {
     let params: RemoveOrchParams = match parse_params(req) {
         Ok(p) => p,
         Err(resp) => return resp,
     };
-    run_service(store, data_dir, req.id, move |svc| {
-        svc.remove_orchestrator(params.id, params.force)?;
-        Ok(json!({ "ok": true }))
+    let store = Arc::clone(store);
+    let data_dir = data_dir.to_path_buf();
+    let res = tokio::task::spawn_blocking(move || {
+        ProjectService::new(&store, &data_dir)
+            .remove_orchestrator_with_project(params.id, params.force)
     })
-    .await
+    .await;
+    match res {
+        Ok(Ok(project_id)) => {
+            let _ = events.send(Event::new(
+                topics::ORCH_REMOVED,
+                json!({
+                    "orchestrator_id": params.id,
+                    "project_id": project_id,
+                }),
+            ));
+            Response::ok(req.id, json!({ "ok": true }))
+        }
+        Ok(Err(err)) => map_core_error(req.id, err),
+        Err(err) => Response::err(req.id, ErrorBody::new(ErrorCode::Internal, err.to_string())),
+    }
 }
 
 async fn handle_worktree_files(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
-    let params: OrchIdParams = match parse_params(req) {
-        Ok(p) => p,
-        Err(resp) => return resp,
-    };
-    run_service(store, data_dir, req.id, move |svc| {
-        let files = svc.worktree_files(params.orchestrator_id)?;
-        serde_json::to_value(files).map_err(|e| CoreError::Invalid(e.to_string()))
+    run_json(store, data_dir, req, |svc, p: OrchIdParams| {
+        svc.worktree_files(p.orchestrator_id)
     })
     .await
 }
 
 async fn handle_worktree_diff(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
-    let params: OrchIdParams = match parse_params(req) {
-        Ok(p) => p,
-        Err(resp) => return resp,
-    };
-    run_service(store, data_dir, req.id, move |svc| {
-        let entries = svc.worktree_diff(params.orchestrator_id)?;
-        serde_json::to_value(entries).map_err(|e| CoreError::Invalid(e.to_string()))
+    run_json(store, data_dir, req, |svc, p: OrchIdParams| {
+        svc.worktree_diff(p.orchestrator_id)
     })
     .await
 }
@@ -271,94 +269,5 @@ fn map_core_error(id: u64, err: CoreError) -> Response {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::project::git::git;
-    use std::sync::atomic::{AtomicU64, Ordering};
-
-    static SEQ: AtomicU64 = AtomicU64::new(1);
-
-    struct TempDir(PathBuf);
-
-    impl TempDir {
-        fn new() -> Self {
-            let id = SEQ.fetch_add(1, Ordering::Relaxed);
-            let dir =
-                std::env::temp_dir().join(format!("pandora-rpc-proj-{}-{id}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
-            std::fs::create_dir_all(&dir).unwrap();
-            Self(dir)
-        }
-    }
-
-    impl Drop for TempDir {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
-
-    fn init_repo(root: &Path) -> (PathBuf, PathBuf) {
-        let repo = root.join("repo");
-        let data = root.join("data");
-        std::fs::create_dir_all(&repo).unwrap();
-        std::fs::create_dir_all(&data).unwrap();
-        git(&repo, &["init", "-b", "main"]).unwrap();
-        git(&repo, &["config", "user.name", "Test"]).unwrap();
-        git(&repo, &["config", "user.email", "test@example.com"]).unwrap();
-        std::fs::write(repo.join("README.md"), "init\n").unwrap();
-        git(&repo, &["add", "README.md"]).unwrap();
-        git(&repo, &["commit", "-m", "init"]).unwrap();
-        git(&repo, &["branch", "fitur-a"]).unwrap();
-        (repo, data)
-    }
-
-    async fn call(store: &Arc<Store>, data_dir: &Path, req: Request) -> Response {
-        let (tx, mut rx) = mpsc::channel(1);
-        let (events, _) = broadcast::channel(4);
-        let handled = dispatch(store, data_dir, &events, &req, &tx).await;
-        assert_eq!(handled, Some(true));
-        match rx.recv().await.unwrap() {
-            Message::Response(r) => r,
-            _ => panic!("expected response"),
-        }
-    }
-
-    #[tokio::test]
-    async fn project_branches_returns_branches_and_current() {
-        let tmp = TempDir::new();
-        let (repo, data) = init_repo(&tmp.0);
-        let store = Arc::new(Store::open_in_memory().unwrap());
-        let project = ProjectService::new(&store, &data)
-            .add_project(&repo)
-            .unwrap();
-
-        let resp = call(
-            &store,
-            &data,
-            Request::new(1, "project.branches", json!({ "project_id": project.id })),
-        )
-        .await;
-        let val = resp.result.expect("expected ok response");
-        assert_eq!(val["current"], "main");
-        let branches: Vec<String> = serde_json::from_value(val["branches"].clone()).unwrap();
-        assert!(branches.contains(&"main".to_owned()));
-        assert!(branches.contains(&"fitur-a".to_owned()));
-    }
-
-    #[tokio::test]
-    async fn project_branches_unknown_id_returns_invalid_error() {
-        let tmp = TempDir::new();
-        let data = tmp.0.join("data");
-        std::fs::create_dir_all(&data).unwrap();
-        let store = Arc::new(Store::open_in_memory().unwrap());
-
-        let resp = call(
-            &store,
-            &data,
-            Request::new(2, "project.branches", json!({ "project_id": 999 })),
-        )
-        .await;
-        let err = resp.error.expect("expected error response");
-        assert_eq!(err.code, ErrorCode::InvalidMessage);
-    }
-}
+#[path = "rpc_project_tests.rs"]
+mod tests;

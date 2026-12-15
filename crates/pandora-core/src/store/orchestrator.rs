@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 use super::{now_unix, Store};
 use crate::CoreError;
 
+pub const NO_AGENT: &str = "none";
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Orchestrator {
     pub id: i64,

@@ -154,6 +154,25 @@ pub fn validate_base_ref(root: &Path, base: &str) -> Result<(), CoreError> {
     Ok(())
 }
 
+pub fn validate_branch_name(root: &Path, branch: &str) -> Result<(), CoreError> {
+    if branch.is_empty()
+        || branch.starts_with('-')
+        || branch.contains(char::is_whitespace)
+        || branch.contains("..")
+        || branch.chars().any(char::is_control)
+    {
+        return Err(CoreError::Invalid(format!("invalid branch name: {branch}")));
+    }
+    git(root, &["check-ref-format", "--branch", branch])
+        .map_err(|_| CoreError::Invalid(format!("invalid branch name: {branch}")))?;
+    Ok(())
+}
+
+pub fn branch_exists(root: &Path, branch: &str) -> Result<bool, CoreError> {
+    let ref_name = format!("refs/heads/{branch}");
+    Ok(git(root, &["rev-parse", "--verify", "--quiet", &ref_name]).is_ok())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -22,6 +22,7 @@ use crate::project::git_exclude::ensure_pandora_excluded;
 use crate::pty::PtyManager;
 use crate::server::CoreState;
 use crate::status::StatusTracker;
+use crate::store::orchestrator::NO_AGENT;
 use crate::store::Store;
 use crate::CoreError;
 
@@ -87,6 +88,11 @@ pub async fn switch_agent(
         .store
         .get_orchestrator(orchestrator_id)?
         .ok_or_else(|| CoreError::Invalid(format!("no such orchestrator: {orchestrator_id}")))?;
+    if orch.agent == NO_AGENT || orch.agent.trim().is_empty() {
+        return Err(CoreError::Invalid(
+            "orchestrator has no agent configured".into(),
+        ));
+    }
     let live_pane = orch
         .pane_id
         .and_then(|id| u64::try_from(id).ok())
