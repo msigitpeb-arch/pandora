@@ -1,0 +1,75 @@
+{
+  "sample_count": 120,
+  "warmup_minutes": 10,
+  "post_warmup_samples": 100,
+  "memory": {
+    "app_ws_mb": {
+      "initial": 30.94,
+      "final": 29.34,
+      "max": 31.79
+    },
+    "core_ws_mb": {
+      "initial": 30.9,
+      "final": 35.11,
+      "max": 47.99
+    },
+    "webview_ws_mb": {
+      "initial": 1136.24,
+      "final": 759.14,
+      "max": 1136.24
+    },
+    "shells_ws_mb": {
+      "initial": 849.49,
+      "final": 728.04,
+      "max": 886
+    },
+    "total_ws_mb": {
+      "initial": 2047.57,
+      "final": 1551.63,
+      "max": 2047.57
+    },
+    "js_heap_used_mb": {
+      "initial": 133.86,
+      "final": 131.31,
+      "max": 133.86
+    }
+  },
+  "slopes_mb_per_min": {
+    "webview": -7.5155,
+    "core": -0.2741,
+    "total": -12.2531,
+    "js_heap": 0.076
+  },
+  "total_after_warmup": {
+    "initial": 1963.28,
+    "final": 1551.63,
+    "pct_change": -20.97
+  },
+  "cpu_avg_percent": {
+    "app": 0.27,
+    "core": 0.28,
+    "webview": 1.16,
+    "shells": 0.52
+  },
+  "leak_suspect": false,
+  "dead_panes": [],
+  "meta": {
+    "worktree": "perf-repo",
+    "terminals": 10,
+    "interval_sec": 30,
+    "target_minutes": 60,
+    "interrupted": false,
+    "pane_ids": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
+  }
+}
