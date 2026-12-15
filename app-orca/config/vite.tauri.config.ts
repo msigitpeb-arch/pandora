@@ -1,6 +1,20 @@
+import { existsSync, renameSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { defineConfig, type Alias } from 'vite'
+import { defineConfig, type Alias, type Plugin } from 'vite'
 import webConfig from './vite.web.config.ts'
+
+function renameTauriEntryHtml(): Plugin {
+  return {
+    name: 'rename-tauri-entry-html',
+    closeBundle() {
+      const src = resolve('out/tauri/tauri-index.html')
+      const dest = resolve('out/tauri/index.html')
+      if (existsSync(src)) {
+        renameSync(src, dest)
+      }
+    }
+  }
+}
 
 const rawWebAlias = webConfig.resolve?.alias
 const webAliases: Alias[] = Array.isArray(rawWebAlias)
@@ -12,6 +26,7 @@ const webAliases: Alias[] = Array.isArray(rawWebAlias)
 
 export default defineConfig({
   ...webConfig,
+  plugins: [...(webConfig.plugins ?? []), renameTauriEntryHtml()],
   cacheDir: resolve('.cache/vite/tauri'),
   resolve: {
     ...webConfig.resolve,

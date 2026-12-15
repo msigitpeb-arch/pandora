@@ -1,4 +1,15 @@
 import type { PreloadApi } from '../../../../preload/api-types'
+import { coreCall, isTauriRuntime } from '../core/core-client'
+
+async function checkGitInstalled(): Promise<boolean> {
+  if (!isTauriRuntime()) return true
+  try {
+    const res = await coreCall<{ installed?: boolean; version?: string }>('preflight.git', {})
+    return Boolean(res?.installed)
+  } catch {
+    return false
+  }
+}
 
 export function createTauriIntegrationsApi(): Pick<PreloadApi, 'linear' | 'jira' | 'preflight'> {
   return {
@@ -12,7 +23,7 @@ export function createTauriIntegrationsApi(): Pick<PreloadApi, 'linear' | 'jira'
     } as Partial<PreloadApi['jira']> as PreloadApi['jira'],
     preflight: {
       check: async () => ({
-        git: { installed: true },
+        git: { installed: await checkGitInstalled() },
         gh: { installed: false, authenticated: false },
         glab: { installed: false, authenticated: false },
         bitbucket: { configured: false, authenticated: false, account: null },
