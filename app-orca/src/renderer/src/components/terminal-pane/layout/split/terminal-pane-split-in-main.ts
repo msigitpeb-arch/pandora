@@ -8,6 +8,7 @@ import { serverLayoutApplyRoute } from '@/runtime/workspace-layout/server/server
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { expectPaneToMountUnfocused } from '@/runtime/workspace-layout/intents/layout-owner-pane-intents'
 import { useAppStore } from '@/store/index'
+import { isTauriRuntime } from '@/tauri/core/core-client'
 import { recordCreatedTerminalPaneSplit } from './terminal-pane-split-completion'
 
 export type SplitInMainRequest = {
@@ -30,6 +31,9 @@ export type SplitInMainRequest = {
 
 /** Ask main; paired/twin refusals delegate to the caller’s window split path. */
 export function splitPaneInMain(request: SplitInMainRequest, asToday: () => void): boolean {
+  if (isTauriRuntime()) {
+    return false
+  }
   if (runtimeEnvironmentIdUnlessTwin(useAppStore.getState(), request.worktreeId)) {
     return false
   }
