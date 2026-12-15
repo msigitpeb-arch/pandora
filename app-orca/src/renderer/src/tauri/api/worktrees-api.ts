@@ -94,6 +94,8 @@ function buildInitialWorktreeMeta(
     workspaceStatus: args.workspaceStatus,
     manualOrder: args.manualOrder,
     baseRef: args.baseBranch,
+    createdWithAgent: args.createdWithAgent,
+    linkedItems: args.linkedItems,
     createdAt,
     lastActivityAt: createdAt
   }

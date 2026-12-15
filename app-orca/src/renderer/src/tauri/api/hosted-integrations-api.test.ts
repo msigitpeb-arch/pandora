@@ -9,7 +9,8 @@ describe('tauri hosted integrations and runtime stubs', () => {
     expect(res).toEqual({
       id: 'tauri-session-tabs-list-all',
       ok: true,
-      result: { snapshots: [], authoritative: true }
+      result: { snapshots: [], authoritative: true },
+      _meta: { runtimeId: 'tauri-local' }
     })
   })
 

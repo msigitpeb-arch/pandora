@@ -202,6 +202,183 @@ async function runSettingsPass(page) {
   }
 }
 
+async function installMockTauriInitScript(page) {
+  await page.addInitScript(() => {
+    const callbacks = new Map()
+    let nextCbId = 1
+    const panes = []
+    const kv = {
+      'orca.onboarding': JSON.stringify({
+        flowVersion: 4,
+        closedAt: Date.now(),
+        outcome: 'completed',
+        lastCompletedStep: 5
+      }),
+      'orca.ui': JSON.stringify({ statusBarVisible: true }),
+      'orca.workspaceSession': JSON.stringify({
+        activeRepoId: '1',
+        activeWorktreeId: '1::D:/mock-repo',
+        activeTabId: null,
+        tabsByWorktree: {},
+        terminalLayoutsByTabId: {}
+      })
+    }
+    window.localStorage.setItem('orca.web.onboarding.v1', kv['orca.onboarding'])
+    window.localStorage.setItem('orca.web.ui.v1', kv['orca.ui'])
+
+    window.__TAURI_SPAWN_CALLS__ = []
+    window.__TAURI_EVENT_PLUGIN_INTERNALS__ = {
+      unregisterListener() {}
+    }
+    window.__TAURI_INTERNALS__ = {
+      metadata: {
+        currentWindow: { label: 'main' },
+        currentWebview: { label: 'main', windowLabel: 'main' }
+      },
+      transformCallback(cb) {
+        const id = nextCbId++
+        callbacks.set(id, cb)
+        return id
+      },
+      unregisterCallback(id) {
+        callbacks.delete(id)
+      },
+      async invoke(cmd, args = {}) {
+        if (cmd === 'core_connect') return true
+        if (cmd.startsWith('plugin:event|')) return 0
+        if (cmd === 'plugin:window|is_maximized') return false
+        if (cmd.startsWith('plugin:window|')) return null
+        if (cmd !== 'core_call') return null
+        const { method, params = {} } = args
+        if (method === 'setting.get') {
+          return { value: kv[params.key] ?? null }
+        }
+        if (method === 'setting.set') {
+          kv[params.key] = JSON.stringify(params.value)
+          return true
+        }
+        if (method === 'project.list') {
+          return [{ id: 1, path: 'D:/mock-repo', name: 'mock-repo', created_at: 1000, branch: 'main' }]
+        }
+        if (method === 'project.discovered_worktrees') {
+          return {
+            groups: [{ root: 'D:/mock-repo', worktrees: [{ path: 'D:/mock-repo', branch: 'main' }] }]
+          }
+        }
+        if (method === 'orch.list') return []
+        if (method === 'git.branches') return { branches: ['main'], current: 'main' }
+        if (method === 'pane.list') return panes
+        if (method === 'pane.spawn') {
+          const id = 101 + panes.length
+          panes.push({
+            id,
+            command: params.command,
+            args: params.args ?? [],
+            cwd: params.cwd ?? null,
+            cols: params.cols ?? 80,
+            rows: params.rows ?? 24,
+            status: 'running'
+          })
+          window.__TAURI_SPAWN_CALLS__.push(params)
+          return { id }
+        }
+        if (method === 'pane.attach') return { scrollback: '' }
+        return { ok: true }
+      }
+    }
+  })
+}
+
+async function runTerminalSpawnPass(browser, url) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+  const page = await context.newPage()
+  const consoleMessages = []
+  const pageErrors = []
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' || msg.type() === 'warning') {
+      consoleMessages.push(`[${msg.type()}] ${msg.text()}`)
+    }
+  })
+  page.on('pageerror', (err) => {
+    pageErrors.push(err.stack ?? err.message)
+  })
+  try {
+    await installMockTauriInitScript(page)
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: BOOT_TIMEOUT_MS })
+    const result = await waitForBootOutcome(page, '[data-contextual-tour-target="tab-create-menu"]')
+    if (result.status !== 'ready') {
+      console.error(
+        `tauri-boot-check[terminal-spawn] boot failed: status=${result.status} alert=${result.alertText}`
+      )
+      for (const msg of consoleMessages) console.error(`[terminal-spawn] ${msg}`)
+      for (const err of pageErrors) console.error(`[terminal-spawn][pageerror] ${err}`)
+      return false
+    }
+    await page.waitForFunction(() => Boolean(window.api?.pty?.spawn), null, { timeout: BOOT_TIMEOUT_MS })
+    await page.evaluate(() => {
+      const origSpawn = window.api.pty.spawn
+      window.__PTY_SPAWN_SPY__ = []
+      window.api.pty.spawn = (opts) => {
+        window.__PTY_SPAWN_SPY__.push(opts)
+        return origSpawn(opts)
+      }
+      const origAttachPane = window.api.pty.attachPane
+      window.__PTY_ATTACH_SPY__ = []
+      window.api.pty.attachPane = (opts) => {
+        window.__PTY_ATTACH_SPY__.push(opts)
+        return origAttachPane(opts)
+      }
+      const origRuntimeCall = window.api.runtime.call
+      window.__RUNTIME_CALLS__ = []
+      window.api.runtime.call = (args) => {
+        window.__RUNTIME_CALLS__.push(args)
+        return origRuntimeCall(args)
+      }
+    })
+    await page.locator('[data-contextual-tour-target="tab-create-menu"]').first().click()
+    const psItem = page.locator('button[aria-label="New Terminal: PowerShell"]').first()
+    await psItem.waitFor({ state: 'visible', timeout: 5_000 })
+    await psItem.click()
+    await page
+      .waitForFunction(
+        () =>
+          Array.isArray(window.__PTY_SPAWN_SPY__) &&
+          window.__PTY_SPAWN_SPY__.length > 0 &&
+          document.querySelectorAll('[data-tab-strip-slot], [role="tab"]').length > 0 &&
+          document.querySelectorAll('.xterm-helper-textarea').length > 0,
+        null,
+        { timeout: BOOT_TIMEOUT_MS }
+      )
+      .catch(() => {})
+    const info = await page.evaluate(() => ({
+      spyCalls: window.__PTY_SPAWN_SPY__,
+      attachCalls: window.__PTY_ATTACH_SPY__,
+      runtimeCalls: window.__RUNTIME_CALLS__,
+      coreSpawnCalls: window.__TAURI_SPAWN_CALLS__,
+      tabCount: document.querySelectorAll('[data-tab-strip-slot], [role="tab"]').length,
+      xtermCount: document.querySelectorAll('.xterm-helper-textarea').length
+    }))
+    console.log(
+      `tauri-boot-check[terminal-spawn] tabs=${info.tabCount} xterm=${info.xtermCount} spyCalls=${info.spyCalls.length} attachCalls=${info.attachCalls.length} runtimeCalls=${JSON.stringify(info.runtimeCalls.map((c) => c.method))} shell=${info.spyCalls[0]?.shellOverride ?? 'none'} cwd=${info.coreSpawnCalls[0]?.cwd ?? 'none'}`
+    )
+    if (info.tabCount === 0 || info.spyCalls.length === 0 || info.xtermCount === 0) {
+      for (const msg of consoleMessages) console.error(`[terminal-spawn] ${msg}`)
+      for (const err of pageErrors) console.error(`[terminal-spawn][pageerror] ${err}`)
+    }
+    return (
+      info.tabCount > 0 &&
+      info.xtermCount > 0 &&
+      info.spyCalls.length > 0 &&
+      info.spyCalls[0]?.shellOverride === 'powershell.exe' &&
+      info.coreSpawnCalls.length > 0 &&
+      !hasForbiddenConsoleError(consoleMessages) &&
+      pageErrors.length === 0
+    )
+  } finally {
+    await context.close()
+  }
+}
+
 async function main() {
   await build({ configFile: CONFIG_PATH, logLevel: 'warn' })
   const server = await preview({
@@ -256,7 +433,9 @@ async function main() {
       readySelector: ONBOARDING_SELECTOR
     })
 
-    if (!cleanOk || !returningOk || !settingsOk || !onboardingOk) {
+    const terminalSpawnOk = await runTerminalSpawnPass(browser, url)
+
+    if (!cleanOk || !returningOk || !settingsOk || !onboardingOk || !terminalSpawnOk) {
       process.exitCode = 1
     }
   } finally {

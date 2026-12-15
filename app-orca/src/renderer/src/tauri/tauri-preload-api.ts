@@ -4,12 +4,14 @@ import { createWebPlatformApi } from '../web/preload-api/host-capabilities/web-p
 import { createWebPluginsApi } from '../web/preload-api/host-capabilities/web-plugins-api'
 import { withFallback } from '../web/preload-api/web-fallback-api'
 import { createTauriAccountsApi } from './api/accounts-api'
+import { createTauriAgentStatusApi } from './api/agent-status-api'
 import { createTauriAppCoreApi } from './api/app-api'
 import { createTauriFsStubApi } from './api/fs-stub-api'
 import { createTauriHostedIntegrationsApi } from './api/hosted-integrations-api'
 import { createTauriIntegrationsApi } from './api/integrations-api'
 import { createTauriKeybindingsApi } from './api/keybindings-api'
 import { createTauriPermissionsStubApi } from './api/permissions-stub-api'
+import { createTauriPtyApi } from './api/pty-api'
 import { createTauriRateLimitsApi } from './api/rate-limits-api'
 import {
   createTauriBrowserMobileApi,
@@ -51,8 +53,10 @@ export function createTauriPreloadApi(): Partial<PreloadApi> {
     speech: createTauriSpeechApi(),
     fs: createTauriFsStubApi(),
     ...createTauriPermissionsStubApi(),
+    pty: createTauriPtyApi() as Partial<PreloadApi['pty']> as PreloadApi['pty'],
     ...createTauriWorkspaceApi(),
-    ...createTauriAccountsApi()
+    ...createTauriAccountsApi(),
+    agentStatus: createTauriAgentStatusApi()
   }
 }
 

@@ -8,6 +8,8 @@ import {
   getDefaultUIState,
   getDefaultWorkspaceSession
 } from '../../../../shared/orca-profiles/constants'
+import { applyWorkspaceSessionEntriesPatch } from '../../../../shared/workspace-session/workspace-session-entries-patch'
+import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
 import {
   getDefaultCommitMessageAiSettings,
   getDefaultSourceControlAiSettings
@@ -102,6 +104,37 @@ function applySafeSettings(settings: GlobalSettings): GlobalSettings {
   return { ...settings, ...FORCED_SAFE_SETTINGS }
 }
 
+function createTauriSessionApi(): PreloadApi['session'] {
+  const readSession = (): Promise<WorkspaceSessionState> =>
+    readCoreKv(CORE_KV_KEYS.SESSION, SESSION_STORAGE_KEY, getDefaultWorkspaceSession())
+
+  return {
+    get: readSession,
+    listHostIds: async () => ['local'],
+    set: async (state, _hostId, options) => {
+      await writeCoreKv(CORE_KV_KEYS.SESSION, SESSION_STORAGE_KEY, state)
+      return options?.carried
+        ? { status: 'applied', relays: 'applied' }
+        : { status: 'applied' }
+    },
+    patch: async (updates) => {
+      const current = await readSession()
+      await writeCoreKv(CORE_KV_KEYS.SESSION, SESSION_STORAGE_KEY, { ...current, ...updates })
+    },
+    patchEntries: async (entriesPatch) => {
+      const current = await readSession()
+      const whole = applyWorkspaceSessionEntriesPatch(current, entriesPatch)
+      await writeCoreKv(CORE_KV_KEYS.SESSION, SESSION_STORAGE_KEY, { ...current, ...whole })
+      return { status: 'applied' }
+    },
+    closeTerminalSurface: async () => undefined,
+    flush: async () => undefined,
+    confirmRehydration: async () => undefined,
+    releaseRehydrationBarrier: async () => undefined,
+    readTerminalScrollback: async () => null
+  }
+}
+
 export function createTauriSettingsStateApi(
   safeSettings: GlobalSettings
 ): Pick<PreloadApi, 'settings' | 'ui' | 'onboarding' | 'session'> {
@@ -183,14 +216,6 @@ export function createTauriSettingsStateApi(
       },
       getChatUiLaunchTipVariant: async () => 'none' as const
     } as Partial<PreloadApi['onboarding']> as PreloadApi['onboarding'],
-    session: {
-      get: async () =>
-        readCoreKv(CORE_KV_KEYS.SESSION, SESSION_STORAGE_KEY, getDefaultWorkspaceSession()),
-      set: async (state) => {
-        await writeCoreKv(CORE_KV_KEYS.SESSION, SESSION_STORAGE_KEY, state)
-      },
-      confirmRehydration: async () => undefined,
-      releaseRehydrationBarrier: async () => undefined
-    } as Partial<PreloadApi['session']> as PreloadApi['session']
+    session: createTauriSessionApi()
   }
 }

@@ -86,6 +86,12 @@ export function buildWorktreeRecord(params: {
     sortOrder: meta?.sortOrder ?? 0,
     manualOrder: meta?.manualOrder,
     lastActivityAt: meta?.lastActivityAt ?? createdAt ?? 0,
+    lastTerminalUseAt: meta?.lastTerminalUseAt,
+    createdWithAgent: meta?.createdWithAgent,
+    smartTier: meta?.smartTier,
+    smartAt: meta?.smartAt,
+    linkedItems: meta?.linkedItems,
+    priorWorktreeIds: meta?.priorWorktreeIds,
     workspaceStatus: meta?.workspaceStatus,
     createdAt: meta?.createdAt ?? createdAt,
     baseRef: meta?.baseRef

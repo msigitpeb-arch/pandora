@@ -74,6 +74,7 @@ pub async fn dispatch(
         "agent.list" => handle_list(registry, store, req.id).await,
         "agent.start" => handle_start(registry, pty, status, chat, store, req).await,
         "agent.status" => handle_status(status, req),
+        "agent.status_list" => handle_status_list(status, req.id),
         _ => return None,
     };
     Some(out_tx.send(Message::Response(resp)).await.is_ok())
@@ -250,6 +251,13 @@ fn handle_status(status: &StatusTracker, req: &Request) -> Response {
         Err(resp) => return resp,
     };
     Response::ok(req.id, json!({ "state": status.status(params.pane_id) }))
+}
+
+fn handle_status_list(status: &StatusTracker, req_id: u64) -> Response {
+    match serde_json::to_value(status.list()) {
+        Ok(val) => Response::ok(req_id, val),
+        Err(err) => err_resp(req_id, ErrorCode::Internal, err.to_string()),
+    }
 }
 
 fn parse_params<T: DeserializeOwned>(req: &Request) -> Result<T, Response> {
