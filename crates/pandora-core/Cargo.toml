@@ -10,6 +10,7 @@ workspace = true
 [dependencies]
 base64 = "0.22"
 dirs = "6"
+notify = "8"
 pandora-proto = { path = "../pandora-proto" }
 portable-pty = "0.9"
 regex = "1"

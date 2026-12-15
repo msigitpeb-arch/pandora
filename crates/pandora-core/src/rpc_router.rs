@@ -9,8 +9,8 @@ use tokio::task::JoinHandle;
 use crate::events::EventFilter;
 use crate::server::{CoreState, Exit};
 use crate::{
-    orch, rpc_agent, rpc_attach, rpc_chat, rpc_events, rpc_hook, rpc_kv, rpc_pane, rpc_preflight,
-    rpc_project, rpc_skills, session,
+    orch, rpc_agent, rpc_attach, rpc_chat, rpc_events, rpc_fs, rpc_git, rpc_hook, rpc_kv, rpc_pane,
+    rpc_preflight, rpc_project, rpc_skills, session,
 };
 
 pub async fn dispatch(
@@ -67,6 +67,8 @@ enum Route {
     Notification,
     Session,
     Preflight,
+    Fs,
+    Git,
 }
 
 const ROUTES: &[(&str, Route)] = &[
@@ -87,6 +89,8 @@ const ROUTES: &[(&str, Route)] = &[
     ("notification", Route::Notification),
     ("session", Route::Session),
     ("preflight", Route::Preflight),
+    ("fs", Route::Fs),
+    ("git", Route::Git),
 ];
 
 async fn dispatch_orch(
@@ -167,6 +171,8 @@ async fn dispatch_prefixed(
         Route::Notification => rpc_events::dispatch_notification(&state.store, req, out_tx).await,
         Route::Session => session::rpc::dispatch(&state.sessions, req, out_tx).await,
         Route::Preflight => rpc_preflight::dispatch(req, out_tx).await,
+        Route::Fs => rpc_fs::dispatch(&state.store, &state.fs_watch, req, out_tx).await,
+        Route::Git => rpc_git::dispatch(&state.store, &state.events, req, out_tx).await,
     }
 }
 
