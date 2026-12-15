@@ -78,13 +78,28 @@ fn validate_effort_value(
     Ok(())
 }
 
+fn resume_unsupported(agent_id: &str) -> CoreError {
+    CoreError::Invalid(format!(
+        "resume_unsupported: agent '{agent_id}' does not support resume"
+    ))
+}
+
 fn push_resume(spec: &AgentSpec, resume: &Resume, args: &mut Vec<String>) -> Result<(), CoreError> {
-    let resume_spec = spec.resume.as_ref().ok_or_else(|| {
-        CoreError::Invalid(format!("agent '{}' does not support resume", spec.id))
-    })?;
+    let resume_spec = spec
+        .resume
+        .as_ref()
+        .ok_or_else(|| resume_unsupported(&spec.id))?;
     match resume {
-        Resume::Last => args.extend(resume_spec.last.iter().cloned()),
+        Resume::Last => {
+            if resume_spec.last.is_empty() {
+                return Err(resume_unsupported(&spec.id));
+            }
+            args.extend(resume_spec.last.iter().cloned());
+        }
         Resume::ById(id) => {
+            if resume_spec.by_id.is_empty() {
+                return Err(resume_unsupported(&spec.id));
+            }
             validate_value("resume id", id)?;
             for item in &resume_spec.by_id {
                 args.push(item.replace("{id}", id));
@@ -215,5 +230,68 @@ mod tests {
             },
         );
         assert!(unsupported.is_err());
+    }
+
+    #[test]
+    fn resume_last_appends_flags_and_preserves_other_options() {
+        let reg = Registry::builtin().unwrap();
+        let claude = reg.get("claude").unwrap();
+        let args = build_args(
+            claude,
+            &LaunchOptions {
+                model: Some("opus".into()),
+                effort: Some("high".into()),
+                bypass: true,
+                resume: Some(Resume::Last),
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            args,
+            vec![
+                "--model",
+                "opus",
+                "--effort",
+                "high",
+                "--continue",
+                "--dangerously-skip-permissions"
+            ]
+        );
+    }
+
+    #[test]
+    fn resume_last_rejects_missing_or_empty_resume_spec() {
+        let mut spec = crate::agents::parse(
+            r#"
+id = "no_resume"
+name = "No Resume"
+binary = "no-resume"
+version_pattern = ".*"
+"#,
+        )
+        .unwrap();
+        let err = build_args(
+            &spec,
+            &LaunchOptions {
+                resume: Some(Resume::Last),
+                ..Default::default()
+            },
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("resume_unsupported"));
+
+        spec.resume = Some(crate::agents::ResumeSpec {
+            last: Vec::new(),
+            by_id: vec!["--resume".into(), "{id}".into()],
+        });
+        let empty_err = build_args(
+            &spec,
+            &LaunchOptions {
+                resume: Some(Resume::Last),
+                ..Default::default()
+            },
+        )
+        .unwrap_err();
+        assert!(empty_err.to_string().contains("resume_unsupported"));
     }
 }
