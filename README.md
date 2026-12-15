@@ -14,7 +14,7 @@ App hanya menjalankan CLI resmi yang sudah kamu login-kan sendiri. App tidak men
 ## Stack
 
 - Core daemon: Rust.
-- App desktop: Tauri v2 dengan UI SvelteKit (SPA statis, tanpa server), terminal xterm.js.
+- App desktop: Tauri v2 (`app/src-tauri`) dengan UI React dari Orca (`app-orca/`), terminal xterm.js.
 - Agent yang didukung penuh di v1: Claude Code, Antigravity, OpenCode, Codex, Gemini CLI.
 
 ## Desain
@@ -24,7 +24,7 @@ App hanya menjalankan CLI resmi yang sudah kamu login-kan sendiri. App tidak men
 
 ## Status
 
-Fase 0 (fondasi): kerangka workspace Rust + app Tauri v2/SvelteKit sudah ada, belum ada fitur. Rencana end to end per tiket ada di [docs/plan/PLAN.md](docs/plan/PLAN.md), dan posisi kerja terakhir di [docs/plan/PROGRESS.md](docs/plan/PROGRESS.md).
+Fase 3 (UI Orca di Tauri): core daemon Rust + adapter Tauri untuk renderer Orca sudah berjalan. Rencana end to end per tiket ada di [docs/plan/PLAN.md](docs/plan/PLAN.md), dan posisi kerja terakhir di [docs/plan/PROGRESS.md](docs/plan/PROGRESS.md).
 
 ## Pengembangan
 
@@ -35,7 +35,8 @@ Prasyarat:
 - WebView2 (Windows)
 
 Perintah:
-- Pasang dependency frontend: `pnpm -C app install`
-- Jalankan app mode development: `pnpm -C app tauri dev`
+- Pasang dependency shell & UI: `pnpm -C app install` dan `pnpm -C app-orca install`
+- Jalankan app mode development (UI Orca): `pnpm -C app dev`
+- Jalankan uji e2e live (saat app berjalan dengan CDP): `pnpm -C app e2e`
 - Jalankan verifikasi lengkap: `scripts\verify.cmd`
-- Build binary debug: `pnpm -C app tauri build --debug`
+- Build binary debug: `pnpm -C app build -- --debug`

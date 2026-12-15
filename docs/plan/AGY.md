@@ -51,7 +51,7 @@ Satu perintah tanpa argumen: `scripts\verify.cmd` (dibuat di tiket 0.1). Isinya:
 - `cargo fmt --all -- --check`
 - `cargo clippy --workspace --all-targets -- -D warnings`
 - `cargo test --workspace`
-- `pnpm -C app check` dan `pnpm -C app test` (begitu `app/` punya test)
+- `pnpm -C app-orca run build:tauri`, `pnpm -C app-orca run typecheck:tauri`, `pnpm -C app-orca exec vitest run --config config/vitest.config.ts src/renderer/src/tauri`, dan `pnpm -C app-orca run check:tauri-boot`
 
 Tiket boleh menambah cek sendiri, tulis di "Verifikasi akhir".
 

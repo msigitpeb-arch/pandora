@@ -18,7 +18,7 @@ Salinan di repo dari note vault `D:\Obsidian Vault\02 - Projects\Orca x herdr\Fa
 | Adapter Pandora | `app-orca/src/renderer/src/tauri/` | Membangun `window.api` untuk Tauri (`tauri-preload-api.ts`, set `globalThis.__PANDORA_TAURI__ = true`). Per namespace di `tauri/api/*-api.ts`. |
 | Jembatan ke core | `tauri/core/core-client.ts` | `coreCall(method, params)` dan `onCoreEvent(nama, cb)`. |
 | Core | `crates/pandora-core` | Daemon Rust: project, worktree (orchestrator), PTY, agent, fs, git. |
-| UI lama | `app/` (SvelteKit) | Dipensiunkan di 3.6. Perintah `pnpm -C app tauri:orca` sudah menjalankan UI Orca. |
+| Shell Tauri | `app/` | Shell Tauri (`app/src-tauri`). UI SvelteKit lama dipensiunkan di 3.6; `pnpm -C app dev` (alias lama `tauri:orca`) menjalankan UI Orca. |
 
 Method yang belum punya adapter jatuh ke `web/preload-api/web-fallback-api.ts` dan menulis peringatan `[web] ... has no web implementation`. Sejak 3.5 boot check gagal bila ada peringatan ini, jadi setiap method harus punya adapter atau stub eksplisit.
 
@@ -62,8 +62,8 @@ Semua dari root repo `D:\WorkStation\Personal Project\Orca x Herdr`.
 | Core | `cargo test -p pandora-core` |
 
 **Uji live di app sungguhan:**
-1. Jalankan app dengan `PANDORA_HOME` terisolasi, `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`, `CARGO_TARGET_DIR` terpisah, lalu `pnpm -C app tauri:orca` (Vite di port 5174).
-2. `PANDORA_LIVE_REPO=<repo uji> PANDORA_LIVE_AGENT=claude pnpm -C app-orca run check:tauri-live` (langkah a–i: boot, add project, create worktree, menu klik kanan, settings, terminal, agent, files/changes, delete worktree).
+1. Jalankan app dengan `PANDORA_HOME` terisolasi, `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`, `CARGO_TARGET_DIR` terpisah, lalu `pnpm -C app dev` (atau alias lama `pnpm -C app tauri:orca`, Vite di port 5174).
+2. `PANDORA_LIVE_REPO=<repo uji> PANDORA_LIVE_AGENT=claude pnpm -C app e2e` (menjalankan `check:tauri-live` di `app-orca/`, langkah a–i: boot, add project, create worktree, menu klik kanan, settings, terminal, agent, files/changes, delete worktree).
 3. Probe manual: Playwright `connectOverCDP('http://127.0.0.1:9222')`, panggil core dari halaman dengan `window.__TAURI_INTERNALS__.invoke('core_call', {method, params})`.
 4. Reset sebelum ulang: hentikan app, hapus folder `PANDORA_HOME`, `git worktree prune` dan hapus branch `live-wt-1` di repo uji.
 
