@@ -364,6 +364,7 @@ Ditambahkan 2026-12-14 atas keputusan user. Spek: [spek-orca-ui.md](spek-orca-ui
 - **Langkah:**
   - [ ] Aturan status + fixture + resume untuk tiap agent. Uji sebagai orchestrator dan worker.
 - **Selesai kalau:** test fixture lulus, uji manual per agent dicatat.
+- **Catatan 15 Des 2026:** di PC uji hanya OpenCode yang terpasang; Gemini CLI asli tidak ada (binary `gemini` = shim Antigravity) dan Codex ditunda user. Gemini dan Codex mendapat aturan dari dokumentasi, ditandai belum diuji, sampai CLI asli terpasang dan login oleh user.
 - **Butuh:** 1.7
 
 ### 4.3 Resume dan pemulihan
