@@ -32,6 +32,7 @@ import {
   GLOBAL_KEYED_SESSION_FIELDS
 } from './workspace-session-keyed-scopes'
 import { SECONDARY_PRESERVED_GLOBAL_FIELDS } from '../../../../../shared/window-ownership/secondary-window-global-fields'
+import { mainOwnsLayoutOf } from './window-layout-copy-state'
 
 /** Layout fields main ignores on main-owned partitions and WindowViewRecord never reads. */
 const NON_VIEW_LAYOUT_FIELDS: ReadonlySet<string> = new Set([
@@ -164,6 +165,7 @@ export function isNoopMainOwnedWholePatch(
   return (
     keys.length === 0 ||
     (usesEntriesApi &&
+      mainOwnsLayoutOf(LOCAL_EXECUTION_HOST_ID) &&
       !hasAnyOwnedRuntimePartition(state) &&
       keys.every((key) => NON_VIEW_LAYOUT_FIELDS.has(key)))
   )

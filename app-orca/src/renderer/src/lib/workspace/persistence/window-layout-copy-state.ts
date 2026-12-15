@@ -1,5 +1,6 @@
 // Per-partition window layout copy state for main-owned session saves.
 
+import { isTauriRuntime } from '@/tauri/core/core-client'
 import {
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId,
@@ -18,8 +19,11 @@ import {
   type DrawnChatLabelPatch
 } from './workspace-session-acknowledged-entries-diff'
 
-/** Whether this partition's saves go without layout fields: main-owned layouts, except a paired server's partition. */
+/** Whether this partition's saves go without layout fields: main-owned layouts, except Tauri and paired servers. */
 export function mainOwnsLayoutOf(hostId: ExecutionHostId | undefined): boolean {
+  if (isTauriRuntime()) {
+    return false
+  }
   // COMPAT(paired-legacy-mirror): older servers without layout.remoteClient.v1 still write layout fields to runtime:*.
   return parseExecutionHostId(hostId ?? null)?.kind !== 'runtime'
 }
