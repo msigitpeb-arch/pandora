@@ -232,10 +232,8 @@ impl FakeAgentHarness {
         use std::sync::Arc;
         use tokio::sync::{broadcast, watch};
 
-        let dir = std::env::temp_dir().join(format!(
-            "pandora-rpc-agent-{label}-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("pandora-rpc-agent-{label}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let agents_dir = dir.join("agents");
         std::fs::create_dir_all(&agents_dir).unwrap();
@@ -246,8 +244,13 @@ impl FakeAgentHarness {
         let store = Arc::new(Store::open_in_memory().unwrap());
         let pty = PtyManager::with_store(events.clone(), Arc::clone(&store)).unwrap();
         let registry = Arc::new(Registry::load(&dir).unwrap());
-        let state = crate::server::CoreState::new(events, shutdown, pty, store, registry, dir.clone());
-        Self { dir, state, next_id: 1 }
+        let state =
+            crate::server::CoreState::new(events, shutdown, pty, store, registry, dir.clone());
+        Self {
+            dir,
+            state,
+            next_id: 1,
+        }
     }
 
     async fn dispatch(&mut self, params: serde_json::Value) -> Response {
@@ -279,7 +282,12 @@ fn fake_binary_and_default_args(agents_dir: &std::path::Path) -> (&'static str, 
     {
         let script = agents_dir.join("noop.cmd");
         std::fs::write(&script, "@echo off\r\nexit /b 0\r\n").unwrap();
-        let args = vec!["/d".into(), "/q".into(), "/c".into(), script.to_string_lossy().into_owned()];
+        let args = vec![
+            "/d".into(),
+            "/q".into(),
+            "/c".into(),
+            script.to_string_lossy().into_owned(),
+        ];
         ("cmd", args)
     }
     #[cfg(not(windows))]
@@ -292,7 +300,11 @@ fn fake_binary_and_default_args(agents_dir: &std::path::Path) -> (&'static str, 
 
 fn write_fake_agent_specs(agents_dir: &std::path::Path) {
     let (bin, default_args) = fake_binary_and_default_args(agents_dir);
-    let args_toml = default_args.iter().map(|a| format!("{a:?}")).collect::<Vec<_>>().join(", ");
+    let args_toml = default_args
+        .iter()
+        .map(|a| format!("{a:?}"))
+        .collect::<Vec<_>>()
+        .join(", ");
     let base = |id: &str| {
         format!("id = {id:?}\nname = {id:?}\nbinary = {bin:?}\nversion_pattern = \".*\"\ndefault_args = [{args_toml}]\n")
     };
@@ -300,9 +312,16 @@ fn write_fake_agent_specs(agents_dir: &std::path::Path) {
         "{}[model]\nflag = \"--model\"\n[effort]\nflag = \"--effort\"\nvalues = [\"low\", \"high\"]\n[bypass]\nargs = [\"--yolo\"]\n[resume]\nlast = [\"--continue\"]\n",
         base("fake_resumable")
     );
-    let empty_resume = format!("{}[resume]\nby_id = [\"--resume\", \"{{id}}\"]\n", base("fake_empty_resume"));
+    let empty_resume = format!(
+        "{}[resume]\nby_id = [\"--resume\", \"{{id}}\"]\n",
+        base("fake_empty_resume")
+    );
     std::fs::write(agents_dir.join("fake_resumable.toml"), resumable).unwrap();
-    std::fs::write(agents_dir.join("fake_no_resume.toml"), base("fake_no_resume")).unwrap();
+    std::fs::write(
+        agents_dir.join("fake_no_resume.toml"),
+        base("fake_no_resume"),
+    )
+    .unwrap();
     std::fs::write(agents_dir.join("fake_empty_resume.toml"), empty_resume).unwrap();
 }
 
@@ -327,7 +346,8 @@ async fn agent_start_resume_last_adds_flag_and_sets_resumed() {
     let panes = h.state.pty().list().unwrap();
     let pane = panes.iter().find(|p| p.id == pane_id).unwrap();
     let mut expected = default_args;
-    expected.extend(["--model", "m1", "--effort", "high", "--continue", "--yolo"].map(str::to_owned));
+    expected
+        .extend(["--model", "m1", "--effort", "high", "--continue", "--yolo"].map(str::to_owned));
     assert_eq!(pane.args, expected);
 }
 
@@ -365,7 +385,11 @@ async fn agent_start_resume_unsupported_returns_error_without_spawning() {
         assert!(resp.result.is_none());
         let err = resp.error.unwrap();
         assert_eq!(err.code, ErrorCode::InvalidMessage);
-        assert!(err.message.contains("resume_unsupported"), "got: {}", err.message);
+        assert!(
+            err.message.contains("resume_unsupported"),
+            "got: {}",
+            err.message
+        );
     }
     assert!(h.state.pty().list().unwrap().is_empty());
     assert!(h.state.store.list_panes().unwrap().is_empty());
@@ -381,7 +405,11 @@ async fn agent_start_rejects_unknown_resume_value_as_invalid_params() {
         assert!(resp.result.is_none());
         let err = resp.error.unwrap();
         assert_eq!(err.code, ErrorCode::InvalidMessage);
-        assert!(err.message.contains("invalid params"), "got: {}", err.message);
+        assert!(
+            err.message.contains("invalid params"),
+            "got: {}",
+            err.message
+        );
     }
     assert!(h.state.pty().list().unwrap().is_empty());
 }

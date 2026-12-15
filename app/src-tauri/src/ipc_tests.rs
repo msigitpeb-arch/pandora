@@ -81,9 +81,12 @@ async fn bridge_calls_rpc_and_forwards_events() {
             _ => panic!("expected subscribe"),
         };
         assert_eq!(sub.method, "subscribe");
-        conn.send(&Message::Response(Response::ok(sub.id, json!({ "ok": true }))))
-            .await
-            .unwrap();
+        conn.send(&Message::Response(Response::ok(
+            sub.id,
+            json!({ "ok": true }),
+        )))
+        .await
+        .unwrap();
 
         let ping = match conn.recv().await.unwrap().unwrap() {
             Message::Request(r) => r,
@@ -96,9 +99,12 @@ async fn bridge_calls_rpc_and_forwards_events() {
         )))
         .await
         .unwrap();
-        conn.send(&Message::Response(Response::ok(ping.id, json!({ "pong": true }))))
-            .await
-            .unwrap();
+        conn.send(&Message::Response(Response::ok(
+            ping.id,
+            json!({ "pong": true }),
+        )))
+        .await
+        .unwrap();
     });
 
     let bridge = CoreBridge::new(Some(ep));
@@ -153,7 +159,13 @@ async fn bridge_recovers_after_disconnect_and_emits_core_started() {
     );
 
     let (sink, mut rx) = event_sink();
-    assert_eq!(bridge.call("ping", json!({}), Arc::clone(&sink)).await.unwrap(), json!({ "pong": 1 }));
+    assert_eq!(
+        bridge
+            .call("ping", json!({}), Arc::clone(&sink))
+            .await
+            .unwrap(),
+        json!({ "pong": 1 })
+    );
     let first = recv_topic(&mut rx, "core_started").await;
     assert_eq!(first.data, json!({ "at": 100, "after_restart": false }));
 
@@ -162,7 +174,10 @@ async fn bridge_recovers_after_disconnect_and_emits_core_started() {
     let recovered = recv_topic(&mut rx, "core_started").await;
     assert_eq!(recovered.data, json!({ "at": 200, "after_restart": false }));
     assert_eq!(attempts.load(Ordering::SeqCst), 4);
-    assert_eq!(bridge.call("ping", json!({}), sink).await.unwrap(), json!({ "pong": 2 }));
+    assert_eq!(
+        bridge.call("ping", json!({}), sink).await.unwrap(),
+        json!({ "pong": 2 })
+    );
 
     bridge.disconnect().await;
     s2.await.unwrap();
@@ -255,7 +270,10 @@ async fn bridge_manual_reconnect_emits_after_restart_and_cancels_auto_recovery()
     );
 
     let (sink, mut rx) = event_sink();
-    bridge.call("restart", json!({}), Arc::clone(&sink)).await.unwrap();
+    bridge
+        .call("restart", json!({}), Arc::clone(&sink))
+        .await
+        .unwrap();
     bridge.disconnect().await;
     bridge.reconnect(Arc::clone(&sink)).await.unwrap();
     let status = bridge.call("status", json!({}), sink).await.unwrap();

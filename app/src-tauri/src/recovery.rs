@@ -92,11 +92,7 @@ impl RecoveryController {
     }
 
     pub fn cancel(&self) {
-        let active = self
-            .active
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .take();
+        let active = self.active.lock().unwrap_or_else(|e| e.into_inner()).take();
         if let Some(item) = active {
             item.handle.abort();
         }
@@ -129,10 +125,7 @@ impl RecoveryController {
     }
 }
 
-pub async fn sleep_or_shutdown(
-    delay: Duration,
-    shutdown_rx: &mut watch::Receiver<bool>,
-) -> bool {
+pub async fn sleep_or_shutdown(delay: Duration, shutdown_rx: &mut watch::Receiver<bool>) -> bool {
     if *shutdown_rx.borrow() {
         return false;
     }
@@ -191,7 +184,8 @@ mod tests {
     #[tokio::test]
     async fn shutdown_interrupts_backoff_and_blocks_new_recovery() {
         let (tx, mut rx) = watch::channel(false);
-        let sleep_task = tokio::spawn(async move { sleep_or_shutdown(Duration::from_secs(60), &mut rx).await });
+        let sleep_task =
+            tokio::spawn(async move { sleep_or_shutdown(Duration::from_secs(60), &mut rx).await });
         tokio::time::sleep(Duration::from_millis(10)).await;
         let _ = tx.send(true);
         assert!(!tokio::time::timeout(Duration::from_secs(1), sleep_task)
