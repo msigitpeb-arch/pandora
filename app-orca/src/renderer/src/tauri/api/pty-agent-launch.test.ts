@@ -12,6 +12,7 @@ vi.mock('../core/core-client', () => ({
   onCoreReconnect: () => () => {}
 }))
 
+import { extractAgentLaunchOptions } from './pty-agent-launch'
 import { createTauriPtyApi } from './pty-api'
 import { resetWindowTabStartRegistry } from './pty-window-tab-registry'
 import { createTauriRuntimeApi } from './runtime-api'
@@ -175,5 +176,50 @@ describe('pty-agent-launch routing', () => {
       data: 'claude -p "summarize"\r'
     })
     expect(mockState.coreCall).not.toHaveBeenCalledWith('agent.start', expect.anything())
+  })
+
+  it('never sends bypass to agent.start even when permissionMode is full-access or opts.bypass is set', async () => {
+    mockState.coreCall.mockImplementation(async (method: string) => {
+      if (method === 'agent.start') return { pane_id: 75 }
+      if (method === 'pane.attach') return { scrollback: '' }
+      return { ok: true }
+    })
+
+    const spawnOpts = Object.assign(
+      {
+        cols: 100,
+        rows: 30,
+        cwd: 'D:/repo/wt',
+        launchAgent: 'claude' as const,
+        agentLaunch: {
+          launch: {
+            agent: 'claude' as const,
+            target: { kind: 'existing' as const, worktree: '1::D:/repo/wt' },
+            sessionOptions: { model: 'sonnet', effort: 'high', permissionMode: 'full-access' },
+            chatOptions: { permissionMode: 'full-access' }
+          }
+        }
+      },
+      { bypass: true }
+    )
+
+    expect(extractAgentLaunchOptions(spawnOpts)).toEqual({ model: 'sonnet', effort: 'high' })
+
+    const api = createTauriPtyApi()
+    await api.spawn!(spawnOpts)
+
+    const startParams = mockState.coreCall.mock.calls.find((c) => c[0] === 'agent.start')?.[1] as Record<
+      string,
+      unknown
+    >
+    expect(startParams).toEqual({
+      agent: 'claude',
+      cwd: 'D:/repo/wt',
+      model: 'sonnet',
+      effort: 'high',
+      cols: 100,
+      rows: 30
+    })
+    expect(startParams).not.toHaveProperty('bypass')
   })
 })

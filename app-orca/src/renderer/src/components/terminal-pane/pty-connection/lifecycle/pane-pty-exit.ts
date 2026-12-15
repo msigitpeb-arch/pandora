@@ -15,6 +15,7 @@ import '@/lib/agent-session/resume/sleeping-agent-pane-ownership'
 import { noteArmsHibernatedPaneWake } from './hibernated-pane-wake'
 import type { ConnectPanePtySession } from '../connect-pane-pty-session'
 import {
+  isPtyExitCoreRestart,
   isPtyExitHostLost,
   isPtyExitReplacedByRestart
 } from '../../pty-transport/delivery/pty-exit-delivery'
@@ -226,6 +227,17 @@ export function bindPanePtyExit(session: ConnectPanePtySession): void {
         exitCode,
         startup: processExitState.startup,
         reason: 'git-bash-console-capacity'
+      })
+      return
+    }
+    if (isPtyExitCoreRestart(ptyId) && session.deps.onPaneProcessDied) {
+      session.deps.onPaneProcessDied({
+        paneId: session.pane.id,
+        exitCode,
+        startup:
+          processExitState.startup ??
+          (session.tab?.launchAgent ? { launchAgent: session.tab.launchAgent } : null),
+        reason: 'core-restart'
       })
       return
     }

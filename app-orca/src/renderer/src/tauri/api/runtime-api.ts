@@ -1,4 +1,5 @@
 import type { PreloadApi } from '../../../../preload/api-types'
+import type { AgentPaneLaunchRequest } from '../../../../shared/agent-launch/contracts/agent-pane-launch-request'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import type { StartupCommandDelivery } from '../../../../shared/agent-launch/startup/codex-startup-delivery'
@@ -98,6 +99,10 @@ function handleTerminalCreate(params: unknown): RuntimeRpcResponse<unknown> {
   const env = readStringRecord(params.env)
   const envToDelete = readStringArray(params.envToDelete)
   const launchAgent = readPendingLaunchAgent(params)
+  const agentLaunch =
+    isRecord(params.agentLaunch) && isRecord(params.agentLaunch.launch)
+      ? (params.agentLaunch as AgentPaneLaunchRequest)
+      : undefined
   const startupCommandDelivery = readStartupCommandDelivery(params.startupCommandDelivery)
   registerPendingWindowTabStart(paneKey, {
     cwd: readNonEmptyString(params, 'cwd'),
@@ -107,6 +112,7 @@ function handleTerminalCreate(params: unknown): RuntimeRpcResponse<unknown> {
     ...(env ? { env } : {}),
     ...(envToDelete ? { envToDelete } : {}),
     ...(launchAgent ? { launchAgent } : {}),
+    ...(agentLaunch ? { agentLaunch } : {}),
     ...(startupCommandDelivery ? { startupCommandDelivery } : {})
   })
   return okRpc('tauri-terminal-create', {

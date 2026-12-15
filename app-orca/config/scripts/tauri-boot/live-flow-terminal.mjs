@@ -92,17 +92,31 @@ export async function selectSidebarWorktree(page, worktreeName, timeoutMs, settl
   }
 }
 
-async function clickAddTabButton(page, timeoutMs) {
-  const primary = page.getByRole('button', { name: 'New tab' }).first()
-  const hasPrimary = await primary
-    .waitFor({ state: 'visible', timeout: Math.min(timeoutMs, 5_000) })
+async function findVisibleAddTabButton(page, waitMs) {
+  const btn = page
+    .getByRole('button', { name: 'New tab' })
+    .or(page.locator('[data-contextual-tour-target="tab-create-menu"]'))
+    .filter({ visible: true })
+    .first()
+  const visible = await btn
+    .waitFor({ state: 'visible', timeout: waitMs })
     .then(() => true)
     .catch(() => false)
-  const btn = hasPrimary
-    ? primary
-    : page.locator('[data-contextual-tour-target="tab-create-menu"]').first()
-  if (!hasPrimary) {
-    await btn.waitFor({ state: 'visible', timeout: timeoutMs })
+  return visible ? btn : null
+}
+
+async function clickAddTabButton(page, timeoutMs) {
+  let btn = await findVisibleAddTabButton(page, Math.min(timeoutMs, 5_000))
+  if (!btn) {
+    const activeTab = page.locator('[data-tab-strip-slot]').filter({ visible: true }).first()
+    if (await activeTab.isVisible().catch(() => false)) {
+      await activeTab.click().catch(() => {})
+      await page.waitForTimeout(300)
+    }
+    btn = await findVisibleAddTabButton(page, timeoutMs)
+  }
+  if (!btn) {
+    throw new Error('Timed out waiting for visible add-tab (+) button')
   }
   await btn.click()
 }

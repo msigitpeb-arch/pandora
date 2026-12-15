@@ -10,8 +10,13 @@ import { toCoreAgentId } from './tauri-agent-catalog'
 export type PtySpawnOptions = Parameters<PtyApi['spawn']>[0]
 export type PtySpawnResult = Awaited<ReturnType<PtyApi['spawn']>>
 
+export interface AgentLaunchExtractedOptions {
+  model?: string
+  effort?: string
+}
+
 export interface LaunchAgentHooks {
-  onSpawned?: (id: string) => void
+  onSpawned?: (id: string, options: AgentLaunchExtractedOptions) => void
 }
 
 function isCoreSupportedTuiAgent(agent: TuiAgent | null | undefined): agent is TuiAgent {
@@ -48,7 +53,7 @@ function readTrimmedOption(
   return trimmed.length > 0 ? trimmed : undefined
 }
 
-function extractModelAndEffort(opts: PtySpawnOptions): { model?: string; effort?: string } {
+export function extractAgentLaunchOptions(opts: PtySpawnOptions): AgentLaunchExtractedOptions {
   const launch = opts.agentLaunch?.launch
   const model =
     readTrimmedOption(launch?.sessionOptions, 'model') ??
@@ -73,13 +78,13 @@ export async function launchAgentPane(
   if (!coreAgent) {
     throw new Error(`Agent "${opts.launchAgent ?? 'unknown'}" tidak didukung oleh core Pandora`)
   }
-  const { model, effort } = extractModelAndEffort(opts)
+  const extracted = extractAgentLaunchOptions(opts)
   // Ignore renderer command, startupCommandDelivery, trustWorktreeId, and env so bypass flags never reach core.
   const started = await coreCall<{ pane_id: number }>('agent.start', {
     agent: coreAgent,
     ...(opts.cwd ? { cwd: opts.cwd } : {}),
-    ...(model ? { model } : {}),
-    ...(effort ? { effort } : {}),
+    ...(extracted.model ? { model: extracted.model } : {}),
+    ...(extracted.effort ? { effort: extracted.effort } : {}),
     cols: opts.cols,
     rows: opts.rows
   })
@@ -88,6 +93,6 @@ export async function launchAgentPane(
     bindPanePtyId(`${opts.tabId}:${opts.leafId}`, id)
   }
   await coreCall<{ scrollback: string }>('pane.attach', { id: started.pane_id })
-  hooks?.onSpawned?.(id)
+  hooks?.onSpawned?.(id, extracted)
   return { id, launchAgent: opts.launchAgent }
 }

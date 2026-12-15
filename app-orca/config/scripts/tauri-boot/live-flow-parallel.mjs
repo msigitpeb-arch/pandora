@@ -19,7 +19,7 @@ const STATUS_INDICATOR_SELECTOR = [
   '[data-worktree-card-status-slot] .bg-emerald-500'
 ].join(', ')
 
-function normalizePath(p) {
+export function normalizePath(p) {
   return String(p ?? '')
     .replace(/^\\\\\?\\/, '')
     .replace(/\\/g, '/')
@@ -27,7 +27,7 @@ function normalizePath(p) {
     .toLowerCase()
 }
 
-async function resolveWorktreeOrch(page, worktreeName) {
+export async function resolveWorktreeOrch(page, worktreeName) {
   const projects = await coreCallInPage(page, 'project.list', {})
   if (!Array.isArray(projects)) return null
   for (const project of projects) {
@@ -177,7 +177,20 @@ export async function deleteWorktreeViaUi(
     .locator('[role="option"][data-worktree-id]')
     .filter({ hasText: worktreeName })
     .first()
-  await row.waitFor({ state: 'detached', timeout: timeoutMs })
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if ((await row.count().catch(() => 0)) === 0) return
+    const locked = await page
+      .getByText(/os error 32|being used by another process/i)
+      .first()
+      .isVisible()
+      .catch(() => false)
+    if (locked) {
+      throw new Error('worktree folder locked by another process (os error 32)')
+    }
+    await page.waitForTimeout(250)
+  }
+  throw new Error(`Worktree "${worktreeName}" still present after delete timeout (${timeoutMs}ms)`)
 }
 
 async function cleanupWorktree2Fallback(page) {

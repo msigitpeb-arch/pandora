@@ -17,6 +17,7 @@ type PtyExitDelivery = {
   replacedByRestart?: boolean
   /** Its terminal host went away unexpectedly; the pane stays open to cold-restore on reveal. */
   hostLost?: boolean
+  reason?: 'core-restart'
   primary?: (code: number) => void
   sidecars: readonly ((code: number, context: { hadPrimary: boolean }) => void)[]
 }
@@ -24,6 +25,7 @@ type PtyExitDelivery = {
 // Scope labels to synchronous delivery so no stale record can misclassify a later same-ID exit.
 const replacedExitsInDelivery = new Set<string>()
 const hostLostExitsInDelivery = new Set<string>()
+const coreRestartExitsInDelivery = new Set<string>()
 
 /** Whether the exit being delivered hands the pane to a replacement rather than ending it. */
 export function isPtyExitReplacedByRestart(ptyId: string): boolean {
@@ -35,6 +37,20 @@ export function isPtyExitHostLost(ptyId: string): boolean {
   return hostLostExitsInDelivery.has(ptyId)
 }
 
+/** Whether the exit being delivered came from core restart resume failure. */
+export function isPtyExitCoreRestart(ptyId: string): boolean {
+  return coreRestartExitsInDelivery.has(ptyId)
+}
+
+export function runWithCoreRestartExit(ptyId: string, fn: () => void): void {
+  coreRestartExitsInDelivery.add(ptyId)
+  try {
+    fn()
+  } finally {
+    coreRestartExitsInDelivery.delete(ptyId)
+  }
+}
+
 /** Delivers one exit to its primary owner and every observational sidecar. */
 export function deliverPtyExitToHandlers(delivery: PtyExitDelivery): void {
   const finishNotice = prepareTerminalNoticeExit(
@@ -43,7 +59,7 @@ export function deliverPtyExitToHandlers(delivery: PtyExitDelivery): void {
     delivery.incarnationId
   )
   try {
-    if (!delivery.replacedByRestart && !delivery.hostLost) {
+    if (!delivery.replacedByRestart && !delivery.hostLost && delivery.reason !== 'core-restart') {
       deliverClassifiedPtyExit(delivery)
       return
     }
@@ -53,6 +69,9 @@ export function deliverPtyExitToHandlers(delivery: PtyExitDelivery): void {
     if (delivery.hostLost) {
       hostLostExitsInDelivery.add(delivery.ptyId)
     }
+    if (delivery.reason === 'core-restart') {
+      coreRestartExitsInDelivery.add(delivery.ptyId)
+    }
     try {
       deliverClassifiedPtyExit(delivery)
     } finally {
@@ -61,6 +80,9 @@ export function deliverPtyExitToHandlers(delivery: PtyExitDelivery): void {
       }
       if (delivery.hostLost) {
         hostLostExitsInDelivery.delete(delivery.ptyId)
+      }
+      if (delivery.reason === 'core-restart') {
+        coreRestartExitsInDelivery.delete(delivery.ptyId)
       }
     }
   } finally {
@@ -85,7 +107,12 @@ function deliverClassifiedPtyExit(delivery: PtyExitDelivery): void {
       // Discard restart/host-loss exits and old bindings so later mounts cold-restore instead of replaying a dead PTY.
       discardPreHandlerPtyState(delivery.ptyId)
     } else {
-      bufferPreHandlerPtyExit(delivery.ptyId, delivery.code, delivery.incarnationId)
+      bufferPreHandlerPtyExit(
+        delivery.ptyId,
+        delivery.code,
+        delivery.incarnationId,
+        delivery.reason
+      )
     }
   } catch (error) {
     firstError = error

@@ -22,6 +22,7 @@ type BufferedPreHandlerPtyExit = {
   sequence: number
   /** Which lifetime of `ptyId` died. Absent when the emitting host predates the field. */
   incarnationId?: string
+  reason?: 'core-restart'
 }
 
 const preHandlerPtyData = new Map<string, BufferedPreHandlerPtyState>()
@@ -187,7 +188,8 @@ export function replayPreHandlerPtyData(ptyId: string, observer: (data: string) 
 export function bufferPreHandlerPtyExit(
   ptyId: string,
   code: number,
-  incarnationId?: unknown
+  incarnationId?: unknown,
+  reason?: 'core-restart'
 ): void {
   if (consumedPreHandlerPtyExits.has(ptyId) || discardedPreHandlerPtyStates.has(ptyId)) {
     return
@@ -197,7 +199,8 @@ export function bufferPreHandlerPtyExit(
     code,
     sequence: nextPreHandlerPtySequence(),
     // Record only a well-formed incarnation; a malformed one must not become evidence.
-    ...(isPtyIncarnationId(incarnationId) ? { incarnationId } : {})
+    ...(isPtyIncarnationId(incarnationId) ? { incarnationId } : {}),
+    ...(reason ? { reason } : {})
   }
   const exits = preHandlerPtyExit.get(ptyId)
   if (!exits) {
@@ -292,7 +295,7 @@ export function hasPreHandlerPtyExit(ptyId: string, incarnationId?: unknown): bo
 
 export function drainPreHandlerPtyExit(
   ptyId: string,
-  handler: (code: number, incarnationId?: string) => void,
+  handler: (code: number, incarnationId?: string, reason?: 'core-restart') => void,
   incarnationId?: unknown
 ): void {
   // Select the newest admissible lifetime record to preserve last-write-wins behavior.
@@ -307,7 +310,7 @@ export function drainPreHandlerPtyExit(
   }
   preHandlerPtyExit.delete(ptyId)
   try {
-    handler(exit.code, exit.incarnationId)
+    handler(exit.code, exit.incarnationId, exit.reason)
   } finally {
     // Draining transfers exit ownership despite handler throws; duplicates cannot become new pre-handler events.
     consumePreHandlerPtyState(ptyId)

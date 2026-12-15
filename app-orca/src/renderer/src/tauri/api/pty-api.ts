@@ -1,8 +1,6 @@
 import type { PtyApi } from '../../../../preload/api/terminal/pty-api'
 import type { PaneAttachReply, PaneAttachRequest } from '../../../../shared/terminal/pty/lifecycle/pane-attach-reply'
 import type { PtyListedSession } from '../../../../shared/terminal/pty/lifecycle/pty-listed-session'
-import type { TerminalProcessInspection } from '../../../../shared/terminal/pty/lifecycle/terminal-process-inspection'
-import { noopUnsubscribe } from '../../web/preload-api/web-storage'
 import { coreCall, isTauriRuntime } from '../core/core-client'
 import {
   launchAgentPane,
@@ -10,6 +8,8 @@ import {
   type PtySpawnOptions,
   type PtySpawnResult
 } from './pty-agent-launch'
+import { createTauriPtyStubs } from './pty-api-stubs'
+import { buildRestartAgentLaunch, createPtyRecoveryManager } from './pty-recovery'
 import { createPtyStreamManager, decodeBase64Text } from './pty-stream'
 import {
   bindPanePtyId,
@@ -67,19 +67,41 @@ function isNoSuchPaneError(err: unknown): boolean {
 }
 
 export function createTauriPtyApi(): Partial<PtyApi> {
-  const stream = createPtyStreamManager()
+  let recovery!: ReturnType<typeof createPtyRecoveryManager>
+  const stream = createPtyStreamManager({
+    resolveRendererId: (coreId) => recovery.resolveRendererPtyId(coreId),
+    onCorePaneExited: (coreId, rendererId) => {
+      clearBoundPaneByPtyId(coreId)
+      if (rendererId !== coreId) {
+        clearBoundPaneByPtyId(rendererId)
+      }
+      recovery.untrackByAnyId(coreId)
+    }
+  })
+  recovery = createPtyRecoveryManager({ stream, resolveDefaultShell })
+  stream.setReconnectHandler(() => recovery.recoverAllActivePanes())
 
   function markPaneGone(id: string): void {
+    const coreId = recovery.resolveCorePtyId(id)
     clearBoundPaneByPtyId(id)
+    if (coreId !== id) {
+      clearBoundPaneByPtyId(coreId)
+    }
+    recovery.untrackByAnyId(id)
     stream.markPaneExited(id)
+    if (coreId !== id) {
+      stream.markPaneExited(coreId)
+    }
   }
 
   async function tryReattach(sessionId: string): Promise<PtySpawnResult | null> {
+    const resolvedId = recovery.resolveCorePtyId(sessionId)
     const panes = await listPanes()
-    const match = panes.find((p) => String(p.id) === sessionId && p.status === 'running')
+    const match = panes.find((p) => String(p.id) === resolvedId && p.status === 'running')
     if (!match) return null
     const attached = await coreCall<{ scrollback: string }>('pane.attach', { id: match.id })
     const id = String(match.id)
+    recovery.promoteRendererId(sessionId, id)
     stream.trackActivePane(id)
     return {
       id,
@@ -88,6 +110,39 @@ export function createTauriPtyApi(): Partial<PtyApi> {
       snapshotCols: match.cols,
       snapshotRows: match.rows
     }
+  }
+
+  async function spawnShellPane(opts: PtySpawnOptions): Promise<PtySpawnResult> {
+    const shell = opts.shellOverride?.trim() || resolveDefaultShell()
+    const spawned = await coreCall<{ id: number }>('pane.spawn', {
+      command: shell,
+      args: [],
+      ...(opts.cwd ? { cwd: opts.cwd } : {}),
+      cols: opts.cols,
+      rows: opts.rows
+    })
+    const id = String(spawned.id)
+    const paneKey = opts.tabId && opts.leafId ? `${opts.tabId}:${opts.leafId}` : undefined
+    if (paneKey) {
+      bindPanePtyId(paneKey, id)
+    }
+    await coreCall<{ scrollback: string }>('pane.attach', { id: spawned.id })
+    recovery.trackPane({
+      rendererId: id,
+      coreId: id,
+      ...(paneKey ? { paneKey } : {}),
+      kind: 'shell',
+      ...(opts.cwd ? { cwd: opts.cwd } : {}),
+      cols: opts.cols,
+      rows: opts.rows,
+      ...(opts.shellOverride ? { shellOverride: opts.shellOverride } : {})
+    })
+    stream.trackActivePane(id)
+    stream.emitSpawned(id)
+    if (opts.command) {
+      await coreCall('pane.write', { id: spawned.id, data: `${opts.command}\r` })
+    }
+    return { id }
   }
 
   async function spawn(opts: PtySpawnOptions): Promise<PtySpawnResult> {
@@ -101,41 +156,37 @@ export function createTauriPtyApi(): Partial<PtyApi> {
         if (opts.tabId && opts.leafId) {
           bindPanePtyId(`${opts.tabId}:${opts.leafId}`, reattached.id)
         }
+        recovery.ensureTrackedFromSpawn(reattached.id, opts, launchAgent)
         return launchAgent ? { ...reattached, launchAgent } : reattached
+      }
+      if (launchAgent) {
+        return recovery.resumeOrFailColdStartAgent(opts, launchAgent)
       }
     }
     if (launchAgent) {
       return launchAgentPane(
         { ...opts, launchAgent },
         {
-          onSpawned: (id) => {
+          onSpawned: (id, extracted) => {
+            const paneKey = opts.tabId && opts.leafId ? `${opts.tabId}:${opts.leafId}` : undefined
+            recovery.trackPane({
+              rendererId: id,
+              coreId: id,
+              ...(paneKey ? { paneKey } : {}),
+              kind: 'agent',
+              ...(opts.cwd ? { cwd: opts.cwd } : {}),
+              cols: opts.cols,
+              rows: opts.rows,
+              launchAgent,
+              ...extracted
+            })
             stream.trackActivePane(id)
             stream.emitSpawned(id)
           }
         }
       )
     }
-
-    const shell = opts.shellOverride?.trim() || resolveDefaultShell()
-    const spawned = await coreCall<{ id: number }>('pane.spawn', {
-      command: shell,
-      args: [],
-      ...(opts.cwd ? { cwd: opts.cwd } : {}),
-      cols: opts.cols,
-      rows: opts.rows
-    })
-    const id = String(spawned.id)
-    if (opts.tabId && opts.leafId) {
-      bindPanePtyId(`${opts.tabId}:${opts.leafId}`, id)
-    }
-    await coreCall<{ scrollback: string }>('pane.attach', { id: spawned.id })
-    stream.trackActivePane(id)
-    stream.emitSpawned(id)
-
-    if (opts.command) {
-      await coreCall('pane.write', { id: spawned.id, data: `${opts.command}\r` })
-    }
-    return { id }
+    return spawnShellPane(opts)
   }
 
   async function attachPane(request: PaneAttachRequest): Promise<PaneAttachReply<PtySpawnResult>> {
@@ -150,7 +201,8 @@ export function createTauriPtyApi(): Partial<PtyApi> {
       return { state: 'exited' }
     }
     const pending = consumePendingWindowTabStart(paneKey)
-    const cwd = pending?.cwd ?? extractWorktreePath(request.worktreeId)
+    const restartFallback = !pending ? recovery.consumePendingRestart(paneKey) : undefined
+    const cwd = pending?.cwd ?? restartFallback?.cwd ?? extractWorktreePath(request.worktreeId)
     const spawnOpts: PtySpawnOptions = {
       cols: request.cols,
       rows: request.rows,
@@ -158,14 +210,24 @@ export function createTauriPtyApi(): Partial<PtyApi> {
       tabId: request.tabId,
       leafId: request.leafId,
       ...(cwd ? { cwd } : {}),
-      ...(pending?.shell ? { shellOverride: pending.shell } : {}),
+      ...(pending?.shell
+        ? { shellOverride: pending.shell }
+        : restartFallback?.shellOverride
+          ? { shellOverride: restartFallback.shellOverride }
+          : {}),
       ...(pending?.command ? { command: pending.command } : {}),
       ...(pending?.env ? { env: pending.env } : {}),
       ...(pending?.envToDelete ? { envToDelete: pending.envToDelete } : {}),
-      ...(pending?.launchAgent ? { launchAgent: pending.launchAgent } : {}),
+      ...(pending?.launchAgent
+        ? { launchAgent: pending.launchAgent }
+        : restartFallback?.launchAgent
+          ? { launchAgent: restartFallback.launchAgent }
+          : {}),
+      ...(pending?.agentLaunch ? { agentLaunch: pending.agentLaunch } : {}),
       ...(pending?.startupCommandDelivery
         ? { startupCommandDelivery: pending.startupCommandDelivery }
-        : {})
+        : {}),
+      ...(restartFallback ? buildRestartAgentLaunch(restartFallback, request.worktreeId) : {})
     }
     const spawnImpl =
       typeof window !== 'undefined' && window.api?.pty?.spawn
@@ -180,8 +242,9 @@ export function createTauriPtyApi(): Partial<PtyApi> {
     spawn,
     attachPane,
     write: (id, data) => {
-      if (!isTauriRuntime() || stream.isPaneExited(id)) return
-      void coreCall('pane.write', { id: Number(id), data }).catch((err: unknown) => {
+      const coreId = recovery.resolveCorePtyId(id)
+      if (!isTauriRuntime() || stream.isPaneExited(id) || stream.isPaneExited(coreId)) return
+      void coreCall('pane.write', { id: Number(coreId), data }).catch((err: unknown) => {
         if (isNoSuchPaneError(err)) {
           markPaneGone(id)
           return
@@ -190,9 +253,10 @@ export function createTauriPtyApi(): Partial<PtyApi> {
       })
     },
     writeAccepted: async (id, data) => {
-      if (!isTauriRuntime() || stream.isPaneExited(id)) return false
+      const coreId = recovery.resolveCorePtyId(id)
+      if (!isTauriRuntime() || stream.isPaneExited(id) || stream.isPaneExited(coreId)) return false
       try {
-        await coreCall('pane.write', { id: Number(id), data })
+        await coreCall('pane.write', { id: Number(coreId), data })
         return true
       } catch (err: unknown) {
         if (isNoSuchPaneError(err)) {
@@ -204,8 +268,10 @@ export function createTauriPtyApi(): Partial<PtyApi> {
       }
     },
     resize: (id, cols, rows) => {
-      if (!isTauriRuntime() || stream.isPaneExited(id)) return
-      void coreCall('pane.resize', { id: Number(id), cols, rows }).catch((err: unknown) => {
+      const coreId = recovery.resolveCorePtyId(id)
+      if (!isTauriRuntime() || stream.isPaneExited(id) || stream.isPaneExited(coreId)) return
+      recovery.updatePaneSize(id, cols, rows)
+      void coreCall('pane.resize', { id: Number(coreId), cols, rows }).catch((err: unknown) => {
         if (isNoSuchPaneError(err)) {
           markPaneGone(id)
           return
@@ -214,33 +280,29 @@ export function createTauriPtyApi(): Partial<PtyApi> {
       })
     },
     kill: async (id, opts) => {
+      const coreId = recovery.resolveCorePtyId(id)
       clearBoundPaneByPtyId(id)
+      if (coreId !== id) {
+        clearBoundPaneByPtyId(coreId)
+      }
+      recovery.untrackByAnyId(id)
       if (!isTauriRuntime()) return
       stream.markPaneExited(id)
+      if (coreId !== id) {
+        stream.markPaneExited(coreId)
+      }
       const method = opts?.replaced || opts?.keepHistory ? 'pane.kill' : 'pane.remove'
-      await coreCall(method, { id: Number(id) })
+      await coreCall(method, { id: Number(coreId) })
     },
+    ...createTauriPtyStubs(),
     onData: stream.onData,
     onReplay: stream.onReplay,
     onExit: stream.onExit,
     onSpawned: stream.onSpawned,
-    onDetached: () => noopUnsubscribe,
-    onHeldInputRefused: () => noopUnsubscribe,
-    onDeliveryResyncRequest: () => noopUnsubscribe,
-    respondDeliveryResync: () => {},
-    onSerializeBufferRequest: () => noopUnsubscribe,
-    onClearBufferRequest: () => noopUnsubscribe,
-    onResetInputModesRequest: () => noopUnsubscribe,
-    onModelRestoreNeeded: () => noopUnsubscribe,
-    onHiddenOutputActivity: () => noopUnsubscribe,
-    onSideEffect: () => noopUnsubscribe,
-    onWriteUnavailable: () => noopUnsubscribe,
-    getSideEffectSnapshot: async () => null,
-    ackData: () => {},
-    rendererDispatcherReady: () => {},
     hasPty: async (id) => {
       const panes = await listPanes()
-      return panes.some((p) => String(p.id) === id)
+      const target = recovery.resolveCorePtyId(id)
+      return panes.some((p) => String(p.id) === target)
     },
     listSessions: async () => {
       const panes = await listPanes()
@@ -250,54 +312,19 @@ export function createTauriPtyApi(): Partial<PtyApi> {
       if (!isTauriRuntime()) return []
       const panes = await listPanes()
       const running = new Set(panes.filter((p) => p.status === 'running').map((p) => String(p.id)))
-      return ids.filter((id) => !running.has(id))
+      return ids.filter((id) => !running.has(recovery.resolveCorePtyId(id)))
     },
     getCwd: async (id) => {
       const panes = await listPanes()
-      return panes.find((p) => String(p.id) === id)?.cwd ?? ''
+      const target = recovery.resolveCorePtyId(id)
+      return panes.find((p) => String(p.id) === target)?.cwd ?? ''
     },
     getSize: async (id) => {
       const panes = await listPanes()
-      const pane = panes.find((p) => String(p.id) === id)
+      const target = recovery.resolveCorePtyId(id)
+      const pane = panes.find((p) => String(p.id) === target)
       return pane ? { cols: pane.cols, rows: pane.rows } : null
-    },
-    hasChildProcesses: async () => false,
-    getForegroundProcess: async () => null,
-    inspectProcess: async (): Promise<TerminalProcessInspection> => ({
-      foregroundProcess: null,
-      hasChildProcesses: false
-    }),
-    confirmForegroundProcess: async () => null,
-    getAuthoritativeBufferSnapshotCapabilities: async (ids) =>
-      ids.map((id) => ({ id, authoritative: false })),
-    getMainBufferSnapshot: async () => null,
-    sleepAdmitted: async () => ({ admitted: false, terminalHandle: null }),
-    reportRendererSerializerReady: async () => undefined,
-    openedBeforeClaudeAccounts: async () => false,
-    claudeDiffPanelMayAutoOpen: async () => false,
-    readNewerDaemonHeldScreen: async () => null,
-    declarePendingPaneSerializer: async () => 0,
-    settlePaneSerializer: async () => undefined,
-    clearPendingPaneSerializer: async () => undefined,
-    getTerminalAttention: async () => ({}),
-    signal: () => {},
-    clearBuffer: () => {},
-    claimViewport: () => {},
-    reportGeometry: () => {},
-    setActiveRendererPty: () => {},
-    setRendererPtyVisible: () => {},
-    setHiddenRendererPty: () => {},
-    setPtyDeliveryInterest: () => {},
-    noteUserInput: () => {},
-    ackColdRestore: () => {},
-    ackHiddenOutputRestoreApplied: () => {},
-    cancelRunningWorkCheck: () => {},
-    resetInputModes: () => {},
-    getPtyDataListenerCount: () => 0,
-    publishTerminalViewAttributes: () => {},
-    management: {
-      asyncIoHealth: async () => ({ state: 'unsupported' })
-    } as Partial<PtyApi['management']> as PtyApi['management']
+    }
   }
 
   return api

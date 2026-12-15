@@ -21,11 +21,21 @@ export function decodeBase64Text(b64: string): string {
   return new TextDecoder('utf-8').decode(decodeBase64Bytes(b64))
 }
 
+export interface PtyStreamHooks {
+  resolveRendererId?: (coreId: string) => string
+  onCorePaneExited?: (coreId: string, rendererId: string) => void
+}
+
 export interface PtyStreamManager {
   trackActivePane: (id: string) => void
   untrackPane: (id: string) => void
   markPaneExited: (id: string) => void
   isPaneExited: (id: string) => boolean
+  replaceActivePaneId: (oldCoreId: string, newCoreId: string) => void
+  getActivePaneIds: () => string[]
+  setReconnectHandler: (handler: () => void) => void
+  emitData: (id: string, data: string) => void
+  emitExit: (ev: { id: string; code: number; reason?: 'core-restart' }) => void
   emitSpawned: (id: string) => void
   onData: PtyStreamEventsApi['onData']
   onReplay: PtyStreamEventsApi['onReplay']
@@ -33,7 +43,7 @@ export interface PtyStreamManager {
   onSpawned: PtyStreamEventsApi['onSpawned']
 }
 
-export function createPtyStreamManager(): PtyStreamManager {
+export function createPtyStreamManager(hooks?: PtyStreamHooks): PtyStreamManager {
   const decoders = new Map<string, TextDecoder>()
   const seqByPane = new Map<string, number>()
   const activePanes = new Set<string>()
@@ -45,8 +55,13 @@ export function createPtyStreamManager(): PtyStreamManager {
   let unsubDataCore: (() => void) | null = null
   let unsubExitCore: (() => void) | null = null
   let reconnectBound = false
+  let customReconnectHandler: (() => void) | null = null
 
   function reattachActivePanes(): void {
+    if (customReconnectHandler) {
+      customReconnectHandler()
+      return
+    }
     for (const id of activePanes) {
       void coreCall('pane.attach', { id: Number(id) }).catch(() => {
         activePanes.delete(id)
@@ -61,6 +76,11 @@ export function createPtyStreamManager(): PtyStreamManager {
     onCoreEvent('core_disconnected', () => {})
   }
 
+  function setReconnectHandler(handler: () => void): void {
+    customReconnectHandler = handler
+    ensureReconnectHook()
+  }
+
   function trackActivePane(id: string): void {
     exitedPanes.delete(id)
     activePanes.add(id)
@@ -73,6 +93,19 @@ export function createPtyStreamManager(): PtyStreamManager {
     seqByPane.delete(id)
   }
 
+  function replaceActivePaneId(oldCoreId: string, newCoreId: string): void {
+    activePanes.delete(oldCoreId)
+    exitedPanes.delete(newCoreId)
+    activePanes.add(newCoreId)
+    const rendererId = hooks?.resolveRendererId ? hooks.resolveRendererId(newCoreId) : newCoreId
+    decoders.delete(rendererId)
+    exitedPanes.delete(rendererId)
+  }
+
+  function getActivePaneIds(): string[] {
+    return [...activePanes]
+  }
+
   function markPaneExited(id: string): void {
     exitedPanes.add(id)
     untrackPane(id)
@@ -80,6 +113,20 @@ export function createPtyStreamManager(): PtyStreamManager {
 
   function isPaneExited(id: string): boolean {
     return exitedPanes.has(id)
+  }
+
+  function emitData(id: string, data: string): void {
+    const seq = (seqByPane.get(id) ?? 0) + 1
+    seqByPane.set(id, seq)
+    for (const cb of dataListeners) {
+      cb({ id, data, seq })
+    }
+  }
+
+  function emitExit(ev: { id: string; code: number; reason?: 'core-restart' }): void {
+    for (const cb of exitListeners) {
+      cb(ev)
+    }
   }
 
   function emitSpawned(id: string): void {
@@ -90,28 +137,28 @@ export function createPtyStreamManager(): PtyStreamManager {
 
   function handlePaneOutput(ev: { id?: number | string; data?: string }): void {
     if (ev.id === undefined || ev.id === null) return
-    const id = String(ev.id)
+    const coreId = String(ev.id)
+    const id = hooks?.resolveRendererId ? hooks.resolveRendererId(coreId) : coreId
     let decoder = decoders.get(id)
     if (!decoder) {
       decoder = new TextDecoder('utf-8')
       decoders.set(id, decoder)
     }
     const data = decoder.decode(decodeBase64Bytes(ev.data ?? ''), { stream: true })
-    const seq = (seqByPane.get(id) ?? 0) + 1
-    seqByPane.set(id, seq)
-    for (const cb of dataListeners) {
-      cb({ id, data, seq })
-    }
+    emitData(id, data)
   }
 
   function handlePaneExited(ev: { id?: number | string; code?: number | null }): void {
     if (ev.id === undefined || ev.id === null) return
-    const id = String(ev.id)
-    markPaneExited(id)
-    const code = typeof ev.code === 'number' ? ev.code : 0
-    for (const cb of exitListeners) {
-      cb({ id, code })
+    const coreId = String(ev.id)
+    const id = hooks?.resolveRendererId ? hooks.resolveRendererId(coreId) : coreId
+    markPaneExited(coreId)
+    if (id !== coreId) {
+      markPaneExited(id)
     }
+    hooks?.onCorePaneExited?.(coreId, id)
+    const code = typeof ev.code === 'number' ? ev.code : 0
+    emitExit({ id, code })
   }
 
   function onData(cb: DataCallback): () => void {
@@ -171,6 +218,11 @@ export function createPtyStreamManager(): PtyStreamManager {
     untrackPane,
     markPaneExited,
     isPaneExited,
+    replaceActivePaneId,
+    getActivePaneIds,
+    setReconnectHandler,
+    emitData,
+    emitExit,
     emitSpawned,
     onData,
     onReplay,
