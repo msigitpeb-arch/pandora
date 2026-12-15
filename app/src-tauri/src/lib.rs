@@ -6,14 +6,21 @@
 mod commands;
 mod core_launch;
 mod ipc;
+mod recovery;
 
 use ipc::CoreBridge;
+use tauri::{Manager, RunEvent, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
+    let built = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(CoreBridge::default())
+        .on_window_event(|window, event| {
+            if matches!(event, WindowEvent::Destroyed) && window.label() == "main" {
+                window.app_handle().state::<CoreBridge>().shutdown();
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             commands::core_connect,
             commands::core_call,
@@ -21,8 +28,17 @@ pub fn run() {
             commands::open_external_url,
             commands::open_path
         ])
-        .run(tauri::generate_context!());
-    if let Err(err) = app {
-        eprintln!("pandora-app error: {err}");
-    }
+        .build(tauri::generate_context!());
+    let app = match built {
+        Ok(app) => app,
+        Err(err) => {
+            eprintln!("pandora-app error: {err}");
+            return;
+        }
+    };
+    app.run(|app_handle, event| {
+        if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit) {
+            app_handle.state::<CoreBridge>().shutdown();
+        }
+    });
 }

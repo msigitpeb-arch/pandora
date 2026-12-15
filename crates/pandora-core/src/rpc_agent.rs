@@ -10,7 +10,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
 use crate::agents::detect::{unverified_reason, Detection};
-use crate::agents::{build_args, detect, AgentSpec, ChatMode, LaunchOptions, Registry};
+use crate::agents::{build_args, detect, AgentSpec, ChatMode, LaunchOptions, Registry, Resume};
 use crate::chat::ChatService;
 use crate::pty::{PtyManager, SpawnSpec};
 use crate::rpc_pane::resolve_spawn_cwd;
@@ -29,6 +29,7 @@ struct StartParams {
     model: Option<String>,
     effort: Option<String>,
     bypass: Option<bool>,
+    resume: Option<String>,
     cols: Option<u16>,
     rows: Option<u16>,
 }
@@ -237,6 +238,7 @@ async fn handle_start(
         Ok(c) => c,
         Err(resp) => return resp,
     };
+    let resumed = params.opts.resume.is_some();
     let cfg = AgentStartConfig {
         agent: params.agent,
         cwd,
@@ -246,7 +248,7 @@ async fn handle_start(
         env_overrides: BTreeMap::new(),
     };
     match start_agent_pane(registry, pty, status, chat, cfg).await {
-        Ok(pane_id) => Response::ok(req.id, json!({ "pane_id": pane_id })),
+        Ok(pane_id) => Response::ok(req.id, json!({ "pane_id": pane_id, "resumed": resumed })),
         Err(err) => map_core_error(req.id, err),
     }
 }
@@ -302,6 +304,7 @@ fn parse_start_params(store: &Store, req: &Request) -> Result<ParsedStartParams,
             "cols and rows must be > 0",
         ));
     }
+    let resume = parse_resume_param(params.resume.as_deref(), req.id)?;
     let bypass = params
         .bypass
         .unwrap_or_else(|| resolve_agent_bypass(store, &params.agent));
@@ -313,11 +316,23 @@ fn parse_start_params(store: &Store, req: &Request) -> Result<ParsedStartParams,
             model: params.model,
             effort: params.effort,
             bypass,
-            resume: None,
+            resume,
         },
         cols,
         rows,
     })
+}
+
+fn parse_resume_param(raw: Option<&str>, req_id: u64) -> Result<Option<Resume>, Response> {
+    match raw {
+        None => Ok(None),
+        Some("last") => Ok(Some(Resume::Last)),
+        Some(other) => Err(err_resp(
+            req_id,
+            ErrorCode::InvalidMessage,
+            format!("invalid params: unsupported resume '{other}'; expected 'last'"),
+        )),
+    }
 }
 
 fn resolve_agent_cwd(

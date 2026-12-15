@@ -1,21 +1,28 @@
 use std::collections::HashMap;
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use pandora_proto::{
     default_endpoint, Connection, Event, Message, ReadHalf, Request, Response, WriteHalf,
 };
 use serde_json::{json, Value};
-use tokio::sync::{oneshot, Mutex};
+use tokio::sync::{oneshot, watch, Mutex};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
 use crate::core_launch;
+use crate::recovery::{
+    sleep_or_shutdown, Backoff, RecoveryController, DEFAULT_INITIAL_BACKOFF, DEFAULT_MAX_BACKOFF,
+};
 
 const RPC_TIMEOUT: Duration = Duration::from_secs(15);
 
 pub type EventSink = Arc<dyn Fn(Event) + Send + Sync>;
+pub(crate) type ConnectFuture = Pin<Box<dyn Future<Output = Result<Connection, String>> + Send>>;
+pub(crate) type ConnectFn = Arc<dyn Fn(String) -> ConnectFuture + Send + Sync>;
 
 struct ActiveConn {
     writer: Arc<Mutex<WriteHalf>>,
@@ -23,11 +30,20 @@ struct ActiveConn {
     reader_task: JoinHandle<()>,
 }
 
-pub struct CoreBridge {
+struct BridgeInner {
     endpoint_override: Option<String>,
     connect_lock: Mutex<()>,
     active: Arc<Mutex<Option<ActiveConn>>>,
     next_id: AtomicU64,
+    recovery: Arc<RecoveryController>,
+    backoff_initial: Duration,
+    backoff_max: Duration,
+    connector: ConnectFn,
+    waiter: ConnectFn,
+}
+
+pub struct CoreBridge {
+    inner: Arc<BridgeInner>,
 }
 
 impl Default for CoreBridge {
@@ -36,66 +52,101 @@ impl Default for CoreBridge {
     }
 }
 
+impl Drop for CoreBridge {
+    fn drop(&mut self) {
+        self.inner.recovery.shutdown();
+    }
+}
+
 impl CoreBridge {
     pub fn new(endpoint_override: Option<String>) -> Self {
-        Self {
+        let connector: ConnectFn =
+            Arc::new(|ep| Box::pin(async move { core_launch::connect_or_start(&ep).await }));
+        let waiter: ConnectFn =
+            Arc::new(|ep| Box::pin(async move { core_launch::wait_for_core(&ep).await }));
+        Self::build(
             endpoint_override,
-            connect_lock: Mutex::new(()),
-            active: Arc::new(Mutex::new(None)),
-            next_id: AtomicU64::new(1),
+            DEFAULT_INITIAL_BACKOFF,
+            DEFAULT_MAX_BACKOFF,
+            connector,
+            waiter,
+        )
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_connectors(
+        endpoint_override: Option<String>,
+        backoff_initial: Duration,
+        backoff_max: Duration,
+        connector: ConnectFn,
+        waiter: ConnectFn,
+    ) -> Self {
+        Self::build(
+            endpoint_override,
+            backoff_initial,
+            backoff_max,
+            connector,
+            waiter,
+        )
+    }
+
+    fn build(
+        endpoint_override: Option<String>,
+        backoff_initial: Duration,
+        backoff_max: Duration,
+        connector: ConnectFn,
+        waiter: ConnectFn,
+    ) -> Self {
+        Self {
+            inner: Arc::new(BridgeInner {
+                endpoint_override,
+                connect_lock: Mutex::new(()),
+                active: Arc::new(Mutex::new(None)),
+                next_id: AtomicU64::new(1),
+                recovery: Arc::new(RecoveryController::new()),
+                backoff_initial,
+                backoff_max,
+                connector,
+                waiter,
+            }),
         }
     }
 
-    fn resolve_endpoint(&self) -> Result<String, String> {
-        match &self.endpoint_override {
-            Some(ep) => Ok(ep.clone()),
-            None => default_endpoint().map_err(|e| e.to_string()),
-        }
+    pub fn shutdown(&self) {
+        self.inner.recovery.shutdown();
     }
 
     pub async fn ensure_connected(&self, sink: EventSink) -> Result<(), String> {
-        if self.active.lock().await.is_some() {
+        if self.inner.recovery.is_shutting_down() {
+            return Err("aplikasi sedang ditutup".into());
+        }
+        if self.inner.active.lock().await.is_some() {
             return Ok(());
         }
-        let _guard = self.connect_lock.lock().await;
-        if self.active.lock().await.is_some() {
+        let _guard = self.inner.connect_lock.lock().await;
+        if self.inner.recovery.is_shutting_down() {
+            return Err("aplikasi sedang ditutup".into());
+        }
+        if self.inner.active.lock().await.is_some() {
             return Ok(());
         }
-        let endpoint = self.resolve_endpoint()?;
-        let conn = core_launch::connect_or_start(&endpoint).await?;
-        self.install_connection(conn, sink).await?;
-        self.send_subscribe().await
+        let endpoint = self.inner.resolve_endpoint()?;
+        let conn = (self.inner.connector)(endpoint).await?;
+        self.inner.install_and_subscribe(conn, sink).await
     }
 
     pub async fn reconnect(&self, sink: EventSink) -> Result<(), String> {
-        let _guard = self.connect_lock.lock().await;
-        self.disconnect_locked().await;
-        let endpoint = self.resolve_endpoint()?;
-        let conn = core_launch::wait_for_core(&endpoint).await?;
-        self.install_connection(conn, sink).await?;
-        self.send_subscribe().await
-    }
-
-    async fn install_connection(&self, conn: Connection, sink: EventSink) -> Result<(), String> {
-        let (reader, writer) = conn.split();
-        let writer = Arc::new(Mutex::new(writer));
-        let pending = Arc::new(Mutex::new(HashMap::new()));
-        let active_ref = Arc::clone(&self.active);
-        let pending_ref = Arc::clone(&pending);
-        let reader_task = tokio::spawn(async move {
-            run_reader(reader, pending_ref, sink, active_ref).await;
-        });
-        *self.active.lock().await = Some(ActiveConn {
-            writer,
-            pending,
-            reader_task,
-        });
-        Ok(())
-    }
-
-    async fn send_subscribe(&self) -> Result<(), String> {
-        let _ = self.raw_call("subscribe", json!({ "topics": [] })).await?;
-        Ok(())
+        if self.inner.recovery.is_shutting_down() {
+            return Err("aplikasi sedang ditutup".into());
+        }
+        let _guard = self.inner.connect_lock.lock().await;
+        if self.inner.recovery.is_shutting_down() {
+            return Err("aplikasi sedang ditutup".into());
+        }
+        self.inner.disconnect_locked().await;
+        let endpoint = self.inner.resolve_endpoint()?;
+        let conn = (self.inner.waiter)(endpoint).await?;
+        self.inner.install_and_subscribe(conn, sink).await
     }
 
     pub async fn call(
@@ -105,19 +156,82 @@ impl CoreBridge {
         sink: EventSink,
     ) -> Result<Value, String> {
         self.ensure_connected(sink).await?;
-        self.raw_call(method, params).await
+        self.inner.raw_call(method, params).await
     }
 
     pub async fn disconnect(&self) {
-        let _guard = self.connect_lock.lock().await;
-        self.disconnect_locked().await;
+        let _guard = self.inner.connect_lock.lock().await;
+        self.inner.disconnect_locked().await;
+    }
+}
+
+impl BridgeInner {
+    fn resolve_endpoint(&self) -> Result<String, String> {
+        match &self.endpoint_override {
+            Some(ep) => Ok(ep.clone()),
+            None => default_endpoint().map_err(|e| e.to_string()),
+        }
+    }
+
+    async fn install_and_subscribe(
+        self: &Arc<Self>,
+        conn: Connection,
+        sink: EventSink,
+    ) -> Result<(), String> {
+        self.install_connection(conn, Arc::clone(&sink)).await?;
+        if let Err(err) = self.send_subscribe(&sink).await {
+            self.clear_active_connection().await;
+            return Err(err);
+        }
+        Ok(())
+    }
+
+    async fn install_connection(
+        self: &Arc<Self>,
+        conn: Connection,
+        sink: EventSink,
+    ) -> Result<(), String> {
+        let (reader, writer) = conn.split();
+        let writer = Arc::new(Mutex::new(writer));
+        let pending = Arc::new(Mutex::new(HashMap::new()));
+        let inner_ref = Arc::downgrade(self);
+        let pending_ref = Arc::clone(&pending);
+        let reader_task = tokio::spawn(async move {
+            run_reader(reader, pending_ref, sink, inner_ref).await;
+        });
+        *self.active.lock().await = Some(ActiveConn {
+            writer,
+            pending,
+            reader_task,
+        });
+        Ok(())
+    }
+
+    async fn send_subscribe(&self, sink: &EventSink) -> Result<(), String> {
+        let res = self.raw_call("subscribe", json!({ "topics": [] })).await?;
+        if let Some(last_start) = res.get("last_core_start").filter(|v| !v.is_null()) {
+            sink(Event::new("core_started", last_start.clone()));
+        }
+        Ok(())
     }
 
     async fn disconnect_locked(&self) {
+        self.recovery.cancel();
+        self.clear_active_connection().await;
+    }
+
+    async fn clear_active_connection(&self) {
         if let Some(conn) = self.active.lock().await.take() {
             conn.reader_task.abort();
             conn.pending.lock().await.clear();
         }
+    }
+
+    fn spawn_recovery(self: &Arc<Self>, sink: EventSink) {
+        let inner = Arc::clone(self);
+        self.recovery.try_spawn(move |mut shutdown_rx| async move {
+            run_recovery(inner, sink, &mut shutdown_rx).await;
+        });
     }
 
     async fn raw_call(&self, method: &str, params: Value) -> Result<Value, String> {
@@ -151,11 +265,68 @@ impl CoreBridge {
     }
 }
 
+enum RecoveryAttempt {
+    Connected,
+    Retry,
+    Cancelled,
+}
+
+async fn run_recovery(
+    inner: Arc<BridgeInner>,
+    sink: EventSink,
+    shutdown_rx: &mut watch::Receiver<bool>,
+) {
+    let mut backoff = Backoff::new(inner.backoff_initial, inner.backoff_max);
+    loop {
+        let delay = backoff.next_delay();
+        if !sleep_or_shutdown(delay, shutdown_rx).await {
+            break;
+        }
+        match try_recover_once(&inner, &sink, shutdown_rx).await {
+            RecoveryAttempt::Connected | RecoveryAttempt::Cancelled => break,
+            RecoveryAttempt::Retry => continue,
+        }
+    }
+}
+
+async fn try_recover_once(
+    inner: &Arc<BridgeInner>,
+    sink: &EventSink,
+    shutdown_rx: &mut watch::Receiver<bool>,
+) -> RecoveryAttempt {
+    let _guard = inner.connect_lock.lock().await;
+    if inner.recovery.is_shutting_down() || *shutdown_rx.borrow() {
+        return RecoveryAttempt::Cancelled;
+    }
+    if inner.active.lock().await.is_some() {
+        return RecoveryAttempt::Connected;
+    }
+    let Ok(endpoint) = inner.resolve_endpoint() else {
+        return RecoveryAttempt::Retry;
+    };
+    let conn = tokio::select! {
+        res = (inner.connector)(endpoint) => match res {
+            Ok(c) => c,
+            Err(_) => return RecoveryAttempt::Retry,
+        },
+        _ = shutdown_rx.changed() => return RecoveryAttempt::Cancelled,
+    };
+    if inner
+        .install_and_subscribe(conn, Arc::clone(sink))
+        .await
+        .is_ok()
+    {
+        RecoveryAttempt::Connected
+    } else {
+        RecoveryAttempt::Retry
+    }
+}
+
 async fn run_reader(
     mut reader: ReadHalf,
     pending: Arc<Mutex<HashMap<u64, oneshot::Sender<Response>>>>,
     sink: EventSink,
-    active: Arc<Mutex<Option<ActiveConn>>>,
+    inner: Weak<BridgeInner>,
 ) {
     loop {
         match reader.recv().await {
@@ -170,78 +341,25 @@ async fn run_reader(
         }
     }
     pending.lock().await.clear();
-    let _ = active.lock().await.take();
+    let Some(inner) = inner.upgrade() else {
+        return;
+    };
+    let mut guard = inner.active.lock().await;
+    if !guard
+        .as_ref()
+        .is_some_and(|c| Arc::ptr_eq(&c.pending, &pending))
+    {
+        return;
+    }
+    let _ = guard.take();
+    drop(guard);
+    if inner.recovery.is_shutting_down() {
+        return;
+    }
     sink(Event::new("core_disconnected", json!({})));
+    inner.spawn_recovery(sink);
 }
 
 #[cfg(test)]
-mod tests {
-    use pandora_proto::{listen, Message, Response};
-    use tokio::sync::mpsc;
-
-    use super::*;
-
-    fn test_endpoint(suffix: &str) -> String {
-        if cfg!(windows) {
-            format!("pandora-app-test-{}-{suffix}", std::process::id())
-        } else {
-            std::env::temp_dir()
-                .join(format!(
-                    "pandora-app-test-{}-{suffix}.sock",
-                    std::process::id()
-                ))
-                .to_string_lossy()
-                .into_owned()
-        }
-    }
-
-    #[tokio::test]
-    async fn bridge_calls_rpc_and_forwards_events() {
-        let ep = test_endpoint("rpc");
-        let listener = listen(&ep).await.unwrap();
-        let server = tokio::spawn(async move {
-            let mut conn = listener.accept().await.unwrap();
-            let sub = match conn.recv().await.unwrap().unwrap() {
-                Message::Request(r) => r,
-                _ => panic!("expected subscribe"),
-            };
-            assert_eq!(sub.method, "subscribe");
-            conn.send(&Message::Response(Response::ok(
-                sub.id,
-                json!({ "ok": true }),
-            )))
-            .await
-            .unwrap();
-
-            let ping = match conn.recv().await.unwrap().unwrap() {
-                Message::Request(r) => r,
-                _ => panic!("expected ping"),
-            };
-            assert_eq!(ping.method, "ping");
-            conn.send(&Message::Event(Event::new(
-                "status_changed",
-                json!({ "pane_id": 1, "state": "idle" }),
-            )))
-            .await
-            .unwrap();
-            conn.send(&Message::Response(Response::ok(
-                ping.id,
-                json!({ "pong": true }),
-            )))
-            .await
-            .unwrap();
-        });
-
-        let bridge = CoreBridge::new(Some(ep));
-        let (tx, mut rx) = mpsc::unbounded_channel();
-        let sink: EventSink = Arc::new(move |ev| {
-            let _ = tx.send(ev);
-        });
-        let res = bridge.call("ping", json!({}), sink).await.unwrap();
-        assert_eq!(res, json!({ "pong": true }));
-        let ev = rx.recv().await.unwrap();
-        assert_eq!(ev.topic, "status_changed");
-        bridge.disconnect().await;
-        server.await.unwrap();
-    }
-}
+#[path = "ipc_tests.rs"]
+mod tests;
