@@ -28,6 +28,7 @@ pub mod paths;
 pub mod project;
 pub mod pty;
 pub mod rpc_agent;
+mod rpc_agent_settings;
 pub mod rpc_attach;
 pub mod rpc_chat;
 pub mod rpc_events;

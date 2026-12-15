@@ -1,4 +1,9 @@
 import type { PreloadApi } from '../../../../preload/api-types'
+import { detectHostPlatform } from '../host-platform'
+import {
+  dispatchAgentRuntimeCall,
+  type RuntimeAgentDeps
+} from './runtime-agent-launch-settings'
 import type { AgentPaneLaunchRequest } from '../../../../shared/agent-launch/contracts/agent-pane-launch-request'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
@@ -16,14 +21,6 @@ import {
   clearPaneWindowTabState,
   registerPendingWindowTabStart
 } from './pty-window-tab-registry'
-
-function detectHostPlatform(): NodeJS.Platform {
-  if (typeof navigator === 'undefined') return 'win32'
-  const raw = `${navigator.platform} ${navigator.userAgent}`.toLowerCase()
-  if (raw.includes('mac') || raw.includes('darwin')) return 'darwin'
-  if (raw.includes('linux')) return 'linux'
-  return 'win32'
-}
 
 function createUnavailableRuntimeStatus(): RuntimeStatus {
   return {
@@ -181,7 +178,10 @@ function handleLayoutApply(params: unknown): RuntimeRpcResponse<unknown> {
   }
 }
 
-function handleRuntimeCall(args: { method: string; params?: unknown }): RuntimeRpcResponse<unknown> {
+async function handleRuntimeCall(
+  args: { method: string; params?: unknown },
+  deps: RuntimeAgentDeps
+): Promise<RuntimeRpcResponse<unknown>> {
   if (args.method === 'session.tabs.list') {
     return handleSessionTabsList(args.params)
   }
@@ -200,6 +200,10 @@ function handleRuntimeCall(args: { method: string; params?: unknown }): RuntimeR
   if (args.method === 'layout.apply') {
     return handleLayoutApply(args.params)
   }
+  const agentResult = await dispatchAgentRuntimeCall(args.method, args.params, deps)
+  if (agentResult) {
+    return agentResult
+  }
   return {
     id: 'tauri-unavailable',
     ok: false,
@@ -207,12 +211,25 @@ function handleRuntimeCall(args: { method: string; params?: unknown }): RuntimeR
   }
 }
 
-export function createTauriRuntimeApi(): PreloadApi['runtime'] {
+export interface CreateTauriRuntimeApiOptions {
+  settings?: Pick<PreloadApi['settings'], 'get' | 'set'>
+}
+
+export function createTauriRuntimeApi(
+  options: CreateTauriRuntimeApiOptions = {}
+): PreloadApi['runtime'] {
+  const deps: RuntimeAgentDeps = {
+    settings: options.settings,
+    detectHostPlatform,
+    okRpc,
+    isRecord,
+    readNonEmptyString
+  }
   return {
     syncAgentStatus: async () => ({ accepted: false, reason: 'superseded' }),
     syncWindowGraph: async () => createUnavailableRuntimeStatus(),
     getStatus: async () => createUnavailableRuntimeStatus(),
-    call: async (args) => handleRuntimeCall(args),
+    call: async (args) => handleRuntimeCall(args, deps),
     subscribe: async (args, callback) => {
       if (args.method === 'layout.subscribe') {
         queueMicrotask(() => {

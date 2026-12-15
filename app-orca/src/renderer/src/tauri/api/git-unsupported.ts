@@ -1,4 +1,5 @@
 import type { PreloadApi } from '../../../../preload/api-types'
+import { discoverTauriCommitMessageModels } from './git-commit-message-models'
 
 type GitUnsupportedKeys =
   | 'setStatusUpstreamRefWatch'
@@ -72,10 +73,7 @@ export function createGitUnsupportedApi(): GitUnsupportedApi {
       originalIsBinary: true,
       modifiedIsBinary: true
     }),
-    discoverCommitMessageModels: async () => ({
-      success: false,
-      error: 'Model pesan commit AI belum tersedia di mode Tauri'
-    }),
+    discoverCommitMessageModels: (request) => discoverTauriCommitMessageModels(request),
     remoteFileUrl: async () => null,
     remoteCommitUrl: async () => null,
     blame: async () => ({ kind: 'unavailable' }),

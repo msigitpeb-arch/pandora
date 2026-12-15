@@ -13,6 +13,39 @@ pub struct LaunchOptions {
     pub effort: Option<String>,
     pub bypass: bool,
     pub resume: Option<Resume>,
+    pub extra_args: Vec<String>,
+}
+
+pub fn strip_bypass_args(spec: &AgentSpec, extra_args: &[String]) -> Vec<String> {
+    let Some(bypass) = &spec.bypass else {
+        return extra_args.to_vec();
+    };
+    let bypass_args = &bypass.args;
+    if bypass_args.is_empty() {
+        return extra_args.to_vec();
+    }
+    let eq_two = (bypass_args.len() == 2).then(|| format!("{}={}", bypass_args[0], bypass_args[1]));
+    let eq_one_prefix = (bypass_args.len() == 1).then(|| format!("{}=", bypass_args[0]));
+    let mut out = Vec::with_capacity(extra_args.len());
+    let mut i = 0;
+    while let Some(arg) = extra_args.get(i) {
+        if extra_args
+            .get(i..)
+            .is_some_and(|rest| rest.starts_with(bypass_args))
+        {
+            i += bypass_args.len();
+            continue;
+        }
+        if eq_two.as_deref() == Some(arg.as_str())
+            || eq_one_prefix.as_deref().is_some_and(|p| arg.starts_with(p))
+        {
+            i += 1;
+            continue;
+        }
+        out.push(arg.clone());
+        i += 1;
+    }
+    out
 }
 
 pub fn build_args(spec: &AgentSpec, opts: &LaunchOptions) -> Result<Vec<String>, CoreError> {
@@ -32,6 +65,7 @@ pub fn build_args(spec: &AgentSpec, opts: &LaunchOptions) -> Result<Vec<String>,
         })?;
         args.extend(bypass.args.iter().cloned());
     }
+    args.extend(strip_bypass_args(spec, &opts.extra_args));
     Ok(args)
 }
 
@@ -157,7 +191,7 @@ mod tests {
                 model: Some("opus".into()),
                 effort: Some("high".into()),
                 bypass: true,
-                resume: None,
+                ..Default::default()
             },
         )
         .unwrap();
@@ -243,6 +277,7 @@ mod tests {
                 effort: Some("high".into()),
                 bypass: true,
                 resume: Some(Resume::Last),
+                ..Default::default()
             },
         )
         .unwrap();
@@ -293,5 +328,57 @@ version_pattern = ".*"
         )
         .unwrap_err();
         assert!(empty_err.to_string().contains("resume_unsupported"));
+    }
+
+    #[test]
+    fn extra_args_preserve_custom_flags_and_strip_bypass_flags() {
+        let reg = Registry::builtin().unwrap();
+
+        let claude = reg.get("claude").unwrap();
+        let claude_args = build_args(
+            claude,
+            &LaunchOptions {
+                bypass: false,
+                extra_args: vec![
+                    "--verbose".into(),
+                    "--dangerously-skip-permissions".into(),
+                    "--dangerously-skip-permissions=true".into(),
+                    "--max-turns".into(),
+                    "5".into(),
+                ],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(claude_args, vec!["--verbose", "--max-turns", "5"]);
+
+        let gemini = reg.get("gemini").unwrap();
+        let gemini_args = build_args(
+            gemini,
+            &LaunchOptions {
+                bypass: false,
+                extra_args: vec![
+                    "--approval-mode".into(),
+                    "yolo".into(),
+                    "--approval-mode=yolo".into(),
+                    "--approval-mode".into(),
+                    "default".into(),
+                ],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(gemini_args, vec!["--approval-mode", "default"]);
+
+        let gemini_bypass = build_args(
+            gemini,
+            &LaunchOptions {
+                bypass: true,
+                extra_args: vec!["--approval-mode".into(), "yolo".into(), "--debug".into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(gemini_bypass, vec!["--approval-mode", "yolo", "--debug"]);
     }
 }

@@ -64,7 +64,7 @@ impl StartOrchOptions {
             model: self.model,
             effort: self.effort,
             bypass: self.bypass.unwrap_or(default_bypass),
-            resume: None,
+            ..Default::default()
         };
         (cols, rows, launch)
     }

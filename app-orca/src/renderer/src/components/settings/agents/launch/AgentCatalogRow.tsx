@@ -38,6 +38,7 @@ import { useAgentCatalogRowExpansion } from './agent-catalog-row-expansion'
 import { AgentOpensAsControl } from '../../../agent/launch-settings/AgentChatChoiceControls'
 import { AgentRowDetailsToggle } from './AgentRowDetailsToggle'
 import { acpChatCommandIgnoringTerminal } from '../../../../../../shared/agent-launch/catalog/acp-chat-command-display'
+import { isTauriRuntime } from '../../../../tauri/core/core-client'
 
 const OPENS_AS_PLACEHOLDER: AgentOpensAs = { value: 'chat', cliMissing: false, onChange: () => {} }
 
@@ -127,6 +128,14 @@ export function AgentCatalogRow({
         { agent: label, command: chatCommand }
       )
     : undefined
+  const commandOverrideNote =
+    chatCommandNote ??
+    (isTauriRuntime()
+      ? t(
+          'settings.agents.commandOverrideUnsupported',
+          'Saved in settings, but command overrides are not yet applied on launch.'
+        )
+      : undefined)
   return (
     <div
       ref={rowRef}
@@ -318,7 +327,7 @@ export function AgentCatalogRow({
                 defaultCmd={defaultCmd}
                 cmdOverride={cmdOverride}
                 onSaveOverride={onSaveOverride}
-                note={chatCommandNote}
+                note={commandOverrideNote}
               />
               <p className="mt-2 text-2xs text-muted-foreground">
                 {t(
@@ -337,7 +346,7 @@ export function AgentCatalogRow({
                 cmdOverride={cmdOverride}
                 onSaveOverride={onSaveOverride}
                 disabled={chatCommand !== undefined}
-                note={chatCommandNote}
+                note={commandOverrideNote}
               />
               <div className="mt-2">
                 {launchChoiceEditor?.(permissionRef) ?? (

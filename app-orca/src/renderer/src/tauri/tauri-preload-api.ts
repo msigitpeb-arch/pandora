@@ -32,6 +32,8 @@ export { createSafeDefaultSettings }
 export function createTauriPreloadApi(): Partial<PreloadApi> {
   const safeSettings = createSafeDefaultSettings()
   const webPlatform = createWebPlatformApi()
+  const settingsState = createTauriSettingsStateApi(safeSettings)
+
   return {
     ...webPlatform,
     platform: {
@@ -46,10 +48,10 @@ export function createTauriPreloadApi(): Partial<PreloadApi> {
     ...createTauriBootStubsApi(),
     ...createTauriAppCoreApi(),
     ...createTauriCloudUnsupportedApi(),
-    ...createTauriSettingsStateApi(safeSettings),
+    ...settingsState,
     ...createTauriIntegrationsApi(),
     ...createTauriHostedIntegrationsApi(),
-    runtime: createTauriRuntimeApi(),
+    runtime: createTauriRuntimeApi({ settings: settingsState.settings }),
     runtimeEnvironments: createTauriRuntimeEnvironmentsApi(),
     ...createTauriBrowserMobileApi(),
     rateLimits: createTauriRateLimitsApi(),
