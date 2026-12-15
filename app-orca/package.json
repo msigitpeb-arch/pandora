@@ -137,6 +137,7 @@
     "typecheck:tauri": "tsc --noEmit -p config/tsconfig.tauri.json",
     "check:tauri-boot": "node config/scripts/tauri-boot-check.mjs",
     "check:tauri-live": "node config/scripts/tauri-live-flow.mjs",
+    "perf:soak": "node config/scripts/tauri-boot/perf-soak.mjs",
     "dev:fixtures": "vite --config config/vite.fixtures.config.ts",
     "fixtures:shot": "node config/scripts/component-fixtures/fixtures-shot.mjs",
     "build:wsl-guest": "pnpm run build:packages && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON config/scripts/remote-host-build/wsl-guest/build-wsl-guest.mjs",

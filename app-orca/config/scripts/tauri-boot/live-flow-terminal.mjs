@@ -152,9 +152,7 @@ async function clickAgentOptionInMenu(page, label, timeoutMs) {
   await candidate().click()
 }
 
-export async function runLiveTerminalStep(page, { worktreeName, timeoutMs, dismissDialogs }) {
-  await dismissDialogs(page)
-  await selectSidebarWorktree(page, worktreeName, timeoutMs, 2_000)
+export async function openPowerShellTab(page, timeoutMs, predicate = () => true) {
   const before = await coreCallInPage(page, 'pane.list', {})
   const beforeIds = new Set(Array.isArray(before) ? before.map((p) => p.id) : [])
 
@@ -164,7 +162,13 @@ export async function runLiveTerminalStep(page, { worktreeName, timeoutMs, dismi
   await psBtn.waitFor({ state: 'visible', timeout: timeoutMs })
   await psBtn.click()
 
-  const newPane = await waitForNewPane(page, beforeIds, () => true, timeoutMs)
+  return waitForNewPane(page, beforeIds, predicate, timeoutMs)
+}
+
+export async function runLiveTerminalStep(page, { worktreeName, timeoutMs, dismissDialogs }) {
+  await dismissDialogs(page)
+  await selectSidebarWorktree(page, worktreeName, timeoutMs, 2_000)
+  const newPane = await openPowerShellTab(page, timeoutMs)
   const textarea = page.locator('.xterm-helper-textarea').last()
   await textarea.waitFor({ state: 'attached', timeout: timeoutMs })
   await textarea.focus()
