@@ -123,6 +123,20 @@ async function verifyExplorerAndEditor(page, filePath, timeoutMs) {
   return recovery
 }
 
+async function hoverAndClickStage(row, timeoutMs) {
+  await row.hover()
+  const stageBtn = row.locator('button[aria-label="Stage"]').first()
+  const waitMs = Math.min(timeoutMs, 5_000)
+  const visible = await stageBtn
+    .waitFor({ state: 'visible', timeout: waitMs })
+    .then(() => true)
+    .catch(() => false)
+  if (!visible) {
+    throw new Error('Stage button not visible after hovering hello.txt row')
+  }
+  await stageBtn.click({ timeout: waitMs })
+}
+
 async function verifySourceControlStageAndCommit(page, worktreePath, timeoutMs) {
   await openRightSidebarTab(page, 'source-control', timeoutMs)
   const untrackedRow = page
@@ -133,8 +147,7 @@ async function verifySourceControlStageAndCommit(page, worktreePath, timeoutMs) 
   if (area !== 'untracked') {
     throw new Error(`Expected hello.txt area="untracked", got "${area}"`)
   }
-  await untrackedRow.hover()
-  await untrackedRow.locator('button[aria-label="Stage"]').first().click()
+  await hoverAndClickStage(untrackedRow, timeoutMs)
   const stagedRow = page
     .locator(
       '[data-testid="source-control-entry"][data-source-control-path="hello.txt"][data-source-control-area="staged"]'
