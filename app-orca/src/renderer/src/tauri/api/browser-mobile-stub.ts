@@ -1,0 +1,95 @@
+import type { PreloadApi } from '../../../../preload/api-types'
+import { noopUnsubscribe } from '../../web/preload-api/web-storage'
+
+export function createTauriBrowserMobileApi(): Pick<
+  PreloadApi,
+  'browser' | 'browserPasswords' | 'mobile'
+> {
+  return {
+    browser: {
+      listPasskeyRequests: () => Promise.resolve([]),
+      listSignInImportOffers: () => Promise.resolve([]),
+      sessionListProfiles: () => Promise.resolve([]),
+      onSessionProfilesChanged: () => noopUnsubscribe,
+      identityGet: () => Promise.resolve(null),
+      sessionDetectBrowsers: () => Promise.resolve([]),
+      sitePermissionsList: () => Promise.resolve([]),
+      extensionsList: () => Promise.resolve({ ok: true as const, active: false, extensions: [] }),
+      onExtensionsChanged: () => noopUnsubscribe,
+      onGuestLoadFailed: () => noopUnsubscribe,
+      onCertificateFailureChanged: () => noopUnsubscribe,
+      onNavigationUpdate: () => noopUnsubscribe,
+      onPagePromptRequest: () => noopUnsubscribe,
+      onPagePromptClosed: () => noopUnsubscribe,
+      onRemoteHostControlNotice: () => noopUnsubscribe,
+      onAgentInputFocusGuard: () => noopUnsubscribe,
+      onAgentActivity: () => noopUnsubscribe,
+      onAgentCursor: () => noopUnsubscribe,
+      onWebAuthnAccountRequest: () => noopUnsubscribe,
+      onWebAuthnAccountRequestClosed: () => noopUnsubscribe,
+      onPasskeyRequestChanged: () => noopUnsubscribe,
+      onExtensionInstallPrompt: () => noopUnsubscribe,
+      onExtensionInstallPromptClosed: () => noopUnsubscribe,
+      onGuestMetadata: () => noopUnsubscribe,
+      onDevToolsDockChanged: () => noopUnsubscribe,
+      onPermissionDenied: () => noopUnsubscribe,
+      onPopup: () => noopUnsubscribe,
+      onDownloadRequested: () => noopUnsubscribe,
+      onDownloadProgress: () => noopUnsubscribe,
+      onDownloadFinished: () => noopUnsubscribe,
+      onContextMenuRequested: () => noopUnsubscribe,
+      onContextMenuDismissed: () => noopUnsubscribe,
+      onTargetUrlChanged: () => noopUnsubscribe,
+      onActivateView: () => noopUnsubscribe,
+      onCapturePaintHold: () => noopUnsubscribe,
+      onPaneFocus: () => noopUnsubscribe,
+      onOpenLinkInOrcaTab: () => noopUnsubscribe,
+      onGuestEscape: () => noopUnsubscribe,
+      onAgentViewportApplied: () => noopUnsubscribe,
+      onScreencastViewportApplied: () => noopUnsubscribe,
+      onSignInImportOfferChanged: () => noopUnsubscribe,
+      onLoadStall: () => noopUnsubscribe,
+      onGuestIdleDiscardDue: () => noopUnsubscribe,
+      onGuestDiscardProtectionChanged: () => noopUnsubscribe,
+      onAudioStateChanged: () => noopUnsubscribe,
+      onAudioMutedChanged: () => noopUnsubscribe,
+      onExtensionsToolbarChanged: () => noopUnsubscribe,
+      onExtensionsPopupRequested: () => noopUnsubscribe,
+      onRequestTabActivate: () => noopUnsubscribe,
+      onExtensionsSidePanelsChanged: () => noopUnsubscribe,
+      extensionsSidePanels: async () => [],
+      onGrabModeToggle: () => noopUnsubscribe,
+      onGrabPolicyRetired: () => noopUnsubscribe,
+      onGrabActionShortcut: () => noopUnsubscribe,
+      sessionCookieRefreshSource: async () => ({ source: null }),
+      sessionGoogleCookieClearTarget: async () => null,
+      sessionResolvePartition: async () => null,
+      sessionClearCookies: async () => false,
+      sessionRefreshCookies: async () => null
+    } as Partial<PreloadApi['browser']> as PreloadApi['browser'],
+    browserPasswords: {
+      getStatus: async () => ({
+        availability: { available: false, reason: 'Unavailable in Pandora.' },
+        reauthMethod: 'none'
+      }),
+      list: async () => [],
+      listNever: async () => [],
+      onSavePrompt: () => noopUnsubscribe,
+      onSavePromptClosed: () => noopUnsubscribe,
+      onFieldFocus: () => noopUnsubscribe,
+      onFieldBlur: () => noopUnsubscribe
+    } as Partial<PreloadApi['browserPasswords']> as PreloadApi['browserPasswords'],
+    mobile: {
+      listNetworkInterfaces: () => Promise.resolve({ interfaces: [] }),
+      listDevices: () => Promise.resolve({ devices: [] }),
+      listRuntimeAccessGrants: () => Promise.resolve({ grants: [] }),
+      getRelayStatus: () => Promise.resolve({ status: 'offline' as const }),
+      onRelayStatusChanged: () => noopUnsubscribe,
+      onDevicesChanged: () => noopUnsubscribe,
+      consumePendingUnpairedDeviceAuthFailure: async () => false,
+      onUnpairedDeviceAuthFailure: () => noopUnsubscribe,
+      consumePendingPairingNotifications: async () => [],
+      onPairingNotification: () => noopUnsubscribe
+    } as Partial<PreloadApi['mobile']> as PreloadApi['mobile']
+  }
+}

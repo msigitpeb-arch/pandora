@@ -80,7 +80,7 @@ export function AgentIcon({
       />
     )
   }
-  if (catalogEntry?.faviconDomain) {
+  if (catalogEntry?.faviconDomain && Reflect.get(globalThis, '__PANDORA_TAURI__') !== true) {
     // Use Google’s favicon service only when no SVG or bundled favicon exists, as in the README badges.
     return (
       <img

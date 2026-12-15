@@ -4,6 +4,7 @@ import {
   hasForbiddenConsoleError,
   waitForBootOutcome
 } from './boot-helpers.mjs'
+import { logSafetyAudit } from './safety-audit.mjs'
 
 function mockEditorTauriInitScript() {
   const callbacks = new Map()
@@ -140,6 +141,7 @@ export async function runEditorOpenPass(browser, url) {
     console.log(
       `tauri-boot-check[editor-open] readCalls=${info.readCalls.length} writeCalls=${info.writeCalls.length} expectedMtimeMs=${info.writeCalls[0]?.expectedMtimeMs ?? 'none'} layoutOpenCalls=${openEditorCalls.length} hasMockText=${info.editorText.includes('hello from mock')}`
     )
+    const safetyOk = logSafetyAudit('editor-open', collectors)
     const ok =
       info.readCalls.length > 0 &&
       info.writeCalls.length > 0 &&
@@ -147,7 +149,8 @@ export async function runEditorOpenPass(browser, url) {
       openEditorCalls.length === 0 &&
       info.editorText.includes('hello from mock') &&
       !hasForbiddenConsoleError(collectors.consoleErrors) &&
-      collectors.pageErrors.length === 0
+      collectors.pageErrors.length === 0 &&
+      safetyOk
     if (!ok) logEditorFailure(collectors)
     return ok
   } finally {

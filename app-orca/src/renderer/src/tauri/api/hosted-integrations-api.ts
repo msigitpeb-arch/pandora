@@ -52,6 +52,7 @@ function createTauriGithubApi(): PreloadApi['gh'] {
     enqueuePRRefresh: async () => false,
     reportVisiblePRRefreshCandidates: async () => false,
     onPRRefreshEvent: () => noopUnsubscribe,
+    onPRRefreshBackendReady: () => noopUnsubscribe,
     prChecks: async () => [],
     prCheckDetails: async () => null,
     prComments: async () => []

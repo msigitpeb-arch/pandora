@@ -1,11 +1,12 @@
 import type { PreloadApi } from '../../../preload/api-types'
-import { createWebTelemetryApi } from '../web/preload-api/diagnostics/web-telemetry-api'
 import { createWebPlatformApi } from '../web/preload-api/host-capabilities/web-platform-api'
-import { createWebPluginsApi } from '../web/preload-api/host-capabilities/web-plugins-api'
 import { withFallback } from '../web/preload-api/web-fallback-api'
 import { createTauriAccountsApi } from './api/accounts-api'
 import { createTauriAgentStatusApi } from './api/agent-status-api'
 import { createTauriAppCoreApi } from './api/app-api'
+import { createTauriBootStubsApi } from './api/boot-stubs-api'
+import { createTauriCloudUnsupportedApi } from './api/cloud-unsupported-api'
+import { createTauriDiagnosticsApi } from './api/diagnostics-api'
 import { createTauriFsApi } from './api/fs-api'
 import { createTauriGitApi } from './api/git-api'
 import { createTauriHostedIntegrationsApi } from './api/hosted-integrations-api'
@@ -23,6 +24,7 @@ import { createSafeDefaultSettings, createTauriSettingsStateApi } from './api/se
 import { createTauriShellApi } from './api/shell-api'
 import { createTauriSpeechApi } from './api/speech-api'
 import { createTauriUpdaterApi } from './api/updater-api'
+import { createTauriUsageUnsupportedApi } from './api/usage-unsupported'
 import { createTauriWorkspaceApi } from './api/workspace-api'
 
 export { createSafeDefaultSettings }
@@ -38,11 +40,12 @@ export function createTauriPreloadApi(): Partial<PreloadApi> {
         platform: 'win32'
       })
     },
-    ...createWebTelemetryApi(),
+    ...createTauriDiagnosticsApi(),
     keybindings: createTauriKeybindingsApi(),
     shell: createTauriShellApi() as Partial<PreloadApi['shell']> as PreloadApi['shell'],
-    plugins: createWebPluginsApi() as Partial<PreloadApi['plugins']> as PreloadApi['plugins'],
+    ...createTauriBootStubsApi(),
     ...createTauriAppCoreApi(),
+    ...createTauriCloudUnsupportedApi(),
     ...createTauriSettingsStateApi(safeSettings),
     ...createTauriIntegrationsApi(),
     ...createTauriHostedIntegrationsApi(),
@@ -58,6 +61,7 @@ export function createTauriPreloadApi(): Partial<PreloadApi> {
     pty: createTauriPtyApi() as Partial<PreloadApi['pty']> as PreloadApi['pty'],
     ...createTauriWorkspaceApi(),
     ...createTauriAccountsApi(),
+    ...createTauriUsageUnsupportedApi(),
     agentStatus: createTauriAgentStatusApi()
   }
 }

@@ -4,6 +4,7 @@ import {
   hasForbiddenConsoleError,
   waitForBootOutcome
 } from './boot-helpers.mjs'
+import { logSafetyAudit } from './safety-audit.mjs'
 
 function mockTauriInitScript() {
   const callbacks = new Map(), panes = []
@@ -117,6 +118,7 @@ export async function runTerminalSpawnPass(browser, url) {
     if (info.tabCount === 0 || info.spyCalls.length === 0 || info.xtermCount === 0) {
       logSpawnFailure(collectors, 'terminal-spawn')
     }
+    const safetyOk = logSafetyAudit('terminal-spawn', collectors)
     return (
       info.tabCount > 0 &&
       info.xtermCount > 0 &&
@@ -124,7 +126,8 @@ export async function runTerminalSpawnPass(browser, url) {
       info.spyCalls[0]?.shellOverride === 'powershell.exe' &&
       info.coreSpawnCalls.length > 0 &&
       !hasForbiddenConsoleError(collectors.consoleErrors) &&
-      collectors.pageErrors.length === 0
+      collectors.pageErrors.length === 0 &&
+      safetyOk
     )
   } finally {
     collectors.detach()

@@ -1,4 +1,5 @@
 import { chromium } from 'playwright-core'
+import { attachSafetyCollectors, logSafetyAudit } from './safety-audit.mjs'
 
 export const BOOT_TIMEOUT_MS = 20_000
 export const SHELL_SELECTOR = '[data-app-rail-item]'
@@ -53,6 +54,7 @@ export function hasForbiddenConsoleError(consoleErrors) {
 export function attachErrorCollectors(page, { includeWarnings = false } = {}) {
   const consoleErrors = []
   const pageErrors = []
+  const safety = attachSafetyCollectors(page)
   const onConsole = (msg) => {
     const type = msg.type()
     if (type === 'error' || (includeWarnings && type === 'warning')) {
@@ -67,9 +69,16 @@ export function attachErrorCollectors(page, { includeWarnings = false } = {}) {
   return {
     consoleErrors,
     pageErrors,
+    get fallbackWarnings() {
+      return safety.fallbackWarnings
+    },
+    get disallowedRequests() {
+      return safety.disallowedRequests
+    },
     detach() {
       page.off('console', onConsole)
       page.off('pageerror', onPageError)
+      safety.detach()
     }
   }
 }
@@ -127,6 +136,7 @@ export async function runPass(
       collectors.consoleErrors,
       collectors.pageErrors
     )
+    const safetyOk = logSafetyAudit(name, collectors)
     const checksFailed =
       !checks.hasDarkTheme ||
       checks.hasOrcaWord ||
@@ -139,6 +149,7 @@ export async function runPass(
       result.status === 'ready' &&
       !hasForbiddenConsoleError(collectors.consoleErrors) &&
       collectors.pageErrors.length === 0 &&
+      safetyOk &&
       !checksFailed
     )
   } finally {

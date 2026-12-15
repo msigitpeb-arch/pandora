@@ -52,7 +52,10 @@ export function createTauriWorkspaceApi(): Pick<
   const repos = createTauriReposApi()
   return {
     repos,
-    projects: { list: async () => [] } as Partial<PreloadApi['projects']> as PreloadApi['projects'],
+    projects: {
+      list: async () => [],
+      listHostSetups: async () => []
+    } as Partial<PreloadApi['projects']> as PreloadApi['projects'],
     projectGroups: createTauriProjectGroupsApi((args) => repos.update(args)),
     folderWorkspaces: { list: async () => [] } as Partial<PreloadApi['folderWorkspaces']> as PreloadApi['folderWorkspaces'],
     worktrees: createTauriWorktreesApi(),
@@ -63,10 +66,17 @@ export function createTauriWorkspaceApi(): Pick<
     } as Partial<PreloadApi['automations']> as PreloadApi['automations'],
     ssh: {
       listTargets: async () => [],
+      listRemovedTargetLabels: async () => ({}),
+      importConfig: async () => ({ targets: [], repoReadoptions: [] }),
       listPortForwards: async () => [],
       getTargetStatuses: async () => [],
       onTargetStatusChanged: () => noopUnsubscribe,
-      onPortForwardsChanged: () => noopUnsubscribe
+      onPortForwardsChanged: () => noopUnsubscribe,
+      onCredentialRequest: () => noopUnsubscribe,
+      onCredentialResolved: () => noopUnsubscribe,
+      onStateChanged: () => noopUnsubscribe,
+      onTargetRemoved: () => noopUnsubscribe,
+      onDetectedPortsChanged: () => noopUnsubscribe
     } as Partial<PreloadApi['ssh']> as PreloadApi['ssh'],
     wsl: {
       isAvailable: async () => false,

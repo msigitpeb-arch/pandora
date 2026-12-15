@@ -6,6 +6,11 @@ import {
   ONBOARDING_SELECTOR,
   runPass
 } from './tauri-boot/boot-helpers.mjs'
+import {
+  attachSafetyCollectors,
+  logSafetyAudit,
+  verifySafeSettingsOnPage
+} from './tauri-boot/safety-audit.mjs'
 import { runSettingsPass } from './tauri-boot/settings-pass.mjs'
 import { runTerminalSpawnPass } from './tauri-boot/terminal-spawn-pass.mjs'
 import { runEditorOpenPass } from './tauri-boot/editor-open-pass.mjs'
@@ -18,24 +23,44 @@ const SCREENSHOT_ONBOARDING_PATH = resolve('out/tauri-boot-onboarding.png')
 const SCREENSHOT_SETTINGS_PATH = resolve('out/tauri-boot-settings.png')
 
 async function runBootPasses(browser, page, url) {
-  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: BOOT_TIMEOUT_MS })
-  const cleanOk = await runPass(page, { name: 'clean', screenshotPath: SCREENSHOT_CLEAN_PATH, requireStatusBar: false })
+  const pageSafety = attachSafetyCollectors(page)
+  try {
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: BOOT_TIMEOUT_MS })
+    const cleanOk = await runPass(page, { name: 'clean', screenshotPath: SCREENSHOT_CLEAN_PATH, requireStatusBar: false })
+    const cleanSettings = await verifySafeSettingsOnPage(page)
+    for (const v of cleanSettings.violations) console.error(`[clean][unsafe-setting] ${v}`)
 
-  await page.evaluate(() => {
-    window.localStorage.setItem('orca.web.onboarding.v1', JSON.stringify({ flowVersion: 4, closedAt: Date.now(), outcome: 'completed', lastCompletedStep: 5 }))
-    window.localStorage.setItem('orca.web.ui.v1', JSON.stringify({ statusBarVisible: true }))
-  })
-  await page.reload({ waitUntil: 'domcontentloaded', timeout: BOOT_TIMEOUT_MS })
-  const returningOk = await runPass(page, { name: 'returning', screenshotPath: SCREENSHOT_RETURNING_PATH, requireStatusBar: true, requireNoOpenDialog: true })
-  const settingsOk = await runSettingsPass(page, SCREENSHOT_SETTINGS_PATH)
+    await page.evaluate(() => {
+      window.localStorage.setItem('orca.web.onboarding.v1', JSON.stringify({ flowVersion: 4, closedAt: Date.now(), outcome: 'completed', lastCompletedStep: 5 }))
+      window.localStorage.setItem('orca.web.ui.v1', JSON.stringify({ statusBarVisible: true }))
+    })
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: BOOT_TIMEOUT_MS })
+    const returningOk = await runPass(page, { name: 'returning', screenshotPath: SCREENSHOT_RETURNING_PATH, requireStatusBar: true, requireNoOpenDialog: true })
+    const returningSettings = await verifySafeSettingsOnPage(page)
+    for (const v of returningSettings.violations) console.error(`[returning][unsafe-setting] ${v}`)
+    const settingsOk = await runSettingsPass(page, SCREENSHOT_SETTINGS_PATH)
 
-  await page.evaluate(() => { window.localStorage.removeItem('orca.web.onboarding.v1') })
-  await page.reload({ waitUntil: 'domcontentloaded', timeout: BOOT_TIMEOUT_MS })
-  const onboardingOk = await runPass(page, { name: 'onboarding', screenshotPath: SCREENSHOT_ONBOARDING_PATH, requireStatusBar: false, readySelector: ONBOARDING_SELECTOR })
-  const terminalSpawnOk = await runTerminalSpawnPass(browser, url)
-  const editorOpenOk = await runEditorOpenPass(browser, url)
+    await page.evaluate(() => { window.localStorage.removeItem('orca.web.onboarding.v1') })
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: BOOT_TIMEOUT_MS })
+    const onboardingOk = await runPass(page, { name: 'onboarding', screenshotPath: SCREENSHOT_ONBOARDING_PATH, requireStatusBar: false, readySelector: ONBOARDING_SELECTOR })
+    const pageSafetyOk = logSafetyAudit('boot-session', pageSafety)
+    const terminalSpawnOk = await runTerminalSpawnPass(browser, url)
+    const editorOpenOk = await runEditorOpenPass(browser, url)
 
-  return cleanOk && returningOk && settingsOk && onboardingOk && terminalSpawnOk && editorOpenOk
+    return (
+      cleanOk &&
+      cleanSettings.ok &&
+      returningOk &&
+      returningSettings.ok &&
+      settingsOk &&
+      onboardingOk &&
+      pageSafetyOk &&
+      terminalSpawnOk &&
+      editorOpenOk
+    )
+  } finally {
+    pageSafety.detach()
+  }
 }
 
 async function main() {

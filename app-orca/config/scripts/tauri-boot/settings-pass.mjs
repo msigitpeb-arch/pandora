@@ -4,6 +4,7 @@ import {
   hasForbiddenConsoleError,
   SHELL_SELECTOR
 } from './boot-helpers.mjs'
+import { logSafetyAudit } from './safety-audit.mjs'
 
 async function visitSettingsSections(page, settingsShell) {
   const navButtons = settingsShell.locator('aside .space-y-5 button')
@@ -59,11 +60,13 @@ export async function runSettingsPass(page, screenshotPath) {
       console.error(`[settings][crash] section="${sectionCrash.section}"`)
     }
 
+    const safetyOk = logSafetyAudit('settings', collectors)
     return (
       !sectionCrash &&
       visitedSections.length > 0 &&
       !hasForbiddenConsoleError(collectors.consoleErrors) &&
-      collectors.pageErrors.length === 0
+      collectors.pageErrors.length === 0 &&
+      safetyOk
     )
   } finally {
     collectors.detach()

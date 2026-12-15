@@ -224,9 +224,17 @@ export function createTauriPtyApi(): Partial<PtyApi> {
     onReplay: stream.onReplay,
     onExit: stream.onExit,
     onSpawned: stream.onSpawned,
+    onDetached: () => noopUnsubscribe,
+    onHeldInputRefused: () => noopUnsubscribe,
+    onDeliveryResyncRequest: () => noopUnsubscribe,
+    respondDeliveryResync: () => {},
+    onSerializeBufferRequest: () => noopUnsubscribe,
+    onClearBufferRequest: () => noopUnsubscribe,
+    onResetInputModesRequest: () => noopUnsubscribe,
     onModelRestoreNeeded: () => noopUnsubscribe,
     onHiddenOutputActivity: () => noopUnsubscribe,
     onSideEffect: () => noopUnsubscribe,
+    onWriteUnavailable: () => noopUnsubscribe,
     getSideEffectSnapshot: async () => null,
     ackData: () => {},
     rendererDispatcherReady: () => {},
@@ -260,6 +268,14 @@ export function createTauriPtyApi(): Partial<PtyApi> {
       hasChildProcesses: false
     }),
     confirmForegroundProcess: async () => null,
+    getAuthoritativeBufferSnapshotCapabilities: async (ids) =>
+      ids.map((id) => ({ id, authoritative: false })),
+    getMainBufferSnapshot: async () => null,
+    sleepAdmitted: async () => ({ admitted: false, terminalHandle: null }),
+    reportRendererSerializerReady: async () => undefined,
+    openedBeforeClaudeAccounts: async () => false,
+    claudeDiffPanelMayAutoOpen: async () => false,
+    readNewerDaemonHeldScreen: async () => null,
     declarePendingPaneSerializer: async () => 0,
     settlePaneSerializer: async () => undefined,
     clearPendingPaneSerializer: async () => undefined,
@@ -268,7 +284,20 @@ export function createTauriPtyApi(): Partial<PtyApi> {
     clearBuffer: () => {},
     claimViewport: () => {},
     reportGeometry: () => {},
-    setActiveRendererPty: () => {}
+    setActiveRendererPty: () => {},
+    setRendererPtyVisible: () => {},
+    setHiddenRendererPty: () => {},
+    setPtyDeliveryInterest: () => {},
+    noteUserInput: () => {},
+    ackColdRestore: () => {},
+    ackHiddenOutputRestoreApplied: () => {},
+    cancelRunningWorkCheck: () => {},
+    resetInputModes: () => {},
+    getPtyDataListenerCount: () => 0,
+    publishTerminalViewAttributes: () => {},
+    management: {
+      asyncIoHealth: async () => ({ state: 'unsupported' })
+    } as Partial<PtyApi['management']> as PtyApi['management']
   }
 
   return api
