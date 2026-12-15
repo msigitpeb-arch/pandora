@@ -6,7 +6,7 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** belum ada. Loop e2g 3.6 → 4.4 + installer `1.0.0-beta.1` selesai (`612cb07d`). Berikutnya 4.5 review keamanan, atas perintah user.
+- **Tiket aktif:** **3.7 `doing`** (celah UI Orca setelah beta 1: blank terminal, settings agent, avatar GitHub, chat). Loop e2g disetujui user 15 Des 2026.
 - **Branch:** `fase/3-orca-ui` (dibuat dari `fase/2-ui`, karena core Rust yang dibutuhkan ada di sana). Belum di-merge.
 - **Langkah berikutnya:** user mengecek installer (`dist/windows`, `dist/linux`, tidak di-commit; cara build di `docs/build.md`). macOS menunggu user membuat repo GitHub dan push, lalu menjalankan workflow `Release Bundles`. Baca `KNOWLEDGE.md` dulu.
 - **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
@@ -69,6 +69,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 3.4 | git dan fs (panel kanan, diff, editor) | done | a8bd3b14 | |
 | 3.5 | Default aman dan fitur belum tersedia | done | c8c13e83 | |
 | 3.6 | Pensiunkan UI Svelte, e2e UI baru | done | 0861ec67 | 2026-12-15 |
+| 3.7 | Celah UI Orca di Tauri setelah beta 1 | doing | | blank terminal, settings agent, avatar, chat |
 | 4.1 | Alur end to end | done | fb2f7f57 | 2026-12-15 |
 | 4.2 | Agent gelombang 2 | done | a1a71e64 | Gemini/Codex dari docs, belum diuji |
 | 4.3 | Resume dan pemulihan | done | e1eb878d | live 11/11 termasuk kill core |
