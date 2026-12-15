@@ -1,11 +1,23 @@
 import type { PreloadApi } from '../../../../preload/api-types'
+import type { RuntimeStatus } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { noopUnsubscribe } from '../../web/preload-api/web-storage'
+
+function createUnavailableRuntimeStatus(): RuntimeStatus {
+  return {
+    runtimeId: 'tauri-local',
+    rendererGraphEpoch: 0,
+    graphStatus: 'unavailable',
+    authoritativeWindowId: null,
+    liveTabCount: 0,
+    liveLeafCount: 0
+  }
+}
 
 export function createTauriRuntimeApi(): PreloadApi['runtime'] {
   return {
     syncAgentStatus: async () => ({ accepted: false, reason: 'superseded' }),
-    syncWindowGraph: async () => ({ connected: false }) as never,
-    getStatus: async () => ({ connected: false }) as never,
+    syncWindowGraph: async () => createUnavailableRuntimeStatus(),
+    getStatus: async () => createUnavailableRuntimeStatus(),
     call: async (args) => {
       if (args.method === 'bots.list') {
         return { id: 'tauri-bots-list', ok: true, result: { bots: [] } }
@@ -61,7 +73,7 @@ export function createTauriRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironm
       onChanged: () => noopUnsubscribe
     },
     wslHosts: undefined
-  } as unknown as PreloadApi['runtimeEnvironments']
+  } as Partial<PreloadApi['runtimeEnvironments']> as PreloadApi['runtimeEnvironments']
 }
 
 export function createTauriBrowserMobileApi(): Pick<PreloadApi, 'browser' | 'mobile'> {

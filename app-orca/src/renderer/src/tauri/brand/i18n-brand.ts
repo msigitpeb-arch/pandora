@@ -31,12 +31,14 @@ export function installPandoraI18nBrand(): void {
   installed = true
 
   i18n.use(pandoraBrandPostProcessor)
-  const services = (
-    i18n as unknown as {
-      services?: { postProcessor?: { addPostProcessor?: (mod: PostProcessorModule) => void } }
-    }
-  ).services
-  services?.postProcessor?.addPostProcessor?.(pandoraBrandPostProcessor)
+  const services: object = i18n.services
+  const postProcessor =
+    'postProcessor' in services
+      ? (services.postProcessor as
+          | { addPostProcessor?: (mod: PostProcessorModule) => void }
+          | undefined)
+      : undefined
+  postProcessor?.addPostProcessor?.(pandoraBrandPostProcessor)
 
   const existing = i18n.options.postProcess
   const list = Array.isArray(existing) ? existing : existing ? [existing] : []
