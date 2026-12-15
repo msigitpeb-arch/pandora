@@ -32,7 +32,8 @@ const mockState = vi.hoisted(() => {
 vi.mock('../core/core-client', () => ({
   isTauriRuntime: () => mockState.tauri,
   coreCall: (...args: unknown[]) => mockState.coreCall(...args),
-  onCoreEvent: () => () => {}
+  onCoreEvent: () => () => {},
+  onCoreReconnect: vi.fn(() => () => {})
 }))
 
 import { createJsonSchemaCache } from '../../lib/editor/monaco/json-schema-cache'

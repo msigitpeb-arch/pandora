@@ -14,21 +14,32 @@ export function TerminalProcessExitOverlay({
 }): React.JSX.Element {
   const t = useTranslate()
   const capacityError = processExit.reason === 'git-bash-console-capacity'
+  const coreRestart = processExit.reason === 'core-restart'
   const title = capacityError
     ? t(
         'auto.components.terminal.pane.TerminalProcessExitOverlay.capacityTitle',
         'Git Bash console limit reached'
       )
-    : t('auto.components.terminal.pane.TerminalProcessExitOverlay.failedTitle', 'Terminal exited')
+    : coreRestart
+      ? t(
+          'auto.components.terminal.pane.TerminalProcessExitOverlay.coreRestartTitle',
+          'Core restarted'
+        )
+      : t('auto.components.terminal.pane.TerminalProcessExitOverlay.failedTitle', 'Terminal exited')
   const detail = capacityError
     ? t(
         'auto.components.terminal.pane.TerminalProcessExitOverlay.capacityDetail',
         'Git Bash reached its 128-console limit. Close unused Git Bash terminals, then restart this terminal.'
       )
-    : t(
-        'auto.components.terminal.pane.TerminalProcessExitOverlay.failedDetail',
-        'The shell process ended with exit code {{code}}. Its output is preserved.'
-      ).replace('{{code}}', String(processExit.exitCode))
+    : coreRestart
+      ? t(
+          'auto.components.terminal.pane.TerminalProcessExitOverlay.coreRestartDetail',
+          'Agent session could not be resumed automatically after core restart. Restart to launch a fresh session.'
+        )
+      : t(
+          'auto.components.terminal.pane.TerminalProcessExitOverlay.failedDetail',
+          'The shell process ended with exit code {{code}}. Its output is preserved.'
+        ).replace('{{code}}', String(processExit.exitCode))
 
   return (
     <div className="pointer-events-none absolute inset-0 z-40 flex items-end justify-center p-4">

@@ -1,4 +1,5 @@
 import { getTerminalNoticeLifetime } from '../../provider-notices/terminal-notice-lifetime'
+import { runWithCoreRestartExit } from '../delivery/pty-exit-delivery'
 import { prepareTerminalNoticeExit } from '../delivery/pty-notice-exit'
 import { ptyWriteUnavailableHandlers } from '../delivery/pty-dispatcher'
 import {
@@ -159,10 +160,14 @@ export function createIpcPtySessionHandlers({
     try {
       drainPreHandlerPtyExit(
         id,
-        (code, exitIncarnationId) => {
+        (code, exitIncarnationId, reason) => {
           const finishNotice = prepareTerminalNoticeExit(lifetime, code, exitIncarnationId)
           try {
-            exit(code)
+            if (reason === 'core-restart') {
+              runWithCoreRestartExit(id, () => exit(code))
+            } else {
+              exit(code)
+            }
           } finally {
             finishNotice()
           }

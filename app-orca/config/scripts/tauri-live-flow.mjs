@@ -11,11 +11,13 @@ import {
   runLiveParallelAgentsStep
 } from './tauri-boot/live-flow-parallel.mjs'
 import { runLiveAgentLaunchStep, runLiveTerminalStep } from './tauri-boot/live-flow-terminal.mjs'
+import { runLiveCoreRestartStep } from './tauri-boot/live-flow-recovery.mjs'
 
 const CDP_URL = process.env.PANDORA_CDP_URL || 'http://127.0.0.1:9222'
 const LIVE_REPO = process.env.PANDORA_LIVE_REPO || ''
 const LIVE_AGENT = (process.env.PANDORA_LIVE_AGENT || '').trim()
 const LIVE_AGENT2 = (process.env.PANDORA_LIVE_AGENT2 || 'agy').trim()
+const LIVE_AGENT3 = (process.env.PANDORA_LIVE_AGENT3 || '').trim()
 const TIMEOUT_MS = 20_000
 const CREATE_DIALOG_TIMEOUT_MS = 90_000
 const ONBOARDING_TIMEOUT_MS = 60_000
@@ -257,6 +259,28 @@ async function main() {
       openWorktreeContextMenu: (p, n) => openWorktreeContextMenu(p, n, dismissOpenDialogs)
     })
   )
+
+  if (!LIVE_AGENT3) {
+    results.push({
+      name: 'k.core_restart',
+      status: 'SKIP',
+      detail: 'PANDORA_LIVE_AGENT3 env var is empty; skipped'
+    })
+  } else {
+    await runLiveStep(page, results, 'k.core_restart', () =>
+      runLiveCoreRestartStep(page, {
+        repoName,
+        agent1Id: LIVE_AGENT || 'claude',
+        agent2Id: LIVE_AGENT2,
+        agent3Id: LIVE_AGENT3,
+        worktreeName: 'live-wt-k',
+        timeoutMs: TIMEOUT_MS,
+        createDialogTimeoutMs: CREATE_DIALOG_TIMEOUT_MS,
+        dismissDialogs: dismissOpenDialogs,
+        dismissTourPopover: dismissTourPopoverIfPresent
+      })
+    )
+  }
 
   await runLiveStep(page, results, 'f.delete_worktree', () =>
     deleteWorktreeViaUi(page, {

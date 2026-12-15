@@ -1,3 +1,4 @@
+import type { AgentPaneLaunchRequest } from '../../../../shared/agent-launch/contracts/agent-pane-launch-request'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
 import type { StartupCommandDelivery } from '../../../../shared/agent-launch/startup/codex-startup-delivery'
 
@@ -9,6 +10,7 @@ export interface PendingWindowTabStart {
   envToDelete?: string[]
   startupPrompt?: string
   launchAgent?: TuiAgent
+  agentLaunch?: AgentPaneLaunchRequest
   startupCommandDelivery?: StartupCommandDelivery
 }
 
