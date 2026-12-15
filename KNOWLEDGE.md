@@ -8,7 +8,7 @@ Salinan di repo dari note vault `D:\Obsidian Vault\02 - Projects\Orca x herdr\Fa
 
 - Branch `fase/3-orca-ui` (dari `fase/2-ui`), belum di-merge, belum di-push.
 - Selesai: 3.1 boot dan merek, 3.2 namespace inti, 3.3 terminal dan agent, 3.4 git dan fs, 3.5 default aman, 3.6 UI Svelte dihapus (`app/` tinggal shell Tauri, `pnpm -C app dev` / `pnpm -C app e2e`).
-- Fase 4: 4.1 alur end to end selesai (`fb2f7f57`), 4.2 agent gelombang 2 selesai (`a1a71e64`), 4.3 resume dan pemulihan selesai (`e1eb878d`). Sisa 4 tiket: 4.4 performa, 4.5 review keamanan, 4.6 paket dan onboarding, 4.7 rilis v1.
+- Fase 4: 4.1 alur end to end selesai (`fb2f7f57`), 4.2 agent gelombang 2 selesai (`a1a71e64`), 4.3 resume dan pemulihan selesai (`e1eb878d`), 4.4 performa selesai (`1dd0d4f4`, soak 1 jam tanpa kebocoran, `docs/uji/performa.md`). Installer 1.0.0-beta.1 dibuat (`612cb07d`, `docs/build.md`): Windows NSIS dan Linux deb/AppImage sudah dibuild dan diuji, macOS lewat `.github/workflows/release.yml` setelah user push. Sisa tiket: 4.5 review keamanan, 4.6 paket dan onboarding, 4.7 rilis v1.
 
 ## Arsitektur
 
@@ -84,6 +84,10 @@ Hasil terakhir (3.5): live 8/9; vitest 88; typecheck, build, boot check, verify 
 - **Dialog Create worktree**: tombol submit "Create", agent default Claude; skrip memakai `Control+Enter`. Pilihan "Blank Terminal" belum bisa dipilih skrip.
 - **Vite dingin** bisa >30 detik saat dialog pertama; timeout 90 detik.
 - **File repo uji milik user** (mis. file untracked buatan user) jangan dihapus saat reset.
+- **Kepemilikan layout di Tauri:** Orca Electron menyerahkan layout tab ke proses main. Di Tauri renderer yang memilikinya (`mainOwnsLayoutOf` → false, `splitPaneInMain` → false, `isTauriLocalLayoutOwner`). Fitur Orca yang diam di Tauri biasanya karena jalur "main owns" ini; cari `host_not_owned` / `mainOwnsLayoutOf`.
+- **Folder data:** default `data_local_dir/app.pandora.desktop` sejak beta 1. Dulu `%LOCALAPPDATA%\Pandora`, yang sama dengan folder pasang NSIS. Data dev lama tidak dipindah.
+- **Sidecar:** hanya lewat `pnpm -C app bundle` (`tauri.release.conf.json`). `externalBin` di `tauri.conf.json` utama memecah dev, test, dan CI. Host triple PC ini `x86_64-pc-windows-gnullvm`.
+- **Build Linux Docker** jangan dijalankan bersamaan dengan build Windows (tar menyalin repo yang sedang berubah).
 - **agy (e2g):** `AGY_MODELS` dipisah spasi, bukan koma. Kuota 429 berarti tunggu atau pakai model cadangan.
 
 ## Tindak lanjut terbuka
