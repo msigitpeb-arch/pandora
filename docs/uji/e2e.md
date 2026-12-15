@@ -40,10 +40,14 @@ pnpm -C app dev
 $env:PANDORA_LIVE_REPO = "D:\path\to\repo-uji"
 $env:PANDORA_LIVE_AGENT = "claude"
 $env:PANDORA_LIVE_AGENT2 = "agy"
+$env:PANDORA_LIVE_AGENT3 = "opencode"   # langkah k; kosong = k dilewati
 pnpm -C app e2e
 ```
 
-3. Reset sebelum mengulang run:
+3. Reset sebelum mengulang run (paling andal: `PANDORA_HOME` baru dan salinan repo uji baru tiap run penuh):
+   - Salinan hasil `git clone` tidak membawa identitas git lokal. Set identitas uji di salinan (`git config user.name "Pandora Live Test"`, `git config user.email live-test@example.invalid`), kalau tidak langkah i gagal "Author identity unknown".
+   - Worktree lama yang ter-pin dari run sebelumnya membuat langkah d salah target.
+   - Langkah k (`k.core_restart`) membuat worktree `live-wt-k`, meluncurkan 3 agent di sana tanpa mengirim prompt, membunuh proses core, lalu memeriksa tiap agent dilanjutkan dengan flag resume atau menampilkan overlay Restart. `live-wt-k` sengaja tidak dihapus: service latar OpenCode (`opencode serve --service`) bisa menahan folder worktree tempat OpenCode diluncurkan (os error 32).
    - Hentikan app, hapus folder `PANDORA_HOME` bila ingin profil bersih.
    - Di repo uji, jalankan `git worktree prune` dan hapus branch sisa `live-wt-1` serta `live-wt-2` (`git branch -D live-wt-1 live-wt-2`).
    - File `hello.txt` yang dibuat uji dibersihkan otomatis oleh langkah `c.create_worktree`.
