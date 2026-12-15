@@ -123,4 +123,37 @@ mod tests {
         assert_eq!(ev.data["project_id"], project_id);
         assert_eq!(ev.data["change"], "removed");
     }
+
+    #[tokio::test]
+    async fn subscriber_receives_orch_removed_on_orch_remove() {
+        let tmp = TempDir::new();
+        let (repo, data) = init_repo(&tmp.0);
+        let store = Arc::new(Store::open_in_memory().unwrap());
+        let (events_tx, _) = broadcast::channel(8);
+        let mut rx = events_tx.subscribe();
+        let (out_tx, mut out_rx) = mpsc::channel(4);
+
+        let proj = crate::project::ProjectService::new(&store, &data)
+            .add_project(&repo)
+            .unwrap();
+        let orch = crate::project::ProjectService::new(&store, &data)
+            .create_orchestrator(proj.id, "claude", "To Remove", None)
+            .unwrap();
+
+        let rm_req = Request::new(1, "orch.remove", json!({ "id": orch.id }));
+        assert_eq!(
+            rpc_project::dispatch(&store, &data, &events_tx, &rm_req, &out_tx).await,
+            Some(true)
+        );
+        let resp = match out_rx.recv().await.unwrap() {
+            Message::Response(r) => r,
+            _ => panic!("expected response"),
+        };
+        assert!(resp.error.is_none());
+
+        let ev = rx.recv().await.unwrap();
+        assert_eq!(ev.topic, topics::ORCH_REMOVED);
+        assert_eq!(ev.data["orchestrator_id"], orch.id);
+        assert_eq!(ev.data["project_id"], proj.id);
+    }
 }

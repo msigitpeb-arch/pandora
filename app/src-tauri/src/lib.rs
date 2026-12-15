@@ -18,7 +18,8 @@ pub fn run() {
             commands::core_connect,
             commands::core_call,
             commands::core_restart,
-            commands::open_external_url
+            commands::open_external_url,
+            commands::open_path
         ])
         .run(tauri::generate_context!());
     if let Err(err) = app {

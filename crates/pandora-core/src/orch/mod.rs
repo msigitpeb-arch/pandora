@@ -2,6 +2,7 @@ pub mod handoff;
 pub mod inbox;
 pub mod prompt;
 pub mod rpc;
+mod rpc_create;
 mod rpc_switch;
 mod rpc_task;
 pub mod switch;

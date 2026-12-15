@@ -9,8 +9,8 @@ use tokio::task::JoinHandle;
 use crate::events::EventFilter;
 use crate::server::{CoreState, Exit};
 use crate::{
-    orch, rpc_agent, rpc_attach, rpc_chat, rpc_events, rpc_hook, rpc_kv, rpc_pane, rpc_project,
-    rpc_skills, session,
+    orch, rpc_agent, rpc_attach, rpc_chat, rpc_events, rpc_hook, rpc_kv, rpc_pane, rpc_preflight,
+    rpc_project, rpc_skills, session,
 };
 
 pub async fn dispatch(
@@ -66,6 +66,7 @@ enum Route {
     Kv,
     Notification,
     Session,
+    Preflight,
 }
 
 const ROUTES: &[(&str, Route)] = &[
@@ -85,6 +86,7 @@ const ROUTES: &[(&str, Route)] = &[
     ("setting", Route::Kv),
     ("notification", Route::Notification),
     ("session", Route::Session),
+    ("preflight", Route::Preflight),
 ];
 
 async fn dispatch_orch(
@@ -149,6 +151,7 @@ async fn dispatch_prefixed(
         Route::Kv => rpc_kv::dispatch(&state.store, req, out_tx).await,
         Route::Notification => rpc_events::dispatch_notification(&state.store, req, out_tx).await,
         Route::Session => session::rpc::dispatch(&state.sessions, req, out_tx).await,
+        Route::Preflight => rpc_preflight::dispatch(req, out_tx).await,
     }
 }
 

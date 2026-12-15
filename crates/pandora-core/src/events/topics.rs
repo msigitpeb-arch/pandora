@@ -13,6 +13,7 @@ pub const NOTIFICATION: &str = "notification";
 pub const SESSION_ITEM: &str = "session_item";
 pub const SESSION_STATE: &str = "session_state";
 pub const ORCH_CHANGED: &str = "orch_changed";
+pub const ORCH_REMOVED: &str = "orch_removed";
 pub const PROJECT_CHANGED: &str = "project_changed";
 
 pub const ALL_TOPICS: &[&str] = &[
@@ -31,6 +32,7 @@ pub const ALL_TOPICS: &[&str] = &[
     SESSION_ITEM,
     SESSION_STATE,
     ORCH_CHANGED,
+    ORCH_REMOVED,
     PROJECT_CHANGED,
 ];
 
