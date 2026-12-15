@@ -1,0 +1,55 @@
+export interface PendingWindowTabStart {
+  cwd?: string
+  shell?: string
+  command?: string
+  env?: Record<string, string>
+  envToDelete?: string[]
+  startupPrompt?: string
+}
+
+const pendingStarts = new Map<string, PendingWindowTabStart>()
+const boundPtyByPaneKey = new Map<string, string>()
+
+export function registerPendingWindowTabStart(
+  paneKey: string,
+  start: PendingWindowTabStart
+): void {
+  boundPtyByPaneKey.delete(paneKey)
+  pendingStarts.set(paneKey, start)
+}
+
+export function consumePendingWindowTabStart(
+  paneKey: string
+): PendingWindowTabStart | undefined {
+  const entry = pendingStarts.get(paneKey)
+  if (entry) {
+    pendingStarts.delete(paneKey)
+  }
+  return entry
+}
+
+export function getBoundPanePtyId(paneKey: string): string | undefined {
+  return boundPtyByPaneKey.get(paneKey)
+}
+
+export function bindPanePtyId(paneKey: string, ptyId: string): void {
+  boundPtyByPaneKey.set(paneKey, ptyId)
+}
+
+export function clearPaneWindowTabState(paneKey: string): void {
+  pendingStarts.delete(paneKey)
+  boundPtyByPaneKey.delete(paneKey)
+}
+
+export function clearBoundPaneByPtyId(ptyId: string): void {
+  for (const [paneKey, boundId] of boundPtyByPaneKey) {
+    if (boundId === ptyId) {
+      boundPtyByPaneKey.delete(paneKey)
+    }
+  }
+}
+
+export function resetWindowTabStartRegistry(): void {
+  pendingStarts.clear()
+  boundPtyByPaneKey.clear()
+}

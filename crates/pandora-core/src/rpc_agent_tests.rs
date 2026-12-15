@@ -140,3 +140,56 @@ fn spawn_fake_agy_with_options() -> (
     });
     (cr, cw, handle)
 }
+
+#[tokio::test]
+async fn agent_status_list_returns_tracked_panes() {
+    use std::collections::HashMap;
+    use std::sync::Arc;
+    use tokio::sync::{broadcast, mpsc, watch};
+
+    use crate::pty::PtyManager;
+    use crate::rpc_router;
+    use crate::server::CoreState;
+    use crate::status::rules::AgentState;
+    use crate::status::tracker::Debouncer;
+
+    let (events, _) = broadcast::channel(8);
+    let (shutdown, _) = watch::channel(None);
+    let pty = PtyManager::new(events.clone());
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let registry = Arc::new(Registry::builtin().unwrap());
+    let state = CoreState::new(events, shutdown, pty, store, registry, std::env::temp_dir());
+
+    state
+        .status
+        .track_pane(10, "claude".into(), Default::default());
+    state
+        .status
+        .track_pane(5, "codex".into(), Default::default());
+    let mut debouncer = Debouncer::new();
+    state.status.observe_screen_at(
+        5,
+        "codex",
+        AgentState::Done,
+        &mut debouncer,
+        std::time::Instant::now(),
+    );
+
+    let (tx, mut rx) = mpsc::channel(4);
+    let mut attached = HashMap::new();
+    let req = Request::new(7, "agent.status_list", json!({}));
+    assert!(rpc_router::dispatch(&state, &tx, &req, &mut attached).await);
+
+    let msg = rx.recv().await.unwrap();
+    let Message::Response(resp) = msg else {
+        panic!("expected response");
+    };
+    assert_eq!(resp.id, 7);
+    assert_eq!(
+        resp.result.unwrap(),
+        json!([
+            { "pane_id": 5, "agent": "codex", "state": "done" },
+            { "pane_id": 10, "agent": "claude", "state": null }
+        ])
+    );
+}

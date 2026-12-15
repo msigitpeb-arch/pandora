@@ -11,8 +11,16 @@ type EventCallback = (data: Record<string, unknown>) => void
 
 let connectPromise: Promise<unknown> | null = null
 const listenersByTopic = new Map<string, Set<EventCallback>>()
+const reconnectListeners = new Set<() => void>()
 let unlistenPromise: Promise<UnlistenFn> | null = null
 let activeListeners = 0
+let disconnected = false
+
+function notifyReconnect(): void {
+  for (const cb of reconnectListeners) {
+    cb()
+  }
+}
 
 export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -20,10 +28,18 @@ export function isTauriRuntime(): boolean {
 
 async function ensureConnected(): Promise<void> {
   if (!connectPromise) {
-    connectPromise = invoke('core_connect').catch((err: unknown) => {
-      connectPromise = null
-      throw err
-    })
+    connectPromise = invoke('core_connect')
+      .then((res) => {
+        if (disconnected) {
+          disconnected = false
+          notifyReconnect()
+        }
+        return res
+      })
+      .catch((err: unknown) => {
+        connectPromise = null
+        throw err
+      })
   }
   await connectPromise
 }
@@ -40,10 +56,24 @@ export async function coreCall<T = unknown>(
 }
 
 function dispatchCoreEvent(event: CoreEvent): void {
+  if (event.topic === 'core_disconnected') {
+    connectPromise = null
+    disconnected = true
+  } else if (event.topic === 'core_started' && disconnected) {
+    disconnected = false
+    notifyReconnect()
+  }
   const callbacks = listenersByTopic.get(event.topic)
   if (!callbacks) return
   for (const cb of callbacks) {
     cb(event.data ?? {})
+  }
+}
+
+export function onCoreReconnect(cb: () => void): () => void {
+  reconnectListeners.add(cb)
+  return () => {
+    reconnectListeners.delete(cb)
   }
 }
 

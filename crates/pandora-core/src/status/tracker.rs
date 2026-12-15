@@ -86,6 +86,13 @@ impl Debouncer {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct PaneStatusSummary {
+    pub pane_id: u64,
+    pub agent: String,
+    pub state: Option<AgentState>,
+}
+
 #[derive(Clone)]
 pub struct StatusTracker {
     pub(super) states: StateMap,
@@ -107,6 +114,22 @@ impl StatusTracker {
             .lock()
             .ok()
             .and_then(|g| g.get(&pane_id).and_then(|e| e.state))
+    }
+
+    pub fn list(&self) -> Vec<PaneStatusSummary> {
+        let Ok(guard) = self.states.lock() else {
+            return Vec::new();
+        };
+        let mut items: Vec<PaneStatusSummary> = guard
+            .iter()
+            .map(|(&pane_id, entry)| PaneStatusSummary {
+                pane_id,
+                agent: entry.agent_id.clone(),
+                state: entry.state,
+            })
+            .collect();
+        items.sort_by_key(|item| item.pane_id);
+        items
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<Event> {
