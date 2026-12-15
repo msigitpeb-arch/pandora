@@ -12,6 +12,8 @@ import { installOsFileDropCancellationGuard } from '../lib/files/drop/os-file-dr
 import { installAppKeyboardRouter } from '../lib/keyboard/app-keyboard-router'
 import { installBodyOverlayAttributes } from '../lib/overlay-interaction/body-overlay-attributes'
 import { installPandoraI18nBrand } from './brand/i18n-brand'
+import { hydrateTauriPersistence } from './api/settings-api'
+import { installTauriSettingsShortcut } from './settings-shortcut'
 import { installTauriPreloadApi } from './tauri-preload-api'
 import { installTauriWindowDrag } from './window-drag'
 
@@ -24,6 +26,8 @@ const disposeBodyOverlayAttributes = installBodyOverlayAttributes()
 import.meta.hot?.dispose(disposeBodyOverlayAttributes)
 const disposeWindowDrag = installTauriWindowDrag()
 import.meta.hot?.dispose(disposeWindowDrag)
+const disposeSettingsShortcut = installTauriSettingsShortcut()
+import.meta.hot?.dispose(disposeSettingsShortcut)
 installAppKeyboardRouter()
 applyDocumentTheme('dark', { disableTransitions: false })
 
@@ -49,19 +53,24 @@ function TauriRoot(): React.JSX.Element {
   )
 }
 
-const rootElement = document.getElementById('root')
-if (!rootElement) {
-  throw new Error('Renderer root element not found.')
+async function bootRenderer(): Promise<void> {
+  await hydrateTauriPersistence().catch(() => undefined)
+  const rootElement = document.getElementById('root')
+  if (!rootElement) {
+    throw new Error('Renderer root element not found.')
+  }
+
+  getOrCreateRendererRoot(rootElement, import.meta.hot?.data).render(
+    <StrictMode>
+      <I18nProvider>
+        <TauriRoot />
+      </I18nProvider>
+    </StrictMode>
+  )
+
+  void import('../lib/pane-manager/terminal-rendering/pane-webgl-renderer').then(
+    ({ primeTerminalWebglAddon }) => primeTerminalWebglAddon()
+  )
 }
 
-getOrCreateRendererRoot(rootElement, import.meta.hot?.data).render(
-  <StrictMode>
-    <I18nProvider>
-      <TauriRoot />
-    </I18nProvider>
-  </StrictMode>
-)
-
-void import('../lib/pane-manager/terminal-rendering/pane-webgl-renderer').then(
-  ({ primeTerminalWebglAddon }) => primeTerminalWebglAddon()
-)
+void bootRenderer()

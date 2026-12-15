@@ -1,4 +1,6 @@
 import type { PreloadApi } from '../../../../preload/api-types'
+import { FEATURE_TIP_SEEN_IDS } from '../../../../shared/feature-education/feature-tips'
+import type { PersistedUIState } from '../../../../shared/orca-profiles/persisted-ui-state-types'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { getDefaultOnboardingState } from '../../../../shared/onboarding/onboarding-defaults'
 import {
@@ -10,73 +12,185 @@ import {
   getDefaultCommitMessageAiSettings,
   getDefaultSourceControlAiSettings
 } from '../../../../shared/source-control/ai/settings/source-control-ai-settings'
+import { createEmptyWebKeybindingDocument } from '../../web/preload-api/keybindings/web-keybindings-api'
 import {
+  KEYBINDINGS_STORAGE_KEY,
   noopUnsubscribe,
   ONBOARDING_STORAGE_KEY,
-  readJson,
   SESSION_STORAGE_KEY,
   SETTINGS_STORAGE_KEY,
-  UI_STORAGE_KEY,
-  writeJson
+  UI_STORAGE_KEY
 } from '../../web/preload-api/web-storage'
+import { isTauriRuntime } from '../core/core-client'
+import {
+  CORE_KV_KEYS,
+  hydrateCoreKv,
+  readCoreKv,
+  readCoreKvSync,
+  writeCoreKv
+} from '../core/core-kv-store'
 import { createTauriUiWindowApi } from './window-api'
+
+export const FORCED_SAFE_SETTINGS: Partial<GlobalSettings> = {
+  claudeOAuthUsageEnabled: false,
+  commitMessageAi: { ...getDefaultCommitMessageAiSettings(), enabled: false },
+  sourceControlAi: { ...getDefaultSourceControlAiSettings(), enabled: false },
+  botsEnabled: false,
+  pluginSystemEnabled: false,
+  browserExtensionsEnabled: false,
+  agentBrowserUseEnabled: false,
+  artifactSharingEnabled: false,
+  antigravityServerAutoUpdateEnabled: false,
+  floatingTerminalEnabled: false,
+  experimentalMobile: false,
+  mobileEmulatorEnabled: false,
+  codexManagedAccounts: [],
+  activeCodexManagedAccountId: null,
+  activeCodexManagedAccountIdsByRuntime: { host: null, wsl: {} },
+  claudeManagedAccounts: [],
+  activeClaudeManagedAccountId: null,
+  providerAccountOrder: {}
+}
 
 export function createSafeDefaultSettings(): GlobalSettings {
   return {
     ...getDefaultSettings('~'),
     theme: 'dark',
-    claudeOAuthUsageEnabled: false,
-    commitMessageAi: { ...getDefaultCommitMessageAiSettings(), enabled: false },
-    sourceControlAi: { ...getDefaultSourceControlAiSettings(), enabled: false },
-    botsEnabled: false,
-    pluginSystemEnabled: false,
-    browserExtensionsEnabled: false,
-    agentBrowserUseEnabled: false,
-    artifactSharingEnabled: false,
-    antigravityServerAutoUpdateEnabled: false,
-    floatingTerminalEnabled: false,
-    experimentalMobile: false,
-    mobileEmulatorEnabled: false,
-    codexManagedAccounts: [],
-    activeCodexManagedAccountId: null,
-    activeCodexManagedAccountIdsByRuntime: { host: null, wsl: {} },
-    claudeManagedAccounts: [],
-    activeClaudeManagedAccountId: null,
-    providerAccountOrder: {}
+    ...FORCED_SAFE_SETTINGS
   }
+}
+
+function createTauriDefaultUIState(): PersistedUIState {
+  return {
+    ...getDefaultUIState(),
+    featureTipsSeenIds: [...FEATURE_TIP_SEEN_IDS]
+  }
+}
+
+function withSuppressedFeatureTips(ui: PersistedUIState): PersistedUIState {
+  const merged: PersistedUIState = {
+    ...createTauriDefaultUIState(),
+    ...ui,
+    featureInteractions: ui.featureInteractions ?? {},
+    contextualToursSeenIds: ui.contextualToursSeenIds ?? []
+  }
+  const seen = new Set(merged.featureTipsSeenIds ?? [])
+  for (const id of FEATURE_TIP_SEEN_IDS) {
+    seen.add(id)
+  }
+  return { ...merged, featureTipsSeenIds: [...seen] }
+}
+
+export async function hydrateTauriPersistence(
+  safeSettings: GlobalSettings = createSafeDefaultSettings()
+): Promise<void> {
+  if (!isTauriRuntime()) return
+  await Promise.all([
+    hydrateCoreKv(CORE_KV_KEYS.SETTINGS, SETTINGS_STORAGE_KEY, safeSettings),
+    hydrateCoreKv(CORE_KV_KEYS.UI, UI_STORAGE_KEY, createTauriDefaultUIState()),
+    hydrateCoreKv(CORE_KV_KEYS.SESSION, SESSION_STORAGE_KEY, getDefaultWorkspaceSession()),
+    hydrateCoreKv(CORE_KV_KEYS.ONBOARDING, ONBOARDING_STORAGE_KEY, getDefaultOnboardingState()),
+    hydrateCoreKv(
+      CORE_KV_KEYS.KEYBINDINGS,
+      KEYBINDINGS_STORAGE_KEY,
+      createEmptyWebKeybindingDocument()
+    )
+  ])
+}
+
+function applySafeSettings(settings: GlobalSettings): GlobalSettings {
+  return { ...settings, ...FORCED_SAFE_SETTINGS }
 }
 
 export function createTauriSettingsStateApi(
   safeSettings: GlobalSettings
 ): Pick<PreloadApi, 'settings' | 'ui' | 'onboarding' | 'session'> {
+  const settingsListeners = new Set<(updates: Partial<GlobalSettings>) => void>()
+
   return {
     settings: {
-      get: async () => ({ ...readJson(SETTINGS_STORAGE_KEY, safeSettings), ...safeSettings }),
-      getSync: () => ({ ...readJson(SETTINGS_STORAGE_KEY, safeSettings), ...safeSettings }),
+      get: async () =>
+        applySafeSettings(await readCoreKv(CORE_KV_KEYS.SETTINGS, SETTINGS_STORAGE_KEY, safeSettings)),
+      getSync: () =>
+        applySafeSettings(readCoreKvSync(CORE_KV_KEYS.SETTINGS, SETTINGS_STORAGE_KEY, safeSettings)),
       set: async (updates) => {
-        const next = { ...readJson(SETTINGS_STORAGE_KEY, safeSettings), ...updates, ...safeSettings }
-        writeJson(SETTINGS_STORAGE_KEY, next)
+        const current = await readCoreKv(CORE_KV_KEYS.SETTINGS, SETTINGS_STORAGE_KEY, safeSettings)
+        const next = applySafeSettings({ ...current, ...updates })
+        await writeCoreKv(CORE_KV_KEYS.SETTINGS, SETTINGS_STORAGE_KEY, next)
+        for (const listener of settingsListeners) {
+          listener(updates)
+        }
         return next
       },
       listFonts: () => Promise.resolve([]),
-      onChanged: () => noopUnsubscribe
+      onChanged: (callback) => {
+        settingsListeners.add(callback)
+        return () => {
+          settingsListeners.delete(callback)
+        }
+      }
     } as Partial<PreloadApi['settings']> as PreloadApi['settings'],
     ui: {
       ...createTauriUiWindowApi(),
-      get: async () => readJson(UI_STORAGE_KEY, getDefaultUIState()),
+      get: async () =>
+        withSuppressedFeatureTips(
+          await readCoreKv(CORE_KV_KEYS.UI, UI_STORAGE_KEY, createTauriDefaultUIState())
+        ),
       set: async (updates) => {
-        writeJson(UI_STORAGE_KEY, { ...readJson(UI_STORAGE_KEY, getDefaultUIState()), ...updates })
+        const current = withSuppressedFeatureTips(
+          await readCoreKv(CORE_KV_KEYS.UI, UI_STORAGE_KEY, createTauriDefaultUIState())
+        )
+        await writeCoreKv(CORE_KV_KEYS.UI, UI_STORAGE_KEY, { ...current, ...updates })
+      },
+      recordFeatureInteraction: async (id) => {
+        const current = withSuppressedFeatureTips(
+          await readCoreKv(CORE_KV_KEYS.UI, UI_STORAGE_KEY, createTauriDefaultUIState())
+        )
+        const existing = current.featureInteractions?.[id]
+        const next: PersistedUIState = {
+          ...current,
+          featureInteractions: {
+            ...current.featureInteractions,
+            [id]: {
+              firstInteractedAt: existing?.firstInteractedAt ?? Date.now(),
+              interactionCount: (existing?.interactionCount ?? 0) + 1
+            }
+          }
+        }
+        await writeCoreKv(CORE_KV_KEYS.UI, UI_STORAGE_KEY, next)
+        return next
       },
       getZoomLevel: () => 0,
       setZoomLevel: async () => undefined,
       onCommand: () => noopUnsubscribe
     } as Partial<PreloadApi['ui']> as PreloadApi['ui'],
     onboarding: {
-      get: async () => readJson(ONBOARDING_STORAGE_KEY, getDefaultOnboardingState()),
+      get: async () =>
+        readCoreKv(CORE_KV_KEYS.ONBOARDING, ONBOARDING_STORAGE_KEY, getDefaultOnboardingState()),
+      update: async (updates) => {
+        const current = await readCoreKv(
+          CORE_KV_KEYS.ONBOARDING,
+          ONBOARDING_STORAGE_KEY,
+          getDefaultOnboardingState()
+        )
+        const next = {
+          ...current,
+          ...updates,
+          checklist: { ...current.checklist, ...updates.checklist }
+        }
+        await writeCoreKv(CORE_KV_KEYS.ONBOARDING, ONBOARDING_STORAGE_KEY, next)
+        return next
+      },
       getChatUiLaunchTipVariant: async () => 'none' as const
     } as Partial<PreloadApi['onboarding']> as PreloadApi['onboarding'],
     session: {
-      get: async () => readJson(SESSION_STORAGE_KEY, getDefaultWorkspaceSession())
+      get: async () =>
+        readCoreKv(CORE_KV_KEYS.SESSION, SESSION_STORAGE_KEY, getDefaultWorkspaceSession()),
+      set: async (state) => {
+        await writeCoreKv(CORE_KV_KEYS.SESSION, SESSION_STORAGE_KEY, state)
+      },
+      confirmRehydration: async () => undefined,
+      releaseRehydrationBarrier: async () => undefined
     } as Partial<PreloadApi['session']> as PreloadApi['session']
   }
 }

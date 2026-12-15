@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "build": {
     "beforeDevCommand": "pnpm -C ../app-orca dev:tauri",
-    "devUrl": "http://127.0.0.1:5174",
+    "devUrl": "http://127.0.0.1:5174/tauri-index.html",
     "beforeBuildCommand": "pnpm -C ../app-orca build:tauri",
     "frontendDist": "../../app-orca/out/tauri"
   },

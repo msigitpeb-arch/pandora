@@ -39,6 +39,21 @@ function subscribeWindowMaximize(callback: (maximized: boolean) => void): () => 
 export function createTauriUiWindowApi(): Partial<UiWindowApi> {
   return {
     hasNativeTitleBarOverlay: false,
+    readClipboardText: async () => {
+      try {
+        return (await navigator.clipboard?.readText()) ?? ''
+      } catch (err: unknown) {
+        console.warn('Gagal membaca clipboard:', err)
+        return ''
+      }
+    },
+    writeClipboardText: async (text: string) => {
+      try {
+        await navigator.clipboard?.writeText(text)
+      } catch (err: unknown) {
+        console.warn('Gagal menulis clipboard:', err)
+      }
+    },
     minimize: () => {
       if (isTauriRuntime()) void getCurrentWindow().minimize()
     },

@@ -19,6 +19,13 @@ export function createTauriRuntimeApi(): PreloadApi['runtime'] {
     syncWindowGraph: async () => createUnavailableRuntimeStatus(),
     getStatus: async () => createUnavailableRuntimeStatus(),
     call: async (args) => {
+      if (args.method === 'session.tabs.listAll') {
+        return {
+          id: 'tauri-session-tabs-list-all',
+          ok: true,
+          result: { snapshots: [], authoritative: true }
+        }
+      }
       if (args.method === 'bots.list') {
         return { id: 'tauri-bots-list', ok: true, result: { bots: [] } }
       }
@@ -76,12 +83,37 @@ export function createTauriRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironm
   } as Partial<PreloadApi['runtimeEnvironments']> as PreloadApi['runtimeEnvironments']
 }
 
-export function createTauriBrowserMobileApi(): Pick<PreloadApi, 'browser' | 'mobile'> {
+export function createTauriBrowserMobileApi(): Pick<
+  PreloadApi,
+  'browser' | 'browserPasswords' | 'mobile'
+> {
   return {
     browser: {
       listPasskeyRequests: () => Promise.resolve([]),
-      listSignInImportOffers: () => Promise.resolve([])
+      listSignInImportOffers: () => Promise.resolve([]),
+      sessionListProfiles: () => Promise.resolve([]),
+      onSessionProfilesChanged: () => noopUnsubscribe,
+      identityGet: () => Promise.resolve(null),
+      sessionDetectBrowsers: () => Promise.resolve([]),
+      sitePermissionsList: () => Promise.resolve([]),
+      extensionsList: () => Promise.resolve({ ok: true as const, active: false, extensions: [] }),
+      onExtensionsChanged: () => noopUnsubscribe,
+      onGuestLoadFailed: () => noopUnsubscribe,
+      onCertificateFailureChanged: () => noopUnsubscribe,
+      onNavigationUpdate: () => noopUnsubscribe
     } as Partial<PreloadApi['browser']> as PreloadApi['browser'],
+    browserPasswords: {
+      getStatus: async () => ({
+        availability: { available: false, reason: 'Unavailable in Pandora.' },
+        reauthMethod: 'none'
+      }),
+      list: async () => [],
+      listNever: async () => [],
+      onSavePrompt: () => noopUnsubscribe,
+      onSavePromptClosed: () => noopUnsubscribe,
+      onFieldFocus: () => noopUnsubscribe,
+      onFieldBlur: () => noopUnsubscribe
+    } as Partial<PreloadApi['browserPasswords']> as PreloadApi['browserPasswords'],
     mobile: {
       listNetworkInterfaces: () => Promise.resolve({ interfaces: [] }),
       listDevices: () => Promise.resolve({ devices: [] }),
