@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** perbaikan split terminal, lalu build installer `1.0.0-beta.1` (Windows di PC ini, Linux lewat Docker, macOS lewat workflow CI setelah user push). 4.4 selesai `d23c9617`. Loop e2g yang disetujui user: 4.2 → 4.3 → 4.4 → build installer `1.0.0-beta.1`; detail di `docs/plan/tickets/3.6.md` bagian Catatan.
+- **Tiket aktif:** belum ada. Loop e2g 3.6 → 4.4 + installer `1.0.0-beta.1` selesai (`612cb07d`). Berikutnya 4.5 review keamanan, atas perintah user.
 - **Branch:** `fase/3-orca-ui` (dibuat dari `fase/2-ui`, karena core Rust yang dibutuhkan ada di sana). Belum di-merge.
-- **Langkah berikutnya:** split terminal, lalu T-EXE. Baca `KNOWLEDGE.md` di root repo dulu.
+- **Langkah berikutnya:** user mengecek installer (`dist/windows`, `dist/linux`, tidak di-commit; cara build di `docs/build.md`). macOS menunggu user membuat repo GitHub dan push, lalu menjalankan workflow `Release Bundles`. Baca `KNOWLEDGE.md` dulu.
 - **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
 
 ### Catatan fase sebelumnya
@@ -94,6 +94,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-15, Claude Code (e2g) + agy, installer 1.0.0-beta.1: split terminal jalan (`d5d3b0f1`), tab dan split pulih setelah reload (`3122c0ce`), installer Windows NSIS + Linux deb/AppImage dibuild dan diuji, workflow macOS dibuat (`612cb07d`). Folder data pindah ke `app.pandora.desktop`.
 - 2026-12-15, Claude Code (e2g) + agy, 4.4 selesai: soak 1 jam 10 terminal, memori tidak naik (heap JS datar, kemiringan negatif). Temuan: split terminal tidak jalan di Tauri. User memutuskan installer Windows + Linux (Docker) + macOS (workflow CI, push oleh user).
 - 2026-12-15, Claude Code (e2g) + agy, 4.3 selesai: core dibunuh saat Claude, agy, OpenCode jalan, ketiganya dilanjutkan dengan --continue di tab yang sama; live 11/11. Temuan: service OpenCode menahan folder worktree.
 - 2026-12-15, Claude Code (e2g) + agy, 4.3 sebagian: resume agent lewat agent.start + supervisor core (c69e8bac), pemulihan pane di renderer (e1eb878d). Langkah live k belum lulus; agy kena kuota 429 di rev3.
