@@ -19,7 +19,7 @@ import {
   mapCoreStat,
   normalizeFsPathKey
 } from './fs-mapping'
-import { hasGitMetadataFsChange } from './git-change-signal'
+import { resolveGitFsChangeDebounceMs } from './git-change-signal'
 import { createFsUnsupportedApi } from './fs-unsupported'
 
 interface CachedMtime {
@@ -33,12 +33,13 @@ function isDiskConflictError(err: unknown): boolean {
 }
 
 export function subscribeCoreGitFsChanged(
-  onWorktreeChanged: (worktreePath: string) => void
+  onWorktreeChanged: (worktreePath: string, debounceMs: number) => void
 ): () => void {
   return onCoreEvent<CoreFsChangedEvent>('fs_changed', (ev) => {
     const rootPath = typeof ev?.rootPath === 'string' ? ev.rootPath.trim() : ''
-    if (rootPath && hasGitMetadataFsChange(ev)) {
-      onWorktreeChanged(rootPath)
+    const debounceMs = rootPath ? resolveGitFsChangeDebounceMs(ev) : null
+    if (rootPath && debounceMs !== null) {
+      onWorktreeChanged(rootPath, debounceMs)
     }
   })
 }
