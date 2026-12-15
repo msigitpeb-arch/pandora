@@ -74,6 +74,22 @@ fn add_list_dirty_and_duplicate_project() {
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].branch, "main");
     assert!(!list[0].dirty);
+    assert_eq!(list[0].origin_url, None);
+
+    git(
+        &ws.repo,
+        &[
+            "remote",
+            "add",
+            "origin",
+            "https://github.com/octocat/Hello-World.git",
+        ],
+    );
+    let list = svc.list_projects().unwrap();
+    assert_eq!(
+        list[0].origin_url.as_deref(),
+        Some("https://github.com/octocat/Hello-World.git")
+    );
 
     std::fs::write(ws.repo.join("untracked.txt"), "dirty\n").unwrap();
     let list = svc.list_projects().unwrap();

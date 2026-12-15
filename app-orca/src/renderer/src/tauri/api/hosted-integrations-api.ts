@@ -1,6 +1,43 @@
 import type { PreloadApi } from '../../../../preload/api-types'
 import type { HostedReviewForBranchArgs } from '../../../../shared/source-control/hosted-review/hosted-review-contracts'
 import { noopUnsubscribe } from '../../web/preload-api/web-storage'
+import { coreCall, isTauriRuntime } from '../core/core-client'
+import {
+  lookupProjectOrigin,
+  parseGitHubOriginUrl,
+  rememberProjectOrigin
+} from './github-remote'
+
+interface CoreProjectOriginEntry {
+  id: number
+  path: string
+  origin_url?: string | null
+}
+
+async function resolveGitHubRepoSlug(args: {
+  repoPath: string
+  repoId?: string
+}): Promise<{ owner: string; repo: string; host?: string } | null> {
+  if (!isTauriRuntime()) return null
+  let originUrl = lookupProjectOrigin(args)
+  if (originUrl === undefined) {
+    try {
+      const projects = await coreCall<CoreProjectOriginEntry[]>('project.list', {})
+      if (Array.isArray(projects)) {
+        for (const project of projects) {
+          if (project && project.id !== undefined && typeof project.path === 'string') {
+            rememberProjectOrigin(String(project.id), project.path, project.origin_url ?? null)
+          }
+        }
+        originUrl = lookupProjectOrigin(args)
+      }
+    } catch {
+      return null
+    }
+  }
+  const parsed = parseGitHubOriginUrl(originUrl)
+  return parsed ? { owner: parsed.owner, repo: parsed.repo, host: 'github.com' } : null
+}
 
 function createTauriHooksApi(): PreloadApi['hooks'] {
   return {
@@ -45,7 +82,7 @@ function createTauriGithubApi(): PreloadApi['gh'] {
     listAssignableUsers: async () => [],
     onWorkItemMutated: () => noopUnsubscribe,
     viewer: async () => null,
-    repoSlug: async () => null,
+    repoSlug: resolveGitHubRepoSlug,
     repoUpstream: async () => null,
     prForBranch: async () => null,
     refreshPRNow: async () => ({ kind: 'no-pr' as const, fetchedAt: 0 }),

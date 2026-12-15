@@ -7,6 +7,11 @@ import type {
 } from '../../../../shared/repository/repo-types'
 import { coreCall, isTauriRuntime, onCoreEvent } from '../core/core-client'
 import { META_KEYS, readMetaBlob, updateMetaBlob } from '../core/meta-store'
+import {
+  clearProjectOriginCache,
+  parseGitHubOriginUrl,
+  rememberProjectOrigin
+} from './github-remote'
 
 export type CoreProject = {
   id: number
@@ -15,6 +20,7 @@ export type CoreProject = {
   created_at: number
   branch?: string | null
   dirty?: boolean
+  origin_url?: string | null
 }
 
 type CoreBranchesResult = {
@@ -48,9 +54,33 @@ export function pickBadgeColor(id: string): string {
   return BADGE_PALETTE[hash % BADGE_PALETTE.length]
 }
 
-export function mapCoreProjectToRepo(project: CoreProject, meta?: Partial<Repo>): Repo {
+const avatarCache = new Map<string, Promise<string | null>>()
+
+export function clearRepoAvatarCache(): void {
+  avatarCache.clear()
+  clearProjectOriginCache()
+}
+
+function getProjectAvatarDataUrl(projectId: string, originUrl: string): Promise<string | null> {
+  const key = `${projectId}:${originUrl}`
+  const existing = avatarCache.get(key)
+  if (existing) return existing
+  const pending = coreCall<{ data_url?: string | null }>('project.avatar', {
+    project_id: Number(projectId)
+  })
+    .then((res) => (typeof res?.data_url === 'string' && res.data_url ? res.data_url : null))
+    .catch(() => null)
+  avatarCache.set(key, pending)
+  return pending
+}
+
+export async function mapCoreProjectToRepo(
+  project: CoreProject,
+  meta?: Partial<Repo>
+): Promise<Repo> {
   const id = String(project.id)
-  return {
+  rememberProjectOrigin(id, project.path, project.origin_url ?? null)
+  const base: Repo = {
     ...meta,
     id,
     path: project.path,
@@ -60,6 +90,26 @@ export function mapCoreProjectToRepo(project: CoreProject, meta?: Partial<Repo>)
     kind: 'git',
     executionHostId: 'local',
     projectGroupId: meta?.projectGroupId ?? null
+  }
+  if (meta?.repoIcon !== undefined || !project.origin_url) {
+    return base
+  }
+  const slug = parseGitHubOriginUrl(project.origin_url)
+  if (!slug) {
+    return base
+  }
+  const dataUrl = await getProjectAvatarDataUrl(id, project.origin_url)
+  if (!dataUrl) {
+    return base
+  }
+  return {
+    ...base,
+    repoIcon: {
+      type: 'image',
+      source: 'github',
+      src: dataUrl,
+      label: `${slug.owner}/${slug.repo}`
+    }
   }
 }
 
@@ -97,7 +147,9 @@ async function listRepos(): Promise<Repo[]> {
     coreCall<CoreProject[]>('project.list', {}),
     readMetaBlob<RepoMetaStore>(META_KEYS.REPOS, DEFAULT_REPO_META)
   ])
-  const repos = projects.map((p) => mapCoreProjectToRepo(p, metaStore.byId[String(p.id)]))
+  const repos = await Promise.all(
+    projects.map((p) => mapCoreProjectToRepo(p, metaStore.byId[String(p.id)]))
+  )
   return sortReposByOrder(repos, metaStore.order)
 }
 
@@ -123,7 +175,7 @@ async function addRepo(args: {
           }
         }))
       : await readMetaBlob<RepoMetaStore>(META_KEYS.REPOS, DEFAULT_REPO_META)
-    return { repo: mapCoreProjectToRepo(project, metaStore.byId[id]) }
+    return { repo: await mapCoreProjectToRepo(project, metaStore.byId[id]) }
   } catch (err: unknown) {
     return { error: err instanceof Error ? err.message : String(err) }
   }
@@ -231,6 +283,9 @@ export function createTauriReposApi(): RepositoryApi {
     removeForHost: async ({ repoId }) => {
       if (!isTauriRuntime()) return
       await coreCall('project.remove', { id: Number(repoId) })
+      for (const key of avatarCache.keys()) {
+        if (key.startsWith(`${repoId}:`)) avatarCache.delete(key)
+      }
       await updateMetaBlob<RepoMetaStore>(META_KEYS.REPOS, DEFAULT_REPO_META, (cur) => {
         const nextById = { ...cur.byId }
         delete nextById[repoId]

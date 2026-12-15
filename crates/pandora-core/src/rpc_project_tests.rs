@@ -89,6 +89,68 @@ async fn project_branches_unknown_id_returns_invalid_error() {
 }
 
 #[tokio::test]
+async fn project_avatar_returns_null_for_unknown_or_non_github_and_reads_cache() {
+    use crate::project::avatar::{encode_data_url, write_cached_avatar, AvatarFormat};
+
+    let tmp = TempDir::new();
+    let (repo, data) = init_repo(&tmp.0);
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let project = ProjectService::new(&store, &data)
+        .add_project(&repo)
+        .unwrap();
+
+    let missing_resp = call(
+        &store,
+        &data,
+        Request::new(20, "project.avatar", json!({ "project_id": 999 })),
+    )
+    .await;
+    assert_eq!(missing_resp.result.unwrap()["data_url"], Value::Null);
+
+    git(
+        &repo,
+        &[
+            "remote",
+            "add",
+            "origin",
+            "https://gitlab.com/octocat/repo.git",
+        ],
+    )
+    .unwrap();
+    let non_gh_resp = call(
+        &store,
+        &data,
+        Request::new(21, "project.avatar", json!({ "project_id": project.id })),
+    )
+    .await;
+    assert_eq!(non_gh_resp.result.unwrap()["data_url"], Value::Null);
+
+    git(
+        &repo,
+        &[
+            "remote",
+            "set-url",
+            "origin",
+            "git@github.com:octocat/Hello-World.git",
+        ],
+    )
+    .unwrap();
+    let png_bytes = [0x89, b'P', b'N', b'G', 1, 2, 3];
+    write_cached_avatar(&data, "octocat", AvatarFormat::Png, &png_bytes).unwrap();
+
+    let cached_resp = call(
+        &store,
+        &data,
+        Request::new(22, "project.avatar", json!({ "project_id": project.id })),
+    )
+    .await;
+    assert_eq!(
+        cached_resp.result.unwrap()["data_url"],
+        encode_data_url(AvatarFormat::Png, &png_bytes).unwrap()
+    );
+}
+
+#[tokio::test]
 async fn orch_remove_cleans_up_half_deleted_worktree_inside_data_dir() {
     let tmp = TempDir::new();
     let (repo, data) = init_repo(&tmp.0);

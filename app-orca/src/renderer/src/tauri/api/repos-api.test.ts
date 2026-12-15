@@ -18,7 +18,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 }))
 
 import { clearMetaStoreCache } from '../core/meta-store'
-import { createTauriReposApi, pickBadgeColor } from './repos-api'
+import { clearRepoAvatarCache, createTauriReposApi, pickBadgeColor } from './repos-api'
 
 describe('repos-api', () => {
   beforeEach(() => {
@@ -28,6 +28,7 @@ describe('repos-api', () => {
     mockState.onCoreEvent.mockReturnValue(() => {})
     mockState.invoke.mockReset()
     clearMetaStoreCache()
+    clearRepoAvatarCache()
   })
 
   it('maps core projects to Repo with meta overrides and fixed badge color', async () => {
@@ -130,5 +131,74 @@ describe('repos-api', () => {
     })
     expect(await api.searchBaseRefs({ repoId: '1', query: 'a' })).toEqual([])
     expect(mockState.coreCall).not.toHaveBeenCalled()
+  })
+
+  it('populates github repoIcon from project.avatar once per session and leaves null without repoIcon', async () => {
+    let avatarCalls = 0
+    mockState.coreCall.mockImplementation(async (method: string, params?: Record<string, unknown>) => {
+      if (method === 'project.list') {
+        return [
+          {
+            id: 1,
+            path: 'D:/gh-ok',
+            name: 'gh-ok',
+            created_at: 1700000000,
+            origin_url: 'https://github.com/octocat/Hello-World.git'
+          },
+          {
+            id: 2,
+            path: 'D:/gh-null',
+            name: 'gh-null',
+            created_at: 1700000100,
+            origin_url: 'git@github.com:octocat/NoAvatar.git'
+          },
+          {
+            id: 3,
+            path: 'D:/gh-custom',
+            name: 'gh-custom',
+            created_at: 1700000200,
+            origin_url: 'https://github.com/octocat/CustomIcon.git'
+          },
+          {
+            id: 4,
+            path: 'D:/gitlab',
+            name: 'gitlab',
+            created_at: 1700000300,
+            origin_url: 'https://gitlab.com/octocat/Other.git'
+          }
+        ]
+      }
+      if (method === 'setting.get') {
+        return {
+          value: JSON.stringify({
+            byId: { '3': { repoIcon: { type: 'lucide', name: 'Rocket' } } },
+            order: []
+          })
+        }
+      }
+      if (method === 'project.avatar') {
+        avatarCalls += 1
+        return {
+          data_url: params?.project_id === 1 ? 'data:image/png;base64,AAAA' : null
+        }
+      }
+      return null
+    })
+
+    const api = createTauriReposApi()
+    const first = await api.list()
+    expect(first[0].repoIcon).toEqual({
+      type: 'image',
+      source: 'github',
+      src: 'data:image/png;base64,AAAA',
+      label: 'octocat/Hello-World'
+    })
+    expect(first[1].repoIcon).toBeUndefined()
+    expect(first[2].repoIcon).toEqual({ type: 'lucide', name: 'Rocket' })
+    expect(first[3].repoIcon).toBeUndefined()
+    expect(avatarCalls).toBe(2)
+
+    await api.list()
+    expect(avatarCalls).toBe(2)
   })
 })
