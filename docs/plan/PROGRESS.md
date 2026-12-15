@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **4.3 `doing`** (resume dan pemulihan). 4.2 selesai `a1a71e64`. Loop e2g yang disetujui user: 4.2 → 4.3 → 4.4 → build installer `1.0.0-beta.1`; detail di `docs/plan/tickets/3.6.md` bagian Catatan.
+- **Tiket aktif:** **4.4 `doing`** (performa). 4.3 selesai `e1eb878d`. Loop e2g yang disetujui user: 4.2 → 4.3 → 4.4 → build installer `1.0.0-beta.1`; detail di `docs/plan/tickets/3.6.md` bagian Catatan.
 - **Branch:** `fase/3-orca-ui` (dibuat dari `fase/2-ui`, karena core Rust yang dibutuhkan ada di sana). Belum di-merge.
-- **Langkah berikutnya:** tiket 4.3, T4.3b rev3 (lihat Titik jeda tiket). Baca `KNOWLEDGE.md` di root repo dulu.
+- **Langkah berikutnya:** tiket 4.4. Baca `KNOWLEDGE.md` di root repo dulu.
 - **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
 
 ### Catatan fase sebelumnya
@@ -71,8 +71,8 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 3.6 | Pensiunkan UI Svelte, e2e UI baru | done | 0861ec67 | 2026-12-15 |
 | 4.1 | Alur end to end | done | fb2f7f57 | 2026-12-15 |
 | 4.2 | Agent gelombang 2 | done | a1a71e64 | Gemini/Codex dari docs, belum diuji |
-| 4.3 | Resume dan pemulihan | doing | | |
-| 4.4 | Performa | todo | | |
+| 4.3 | Resume dan pemulihan | done | e1eb878d | live 11/11 termasuk kill core |
+| 4.4 | Performa | doing | | |
 | 4.5 | Review keamanan | todo | | |
 | 4.6 | Paket dan onboarding | todo | | |
 | 4.7 | Rilis v1 | todo | | |
@@ -94,6 +94,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-15, Claude Code (e2g) + agy, 4.3 selesai: core dibunuh saat Claude, agy, OpenCode jalan, ketiganya dilanjutkan dengan --continue di tab yang sama; live 11/11. Temuan: service OpenCode menahan folder worktree.
 - 2026-12-15, Claude Code (e2g) + agy, 4.3 sebagian: resume agent lewat agent.start + supervisor core (c69e8bac), pemulihan pane di renderer (e1eb878d). Langkah live k belum lulus; agy kena kuota 429 di rev3.
 - 2026-12-15, Claude Code (e2g) + agy, 4.2 selesai: aturan status OpenCode (idle dari layar asli), Gemini/Codex dari docs (belum diuji), deteksi shim gemini di agent.list. Prompt tidak dikirim ke OpenCode karena modelnya lewat router.
 - 2026-12-15, Claude Code (e2g) + agy, 4.1 selesai: uji live Claude + agy paralel, 2 bug diperbaiki (refresh Changes untuk file kerja, watcher worktree dibuat ulang); live 10/10 tiga kali berturut-turut.
