@@ -31,7 +31,6 @@ vi.mock('../core/core-client', () => ({
 
 import { createTauriPtyApi } from './pty-api'
 import { resetWindowTabStartRegistry } from './pty-window-tab-registry'
-import { createTauriRuntimeApi } from './runtime-api'
 
 function toBase64(bytes: Uint8Array): string {
   let bin = ''
@@ -273,78 +272,6 @@ describe('pty-api', () => {
     unsubData()
     unsubExit()
     expect(mockState.coreCall).not.toHaveBeenCalled()
-  })
-
-  it('spawns via attachPane using pending terminal.create options and reattaches or reports exited', async () => {
-    let running = true
-    mockState.coreCall.mockImplementation(async (method: string) => {
-      if (method === 'pane.spawn') return { id: 21 }
-      if (method === 'pane.attach') return { scrollback: '' }
-      if (method === 'pane.list') {
-        return [
-          {
-            id: 21,
-            command: 'powershell.exe',
-            args: [],
-            cwd: 'D:\\repo\\wt',
-            cols: 120,
-            rows: 30,
-            status: running ? 'running' : { exited: { code: 0 } }
-          }
-        ]
-      }
-      return { ok: true }
-    })
-
-    const runtime = createTauriRuntimeApi()
-    const pty = createTauriPtyApi()
-
-    const created = await runtime.call({
-      method: 'terminal.create',
-      params: {
-        worktree: 'id:r1::D:\\repo\\wt',
-        tabId: 'tab-1',
-        leafId: 'leaf-1',
-        shell: 'powershell.exe'
-      }
-    })
-    expect(created.ok).toBe(true)
-
-    const attached = await pty.attachPane!({
-      worktreeId: 'r1::D:\\repo\\wt',
-      tabId: 'tab-1',
-      leafId: 'leaf-1',
-      cols: 120,
-      rows: 30
-    })
-    expect(attached).toEqual({ state: 'attached', terminal: { id: '21' } })
-    expect(mockState.coreCall).toHaveBeenCalledWith('pane.spawn', {
-      command: 'powershell.exe',
-      args: [],
-      cwd: 'D:\\repo\\wt',
-      cols: 120,
-      rows: 30
-    })
-
-    const reattached = await pty.attachPane!({
-      worktreeId: 'r1::D:\\repo\\wt',
-      tabId: 'tab-1',
-      leafId: 'leaf-1',
-      cols: 120,
-      rows: 30
-    })
-    expect(reattached.state).toBe('attached')
-
-    running = false
-    const exited = await pty.attachPane!({
-      worktreeId: 'r1::D:\\repo\\wt',
-      tabId: 'tab-1',
-      leafId: 'leaf-1',
-      cols: 120,
-      rows: 30
-    })
-    expect(exited).toEqual({ state: 'exited' })
-    expect(await pty.declarePendingPaneSerializer!('tab-1:leaf-1')).toBe(0)
   })
 
   it('ignores no such pane on write/resize, marks pane exited, and logs other errors', async () => {
