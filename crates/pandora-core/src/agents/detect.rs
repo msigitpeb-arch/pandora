@@ -34,6 +34,10 @@ pub fn detect(spec: &AgentSpec) -> Detection {
         return Detection::missing();
     };
     let version = run_version(&path, &spec.version_args);
+    evaluate_version(spec, path, version)
+}
+
+pub fn evaluate_version(spec: &AgentSpec, path: PathBuf, version: Option<String>) -> Detection {
     let matches = version.as_deref().is_some_and(|v| matches_pattern(spec, v));
     Detection {
         installed: true,
@@ -41,6 +45,27 @@ pub fn detect(spec: &AgentSpec) -> Detection {
         version,
         matches,
     }
+}
+
+pub fn unverified_reason(spec: &AgentSpec, det: &Detection) -> Option<String> {
+    if det.installed && !det.matches {
+        return Some(match &det.version {
+            Some(v) => format!(
+                "version output '{v}' does not match '{}' (possible shim)",
+                spec.version_pattern
+            ),
+            None => format!("version output did not match '{}'", spec.version_pattern),
+        });
+    }
+    if !spec.verified {
+        let note = spec.notes.trim();
+        return Some(if note.is_empty() {
+            "agent is not yet verified".to_owned()
+        } else {
+            note.to_owned()
+        });
+    }
+    None
 }
 
 pub fn matches_pattern(spec: &AgentSpec, version: &str) -> bool {
@@ -132,5 +157,46 @@ version_pattern = ".*"
 
         let claude = reg.get("claude").unwrap();
         assert!(matches_pattern(claude, "2.1.224 (Claude Code)"));
+    }
+
+    #[test]
+    fn gemini_shim_version_fails_pattern_and_reports_reason() {
+        let reg = Registry::builtin().unwrap();
+        let gemini = reg.get("gemini").unwrap();
+        let det = evaluate_version(
+            gemini,
+            PathBuf::from("gemini"),
+            Some("0.66.0 (Antigravity 1.4.12)".to_owned()),
+        );
+        assert!(det.installed);
+        assert!(!det.matches);
+        let reason = unverified_reason(gemini, &det).expect("shim must produce a reason");
+        assert!(reason.contains("0.66.0 (Antigravity 1.4.12)"));
+        assert!(reason.contains("shim"));
+    }
+
+    #[test]
+    fn verified_spec_with_shim_output_is_still_flagged() {
+        let spec = crate::agents::parse(
+            r#"
+id = "gemini"
+name = "Gemini CLI"
+binary = "gemini"
+version_pattern = '^\d+\.\d+\.\d+\s*$'
+verified = true
+"#,
+        )
+        .unwrap();
+        let det = evaluate_version(
+            &spec,
+            PathBuf::from("gemini"),
+            Some("0.66.0 (Antigravity 1.4.12)".to_owned()),
+        );
+        assert!(!det.matches);
+        assert!(unverified_reason(&spec, &det).is_some());
+
+        let clean = evaluate_version(&spec, PathBuf::from("gemini"), Some("0.66.0".to_owned()));
+        assert!(clean.matches);
+        assert_eq!(unverified_reason(&spec, &clean), None);
     }
 }

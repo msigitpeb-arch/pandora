@@ -9,6 +9,7 @@ use serde_json::json;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
+use crate::agents::detect::{unverified_reason, Detection};
 use crate::agents::{build_args, detect, AgentSpec, ChatMode, LaunchOptions, Registry};
 use crate::chat::ChatService;
 use crate::pty::{PtyManager, SpawnSpec};
@@ -51,6 +52,7 @@ struct AgentListItem {
     id: String,
     name: String,
     verified: bool,
+    unverified_reason: Option<String>,
     docs_url: String,
     installed: bool,
     version: Option<String>,
@@ -118,28 +120,40 @@ fn spawn_detect(
 ) -> JoinHandle<AgentListItem> {
     tokio::task::spawn_blocking(move || {
         let det = detect(&spec);
-        let structured = spec.structured.is_some();
-        let models_flag = spec.model.is_some();
-        let effort_values = spec
-            .effort
-            .as_ref()
-            .map(|e| e.values.clone())
-            .unwrap_or_default();
-        let chat = build_agent_chat_info(&spec, ack, cache.as_ref());
-        AgentListItem {
-            id: spec.id,
-            name: spec.name,
-            verified: spec.verified,
-            docs_url: spec.docs_url,
-            installed: det.installed,
-            version: det.version,
-            matches: det.matches,
-            structured,
-            models_flag,
-            effort_values,
-            chat,
-        }
+        build_agent_list_item(spec, det, ack, cache.as_ref())
     })
+}
+
+fn build_agent_list_item(
+    spec: AgentSpec,
+    det: Detection,
+    ack: bool,
+    cache: Option<&ModelsCache>,
+) -> AgentListItem {
+    let verified = spec.verified && (!det.installed || det.matches);
+    let reason = unverified_reason(&spec, &det);
+    let structured = spec.structured.is_some();
+    let models_flag = spec.model.is_some();
+    let effort_values = spec
+        .effort
+        .as_ref()
+        .map(|e| e.values.clone())
+        .unwrap_or_default();
+    let chat = build_agent_chat_info(&spec, ack, cache);
+    AgentListItem {
+        id: spec.id,
+        name: spec.name,
+        verified,
+        unverified_reason: reason,
+        docs_url: spec.docs_url,
+        installed: det.installed,
+        version: det.version,
+        matches: det.matches,
+        structured,
+        models_flag,
+        effort_values,
+        chat,
+    }
 }
 
 pub(crate) struct AgentStartConfig {

@@ -7,7 +7,7 @@ default_args = []
 verified = false
 chat = "terminal"
 docs_url = "https://github.com/google-gemini/gemini-cli"
-notes = "Gemini CLI diganti Antigravity CLI sejak 18 Jun 2026; binary gemini bisa berupa shim Antigravity, version_pattern membedakannya; path [skills] belum terverifikasi"
+notes = "Gemini CLI asli belum diuji; di PC uji binary gemini adalah shim Antigravity; version_pattern membedakannya; path [skills] belum terverifikasi"
 
 [model]
 flag = "--model"
@@ -25,6 +25,17 @@ project_dir = ".gemini/skills"
 format = "skill-md"
 
 [status]
-working = []
-blocked = []
-idle = []
+working = [
+    '\(esc to cancel\b',
+    '^\s*[\u{2800}-\u{28FF}]\s+\w+.*(?:\.\.\.|…)',
+]
+blocked = [
+    '^\s*(?:[?❯!]\s+)?Allow execution of\b',
+    '^\s*(?:[?❯!]\s+)?Apply this change\?',
+    '^\s*(?:●\s*)?(?:\d+\.\s+)?Yes, allow once\b',
+    '^\s*(?:[?❯!]\s+)?Do you trust this folder\?',
+]
+idle = [
+    '>\s+Type your message',
+    '^\s*(?:│\s*)?>\s*$',
+]
