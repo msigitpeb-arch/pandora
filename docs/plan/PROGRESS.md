@@ -6,7 +6,7 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **3.4 `todo`** (git dan fs: panel kanan, diff, editor). 3.3 selesai `ae678e5c`; catatan tindak lanjut di `docs/plan/tickets/3.3.md`.
+- **Tiket aktif:** **3.5 `todo`** (default aman, fitur belum tersedia). 3.4 selesai `a8bd3b14`; tindak lanjut di `docs/plan/tickets/3.4.md`.
 - **Branch:** `fase/3-orca-ui` (dibuat dari `fase/2-ui`, karena core Rust yang dibutuhkan ada di sana). Belum di-merge.
 - **Cek visual 2.12–2.15 (14 Des, app terisolasi lewat CDP, agy chat sungguhan):** alur jalan. Temuan belum diperbaiki: (1) link `file:` di jawaban tampil sebagai markdown mentah (markdown-it menolak `file:`); (2) judul tool memakai path absolut panjang, sebaiknya relatif worktree; (3) kartu Claude punya tautan "Aktifkan chat Claude" dan toggle opt-in untuk hal yang sama; (4) halaman Agent: scrollbar di tengah, ruang kosong kanan; (5) dialog Add project tanpa scrim; (6) select di dialog Workspace baru bertipografi tebal, beda dengan input; (7) chevron blok aktivitas tidak berputar saat dibuka. Chat Claude belum dicek (opt-in tidak dinyalakan).
 - **Bug kritis (14 Des): diperbaiki di `1fd72a1`.** `agy acp` tidak lagi diberi `--model`/`--effort`; model/effort diterapkan lewat `session/set_config_option` setelah `session/new`. Turn gagal ditutup dengan item error, stderr agent masuk log warn, judul tool memakai path relatif. UI chat dirapikan di `ab316b3` (link `file:`, turn gagal, medan titik hanya empty state, chevron, pill model+effort). Belum diuji dengan agy sungguhan.
@@ -63,7 +63,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 3.1 | UI Orca boot di Tauri, merek Pandora, title bar | done | 837bd280 | 2026-12-15 |
 | 3.2 | Port namespace inti (repos, projects, worktrees, settings, dialog, clipboard) | done | 711e93f9 | 2026-12-15 |
 | 3.3 | Terminal dan agent (pty, agentStatus, hooks, menu +) | done | ae678e5c | |
-| 3.4 | git dan fs (panel kanan, diff, editor) | todo | | |
+| 3.4 | git dan fs (panel kanan, diff, editor) | done | a8bd3b14 | |
 | 3.5 | Default aman dan fitur belum tersedia | todo | | |
 | 3.6 | Pensiunkan UI Svelte, e2e UI baru | todo | | |
 | 4.1 | Alur end to end | todo | | |
@@ -91,6 +91,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-15, Claude Code (e2g) + agy, 3.4 selesai: RPC fs/git di core (penjaga root, watcher notify), window.api fs/git, editor terbuka lokal. Live: explorer, status git, editor, stage+commit terbukti; skrip live 8/9 pada run terakhir (langkah file rapuh, lihat tiket).
 - 2026-12-15, Claude Code (e2g) + agy, 3.3 selesai: agent dari menu + lewat core agent.start tanpa bypass, status di sidebar, Delete worktree dengan terminal aktif; check:tauri-live 8/8 (termasuk terminal dan Claude), verify OK.
 - 2026-12-15, Claude Code (e2g) + agy, 3.3: terminal Orca lewat pane core jalan live; menu + agent, agent.start aman, agentStatus, default izin dipaksa aman (wip). Dijeda: kuota agy habis (429) saat rev1 (routing agent terminal-tui ke agent.start, Delete dengan terminal aktif, worktree setengah terhapus).
 - 2026-12-15, Claude Code (e2g) + agy, 3.2: core dapat orch.create tanpa agent + branch kustom, event orch, preflight.git, open_path; UI Orca memanggil core untuk repos/worktrees/project groups/settings/session/keybindings; stub agar Settings dan Create workspace tidak crash. Uji live CDP di app sungguhan 6/6 PASS. Ditemukan dan diperbaiki: jendela tauri:orca 3.1 memuat entry Electron. verify OK.
