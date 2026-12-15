@@ -69,7 +69,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 3.4 | git dan fs (panel kanan, diff, editor) | done | a8bd3b14 | |
 | 3.5 | Default aman dan fitur belum tersedia | done | c8c13e83 | |
 | 3.6 | Pensiunkan UI Svelte, e2e UI baru | done | 0861ec67 | 2026-12-15 |
-| 3.7 | Celah UI Orca di Tauri setelah beta 1 | doing | | blank terminal, settings agent, avatar, chat |
+| 3.7 | Celah UI Orca di Tauri setelah beta 1 | paused | | blank terminal, settings agent, avatar, chat |
 | 4.1 | Alur end to end | done | fb2f7f57 | 2026-12-15 |
 | 4.2 | Agent gelombang 2 | done | a1a71e64 | Gemini/Codex dari docs, belum diuji |
 | 4.3 | Resume dan pemulihan | done | e1eb878d | live 11/11 termasuk kill core |
@@ -95,6 +95,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-15, Claude Code (e2g) + agy, 3.7 jeda: T1 sebagian (`c295eb60`, blank terminal + core terpisah per home). T1 rev2 (pane ganda) menunggu kuota agy.
 - 2026-12-15, Claude Code (e2g) + agy, installer 1.0.0-beta.1: split terminal jalan (`d5d3b0f1`), tab dan split pulih setelah reload (`3122c0ce`), installer Windows NSIS + Linux deb/AppImage dibuild dan diuji, workflow macOS dibuat (`612cb07d`). Folder data pindah ke `app.pandora.desktop`.
 - 2026-12-15, Claude Code (e2g) + agy, 4.4 selesai: soak 1 jam 10 terminal, memori tidak naik (heap JS datar, kemiringan negatif). Temuan: split terminal tidak jalan di Tauri. User memutuskan installer Windows + Linux (Docker) + macOS (workflow CI, push oleh user).
 - 2026-12-15, Claude Code (e2g) + agy, 4.3 selesai: core dibunuh saat Claude, agy, OpenCode jalan, ketiganya dilanjutkan dengan --continue di tab yang sama; live 11/11. Temuan: service OpenCode menahan folder worktree.
