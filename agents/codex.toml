@@ -7,7 +7,7 @@ default_args = []
 verified = false
 chat = "terminal"
 docs_url = "https://github.com/openai/codex"
-notes = "codex tidak terpasang di mesin dev; flag model/effort dan path [skills] dari docs, belum dicek"
+notes = "Codex belum terpasang di PC uji, aturan dari dokumentasi; flag model/effort dan path [skills] dari docs, belum dicek"
 
 [model]
 flag = "--model"
@@ -29,6 +29,16 @@ project_dir = ".agents/skills"
 format = "skill-md"
 
 [status]
-working = []
-blocked = []
-idle = []
+working = [
+    '\besc to interrupt\b',
+    '^\s*[•◦]\s+Working\s+\(\d+s',
+]
+blocked = [
+    '^\s*Would you like to (?:run the following command|make the following edits)\?',
+    '^\s*(?:›\s*)?\d+\.\s+Yes, proceed\b',
+    '^\s*(?:Do you trust the contents of this directory\?|Trust this directory\b)',
+]
+idle = [
+    '^\s*›\s*$',
+    '^\s*\?\s+for shortcuts\b',
+]

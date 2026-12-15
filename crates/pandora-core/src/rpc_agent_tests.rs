@@ -193,3 +193,30 @@ async fn agent_status_list_returns_tracked_panes() {
         ])
     );
 }
+
+#[test]
+fn agent_list_marks_gemini_shim_unverified_with_reason_and_no_bypass() {
+    use crate::agents::detect::evaluate_version;
+
+    let reg = Registry::builtin().unwrap();
+    let gemini = reg.get("gemini").unwrap().clone();
+    let det = evaluate_version(
+        &gemini,
+        PathBuf::from("gemini"),
+        Some("0.66.0 (Antigravity 1.4.12)".to_owned()),
+    );
+    let item = build_agent_list_item(gemini.clone(), det, false, None);
+    let val = serde_json::to_value(&item).unwrap();
+
+    assert_eq!(val["id"], "gemini");
+    assert_eq!(val["installed"], true);
+    assert_eq!(val["matches"], false);
+    assert_eq!(val["verified"], false);
+    assert_eq!(val["version"], "0.66.0 (Antigravity 1.4.12)");
+    assert!(val["unverified_reason"]
+        .as_str()
+        .is_some_and(|r| r.contains("shim")));
+
+    let default_args = build_args(&gemini, &LaunchOptions::default()).unwrap();
+    assert!(default_args.is_empty());
+}

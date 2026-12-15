@@ -7,7 +7,7 @@ default_args = []
 verified = true
 chat = "terminal"
 docs_url = "https://opencode.ai/docs"
-notes = "TUI interaktif tidak punya flag model/effort; hanya opencode run; path [skills] belum terverifikasi"
+notes = "TUI interaktif tidak punya flag model/effort; hanya opencode run; path [skills] belum terverifikasi; status working/blocked dari dokumentasi, belum direkam dari layar asli"
 
 [bypass]
 args = ["--auto"]
@@ -26,6 +26,16 @@ protocol = "acp"
 args = ["acp"]
 
 [status]
-working = []
-blocked = []
-idle = []
+working = [
+    '\besc\s+(?:again to\s+)?interrupt\b',
+    '^\s*(?:Generating|Working)\.\.\.\s*$',
+]
+blocked = [
+    '^\s*(?:┃\s+)?(?:△\s+)?Permission [Rr]equired\b',
+    '\bAllow once\b.*\bReject\b',
+    '^\s*(?:┃\s+)?(?:[❯>•▸]\s+)?Allow once\s*$',
+]
+idle = [
+    '┃\s+Ask anything',
+    '\bctrl\+p commands\b',
+]

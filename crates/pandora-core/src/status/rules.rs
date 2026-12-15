@@ -143,4 +143,72 @@ mod tests {
         let worked_line = vec!["✻ Worked for 4s".to_owned(), ">".to_owned()];
         assert_eq!(classify(rules, &worked_line), Some(AgentState::Idle));
     }
+
+    #[test]
+    fn opencode_documented_and_prose_rules() {
+        let reg = crate::agents::Registry::builtin().unwrap();
+        let rules = reg.status_rules("opencode").unwrap();
+
+        let prose = vec!["Ask anything about permission required or interrupt.".to_owned()];
+        assert_eq!(classify(rules, &prose), None);
+
+        let working = vec![
+            "┃  Ask anything…".to_owned(),
+            "  esc interrupt  ctrl+p commands".to_owned(),
+        ];
+        assert_eq!(classify(rules, &working), Some(AgentState::Working));
+
+        let blocked = vec![
+            "┃  △ Permission required".to_owned(),
+            "┃  Allow once   Allow always   Reject".to_owned(),
+        ];
+        assert_eq!(classify(rules, &blocked), Some(AgentState::Blocked));
+    }
+
+    #[test]
+    fn gemini_and_codex_documented_rules() {
+        let reg = crate::agents::Registry::builtin().unwrap();
+
+        let gemini = reg.status_rules("gemini").unwrap();
+        assert_eq!(
+            classify(gemini, &["I need to ask permission first.".to_owned()]),
+            None
+        );
+        assert_eq!(
+            classify(gemini, &["⠋ Thinking... (esc to cancel, 4s)".to_owned()]),
+            Some(AgentState::Working)
+        );
+        assert_eq!(
+            classify(gemini, &["? Allow execution of: 'ls'?".to_owned()]),
+            Some(AgentState::Blocked)
+        );
+        assert_eq!(
+            classify(
+                gemini,
+                &["│ >   Type your message or @path/to/file".to_owned()]
+            ),
+            Some(AgentState::Idle)
+        );
+
+        let codex = reg.status_rules("codex").unwrap();
+        assert_eq!(
+            classify(codex, &["Would you like to proceed later?".to_owned()]),
+            None
+        );
+        assert_eq!(
+            classify(codex, &["• Working (3s • esc to interrupt)".to_owned()]),
+            Some(AgentState::Working)
+        );
+        assert_eq!(
+            classify(
+                codex,
+                &["Would you like to run the following command?".to_owned()]
+            ),
+            Some(AgentState::Blocked)
+        );
+        assert_eq!(
+            classify(codex, &["›".to_owned(), "? for shortcuts".to_owned()]),
+            Some(AgentState::Idle)
+        );
+    }
 }
