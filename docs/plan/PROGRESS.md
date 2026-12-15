@@ -8,10 +8,13 @@ Agent berikutnya mulai dari sini.
 
 - **Tiket aktif:** **3.6 `todo`** (pensiunkan UI Svelte, e2e UI baru). 3.5 selesai `c8c13e83`; tindak lanjut di `docs/plan/tickets/3.5.md`.
 - **Branch:** `fase/3-orca-ui` (dibuat dari `fase/2-ui`, karena core Rust yang dibutuhkan ada di sana). Belum di-merge.
+- **Langkah berikutnya:** tiket 3.6 (pensiunkan UI Svelte di `app/`, e2e pindah ke UI Orca di `app-orca/`). Baca `KNOWLEDGE.md` di root repo dulu: arsitektur UI Orca + core, default aman, cara uji live (CDP 9222), jebakan.
+- **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
+
+### Catatan fase sebelumnya
+
 - **Cek visual 2.12–2.15 (14 Des, app terisolasi lewat CDP, agy chat sungguhan):** alur jalan. Temuan belum diperbaiki: (1) link `file:` di jawaban tampil sebagai markdown mentah (markdown-it menolak `file:`); (2) judul tool memakai path absolut panjang, sebaiknya relatif worktree; (3) kartu Claude punya tautan "Aktifkan chat Claude" dan toggle opt-in untuk hal yang sama; (4) halaman Agent: scrollbar di tengah, ruang kosong kanan; (5) dialog Add project tanpa scrim; (6) select di dialog Workspace baru bertipografi tebal, beda dengan input; (7) chevron blok aktivitas tidak berputar saat dibuka. Chat Claude belum dicek (opt-in tidak dinyalakan).
 - **Bug kritis (14 Des): diperbaiki di `1fd72a1`.** `agy acp` tidak lagi diberi `--model`/`--effort`; model/effort diterapkan lewat `session/set_config_option` setelah `session/new`. Turn gagal ditutup dengan item error, stderr agent masuk log warn, judul tool memakai path relatif. UI chat dirapikan di `ab316b3` (link `file:`, turn gagal, medan titik hanya empty state, chevron, pill model+effort). Belum diuji dengan agy sungguhan.
-- **Langkah berikutnya:** uji chat agy dan opencode sungguhan (effort terisi) lewat harness `pnpm -C app e2e`. Sisa cacat UI 4–9, 12, 13 di vault menunggu rekaman Orca per alur (`docs/plan/rekaman-orca.md`); user akan merekam. Lalu 3.1.
-- **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
 - **Catatan fase 2:** Semua view 2.1–2.10 selesai, 25 test Vitest + `svelte-check` 0 error + Rust workspace test `verify: OK`. Cek visual semua halaman dilakukan di browser Vite dev (`1440x900`); alur live bersama `pandora-core` + CLI agent asli (chat stream, PTY live, handoff live, lampiran docx/sensitif, dispatch worker, skill konflik, notifikasi OS terblur, restart core live) belum diuji desktop end-to-end (masuk 3.1).
 - **Catatan fase 1:** Fase 1 selesai di `fase/1-backend` (`0434da8`, 159 test). Belum di-merge ke `main`.
 

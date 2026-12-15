@@ -1,0 +1,88 @@
+# Knowledge Pandora: Fase 3 (UI Orca di Tauri)
+
+Pengetahuan kerja Fase 3 Pandora: cara UI Orca (React, MIT) dijalankan di webview Tauri dengan core Rust Pandora sebagai backend, keputusan keamanan, cara uji, dan jebakan yang sudah ditemui. Status dan rincian per tiket tetap di repo (`docs/plan/PROGRESS.md`, `docs/plan/tickets/3.x.md`, spek `docs/plan/fase-3-port-orca.md`).
+
+Salinan di repo dari note vault `D:\Obsidian Vault\02 - Projects\Orca x herdr\Fase 3 - UI Orca di Tauri.md`. Perbarui keduanya saat tiket selesai.
+
+## Posisi (15 Des 2026)
+
+- Branch `fase/3-orca-ui` (dari `fase/2-ui`), belum di-merge, belum di-push.
+- Selesai: 3.1 boot dan merek, 3.2 namespace inti, 3.3 terminal dan agent, 3.4 git dan fs, 3.5 default aman.
+- Sisa 8 tiket: **3.6** (pensiunkan UI Svelte di `app/`, e2e pindah ke UI baru), lalu Fase 4: 4.1 alur end to end, 4.2 agent gelombang 2, 4.3 resume dan pemulihan, 4.4 performa, 4.5 review keamanan, 4.6 paket dan onboarding, 4.7 rilis v1.
+
+## Arsitektur
+
+| Bagian | Lokasi | Isi |
+|---|---|---|
+| UI Orca (vendor) | `app-orca/` | Renderer React Orca, disalin utuh (MIT, atribusi di `THIRD_PARTY_NOTICES.md`). Dikecualikan dari batas ukuran file. |
+| Adapter Pandora | `app-orca/src/renderer/src/tauri/` | Membangun `window.api` untuk Tauri (`tauri-preload-api.ts`, set `globalThis.__PANDORA_TAURI__ = true`). Per namespace di `tauri/api/*-api.ts`. |
+| Jembatan ke core | `tauri/core/core-client.ts` | `coreCall(method, params)` dan `onCoreEvent(nama, cb)`. |
+| Core | `crates/pandora-core` | Daemon Rust: project, worktree (orchestrator), PTY, agent, fs, git. |
+| UI lama | `app/` (SvelteKit) | Dipensiunkan di 3.6. Perintah `pnpm -C app tauri:orca` sudah menjalankan UI Orca. |
+
+Method yang belum punya adapter jatuh ke `web/preload-api/web-fallback-api.ts` dan menulis peringatan `[web] ... has no web implementation`. Sejak 3.5 boot check gagal bila ada peringatan ini, jadi setiap method harus punya adapter atau stub eksplisit.
+
+### RPC core yang dipakai UI
+
+- **Project dan worktree (3.2):** `project.*`, `orch.create/list/remove`, setting/session/keybindings tersimpan di core.
+- **Terminal dan agent (3.3):** pane PTY core; `agent.start` tanpa flag bypass; status `status_changed` dipetakan ke `agentStatus` (working → working, blocked → blocked, idle → done). Hapus worktree mematikan pane dulu lalu `orch.remove`; core hanya membersihkan folder di bawah `data_dir/worktrees`.
+- **File (3.4):** `fs.read_dir/read_file/write_file` (dengan `expectedMtimeMs` → Conflict), `stat`, `exists`, `create_file/dir`, `rename`, `delete`, `list_files`, `search` (git grep), `watch/unwatch` (crate `notify` 8, debounce) → event `fs_changed`.
+- **Git (3.4):** `git.status` (porcelain v2), `diff`, `stage/unstage/discard/commit`, `check_ignored`, `upstream_status`, `branch_compare`, `history`, `fetch/pull/push` → event `git_changed`.
+- **Penjaga root:** `fs_ops/guard.rs`. Path hanya boleh di project terdaftar dan worktree orchestrator, dikanonikalisasi; ditolak bila symlink/`..` keluar root, menyentuh `.git`, atau relatif.
+
+### Pola penting
+
+- **Editor dibuka lokal:** di Tauri `layout.apply` untuk perintah editor ditolak, supaya renderer membuka tab sendiri (`layout-apply-send.ts`, `preview-tab-promotion.ts`).
+- **Refresh Changes dari luar UI:** `git_changed` dan `fs_changed` yang menyentuh `.git/HEAD`, `.git/index`, `refs/*`, `packed-refs` diteruskan ke `onGitStatusMetadataChanged` (debounce 200 ms, `git-change-signal.ts`). Commit dari terminal/agent tampil di panel dalam ±0,3 detik.
+- **Ketersediaan fitur:** `tauri/feature-availability.ts` membedakan dua jenis:
+  - *coming-soon*: bots, plugins, browser, SSH/WSL/servers, mobile emulator, VM, integrasi (GitHub/GitLab/Linear/Jira/Bitbucket), hosted review/PR checks, computer use. Tampil dengan badge "Coming soon" dan notice "Not available in Pandora yet"; menu + menonaktifkan Browser dan Mobile Emulator dengan alasan.
+  - *policy* (sengaja tidak ada): akun provider ("Signed in through official CLIs") dan akun cloud ("Pandora has no cloud account. Everything runs on this computer.").
+
+## Keamanan (default aman, 3.5)
+
+Aturan dasarnya di `AGENTS.md` bagian 1. Penerapannya di UI Orca:
+
+- `FORCED_SAFE_SETTINGS` (`tauri/api/settings-api.ts`) memaksa mati: nama branch dan judul tab lewat LLM, skema JSON remote, OAuth Gemini CLI, telemetri, resume chat setelah restart, auto-continue setelah batas usage, link preview, live update aturan status agent, berbagi riwayat/skill lintas akun, browser remote. Izin agent `ask` (default Orca `full-access`). Workspace trust dan hook status mati.
+  - Sebagian item di atas ditambahkan agy di luar daftar awal dan diterima orchestrator. User bisa membukanya satu per satu.
+- Akun provider: semua aksi (tambah, pilih, login ulang) menjawab "login lewat CLI resmi". Tidak ada pemilih akun, tidak ada ganti akun, tidak menyimpan kredensial.
+- Usage meter, crash report, diagnostics, feedback: stub yang tidak mengirim apa pun.
+- Tanpa host luar: favicon agent tidak diambil dari Google. Boot check (`config/scripts/tauri-boot/safety-audit.mjs`) hanya mengizinkan `127.0.0.1`, `localhost`, `tauri.localhost` (`ipc.localhost` adalah IPC internal Tauri).
+
+## Cara menjalankan dan menguji
+
+Semua dari root repo `D:\WorkStation\Personal Project\Orca x Herdr`.
+
+| Cek | Perintah |
+|---|---|
+| Test UI adapter | `pnpm -C app-orca exec vitest run --config config/vitest.config.ts src/renderer/src/tauri` |
+| Typecheck | `pnpm -C app-orca run typecheck:tauri` |
+| Build | `pnpm -C app-orca run build:tauri` |
+| Boot check (fallback, host luar, setting risiko, settings, terminal, editor) | `pnpm -C app-orca run check:tauri-boot` |
+| Rust + semua | `scripts\verify.cmd` dengan `CARGO_TARGET_DIR` terpisah; jangan saat app jalan |
+| Core | `cargo test -p pandora-core` |
+
+**Uji live di app sungguhan:**
+1. Jalankan app dengan `PANDORA_HOME` terisolasi, `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`, `CARGO_TARGET_DIR` terpisah, lalu `pnpm -C app tauri:orca` (Vite di port 5174).
+2. `PANDORA_LIVE_REPO=<repo uji> PANDORA_LIVE_AGENT=claude pnpm -C app-orca run check:tauri-live` (langkah a–i: boot, add project, create worktree, menu klik kanan, settings, terminal, agent, files/changes, delete worktree).
+3. Probe manual: Playwright `connectOverCDP('http://127.0.0.1:9222')`, panggil core dari halaman dengan `window.__TAURI_INTERNALS__.invoke('core_call', {method, params})`.
+4. Reset sebelum ulang: hentikan app, hapus folder `PANDORA_HOME`, `git worktree prune` dan hapus branch `live-wt-1` di repo uji.
+
+Hasil terakhir (3.5): live 8/9; vitest 88; typecheck, build, boot check, verify lulus; core 137 test.
+
+## Jebakan yang sudah ditemui
+
+- **Halaman Settings tertinggal terbuka** membuat semua langkah uji live gagal beruntun (daftar workspace tidak terlihat). Tutup dengan "Back to app" sebelum menjalankan `check:tauri-live`.
+- **Langkah `i.files_and_changes` rapuh**: kadang timeout menunggu baris explorer. Probe manual membuktikan explorer, stage, commit, dan refresh jalan. Tindak lanjut.
+- **Branch `live-wt-1` sisa** membuat uji ulang gagal di create worktree.
+- **Repo uji butuh identitas git lokal**, kalau tidak commit gagal.
+- **Dialog Create worktree**: tombol submit "Create", agent default Claude; skrip memakai `Control+Enter`. Pilihan "Blank Terminal" belum bisa dipilih skrip.
+- **Vite dingin** bisa >30 detik saat dialog pertama; timeout 90 detik.
+- **File repo uji milik user** (mis. file untracked buatan user) jangan dihapus saat reset.
+- **agy (e2g):** `AGY_MODELS` dipisah spasi, bukan koma. Kuota 429 berarti tunggu atau pakai model cadangan.
+
+## Tindak lanjut terbuka
+
+- `pty-api.ts` 304 baris, `pty-api.test.ts` 391, `worktrees-api.test.ts` 381: kandidat split.
+- `fs-stub-api.ts` tidak dipakai.
+- File vendor di atas 400 baris setelah 3.5 (AppRail, SidebarBotsSection, MobilePage, TabBarCreateEntry, SettingsSidebar): dikecualikan, dicatat saja.
+- Peringatan konsol yang tersisa: `layout stream` tidak tersedia di Tauri, `agent-cli-update` (runtime tidak tersedia). Bukan error.
