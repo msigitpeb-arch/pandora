@@ -8,6 +8,7 @@ import {
 } from './tauri-boot/boot-helpers.mjs'
 import { runSettingsPass } from './tauri-boot/settings-pass.mjs'
 import { runTerminalSpawnPass } from './tauri-boot/terminal-spawn-pass.mjs'
+import { runEditorOpenPass } from './tauri-boot/editor-open-pass.mjs'
 
 const PREVIEW_PORT = 5175
 const CONFIG_PATH = resolve('config/vite.tauri.config.ts')
@@ -32,8 +33,9 @@ async function runBootPasses(browser, page, url) {
   await page.reload({ waitUntil: 'domcontentloaded', timeout: BOOT_TIMEOUT_MS })
   const onboardingOk = await runPass(page, { name: 'onboarding', screenshotPath: SCREENSHOT_ONBOARDING_PATH, requireStatusBar: false, readySelector: ONBOARDING_SELECTOR })
   const terminalSpawnOk = await runTerminalSpawnPass(browser, url)
+  const editorOpenOk = await runEditorOpenPass(browser, url)
 
-  return cleanOk && returningOk && settingsOk && onboardingOk && terminalSpawnOk
+  return cleanOk && returningOk && settingsOk && onboardingOk && terminalSpawnOk && editorOpenOk
 }
 
 async function main() {

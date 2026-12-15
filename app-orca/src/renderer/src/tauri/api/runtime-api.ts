@@ -123,8 +123,14 @@ function handleTerminalCreate(params: unknown): RuntimeRpcResponse<unknown> {
 function handleLayoutApply(params: unknown): RuntimeRpcResponse<unknown> {
   const command = isRecord(params) && isRecord(params.command) ? params.command : null
   const cmdType = command ? readNonEmptyString(command, 'type') : undefined
-  if (cmdType === 'createTerminalTab' && command && command.initial !== undefined) {
-    return okRpc('tauri-layout-apply', { ok: false, code: 'host_not_owned' })
+  if (cmdType === 'createTerminalTab') {
+    if (command && command.initial !== undefined) {
+      return okRpc('tauri-layout-apply', { ok: false, code: 'host_not_owned' })
+    }
+    return okRpc('tauri-layout-apply', { ok: true, result: {} })
+  }
+  if (cmdType === 'startPane') {
+    return okRpc('tauri-layout-apply', { ok: true, result: {} })
   }
   if (cmdType === 'restartPane' && command) {
     const paneKey = readNonEmptyString(command, 'paneKey')
@@ -137,7 +143,14 @@ function handleLayoutApply(params: unknown): RuntimeRpcResponse<unknown> {
       result: { ...(tabId ? { tabId } : {}), ...(paneKey ? { paneKey } : {}) }
     })
   }
-  return okRpc('tauri-layout-apply', { ok: true, result: {} })
+  return {
+    id: 'tauri-layout-apply-unsupported',
+    ok: false,
+    error: {
+      code: 'method_not_found',
+      message: 'Layout commands are handled locally in Pandora.'
+    }
+  }
 }
 
 function handleRuntimeCall(args: { method: string; params?: unknown }): RuntimeRpcResponse<unknown> {

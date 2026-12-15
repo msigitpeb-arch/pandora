@@ -43,7 +43,18 @@ function createTauriGithubApi(): PreloadApi['gh'] {
     }),
     listLabels: async () => [],
     listAssignableUsers: async () => [],
-    onWorkItemMutated: () => noopUnsubscribe
+    onWorkItemMutated: () => noopUnsubscribe,
+    viewer: async () => null,
+    repoSlug: async () => null,
+    repoUpstream: async () => null,
+    prForBranch: async () => null,
+    refreshPRNow: async () => ({ kind: 'no-pr' as const, fetchedAt: 0 }),
+    enqueuePRRefresh: async () => false,
+    reportVisiblePRRefreshCandidates: async () => false,
+    onPRRefreshEvent: () => noopUnsubscribe,
+    prChecks: async () => [],
+    prCheckDetails: async () => null,
+    prComments: async () => []
   } as Partial<PreloadApi['gh']> as PreloadApi['gh']
 }
 

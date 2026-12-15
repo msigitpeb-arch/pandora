@@ -6,7 +6,8 @@ import { withFallback } from '../web/preload-api/web-fallback-api'
 import { createTauriAccountsApi } from './api/accounts-api'
 import { createTauriAgentStatusApi } from './api/agent-status-api'
 import { createTauriAppCoreApi } from './api/app-api'
-import { createTauriFsStubApi } from './api/fs-stub-api'
+import { createTauriFsApi } from './api/fs-api'
+import { createTauriGitApi } from './api/git-api'
 import { createTauriHostedIntegrationsApi } from './api/hosted-integrations-api'
 import { createTauriIntegrationsApi } from './api/integrations-api'
 import { createTauriKeybindingsApi } from './api/keybindings-api'
@@ -51,7 +52,8 @@ export function createTauriPreloadApi(): Partial<PreloadApi> {
     rateLimits: createTauriRateLimitsApi(),
     updater: createTauriUpdaterApi(),
     speech: createTauriSpeechApi(),
-    fs: createTauriFsStubApi(),
+    fs: createTauriFsApi(),
+    git: createTauriGitApi(),
     ...createTauriPermissionsStubApi(),
     pty: createTauriPtyApi() as Partial<PreloadApi['pty']> as PreloadApi['pty'],
     ...createTauriWorkspaceApi(),

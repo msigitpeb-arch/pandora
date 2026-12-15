@@ -61,8 +61,18 @@ function toListedSession(pane: CorePaneInfo): PtyListedSession {
   }
 }
 
+function isNoSuchPaneError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err)
+  return /no such pane/i.test(message)
+}
+
 export function createTauriPtyApi(): Partial<PtyApi> {
   const stream = createPtyStreamManager()
+
+  function markPaneGone(id: string): void {
+    clearBoundPaneByPtyId(id)
+    stream.markPaneExited(id)
+  }
 
   async function tryReattach(sessionId: string): Promise<PtySpawnResult | null> {
     const panes = await listPanes()
@@ -170,28 +180,43 @@ export function createTauriPtyApi(): Partial<PtyApi> {
     spawn,
     attachPane,
     write: (id, data) => {
-      if (!isTauriRuntime()) return
+      if (!isTauriRuntime() || stream.isPaneExited(id)) return
       void coreCall('pane.write', { id: Number(id), data }).catch((err: unknown) => {
+        if (isNoSuchPaneError(err)) {
+          markPaneGone(id)
+          return
+        }
         console.error('[tauri-pty] write failed', err)
       })
     },
     writeAccepted: async (id, data) => {
-      if (!isTauriRuntime()) return false
+      if (!isTauriRuntime() || stream.isPaneExited(id)) return false
       try {
         await coreCall('pane.write', { id: Number(id), data })
         return true
-      } catch {
+      } catch (err: unknown) {
+        if (isNoSuchPaneError(err)) {
+          markPaneGone(id)
+          return false
+        }
+        console.error('[tauri-pty] write failed', err)
         return false
       }
     },
     resize: (id, cols, rows) => {
-      if (!isTauriRuntime()) return
-      void coreCall('pane.resize', { id: Number(id), cols, rows }).catch(() => {})
+      if (!isTauriRuntime() || stream.isPaneExited(id)) return
+      void coreCall('pane.resize', { id: Number(id), cols, rows }).catch((err: unknown) => {
+        if (isNoSuchPaneError(err)) {
+          markPaneGone(id)
+          return
+        }
+        console.error('[tauri-pty] resize failed', err)
+      })
     },
     kill: async (id, opts) => {
       clearBoundPaneByPtyId(id)
       if (!isTauriRuntime()) return
-      stream.untrackPane(id)
+      stream.markPaneExited(id)
       const method = opts?.replaced || opts?.keepHistory ? 'pane.kill' : 'pane.remove'
       await coreCall(method, { id: Number(id) })
     },

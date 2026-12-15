@@ -1,12 +1,15 @@
 import { mkdirSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
+import { runLiveCreateWorktreeStep } from './tauri-boot/live-flow-create.mjs'
+import { runLiveFilesAndChangesStep } from './tauri-boot/live-flow-files.mjs'
 import { runLiveAgentLaunchStep, runLiveTerminalStep } from './tauri-boot/live-flow-terminal.mjs'
 
 const CDP_URL = process.env.PANDORA_CDP_URL || 'http://127.0.0.1:9222'
 const LIVE_REPO = process.env.PANDORA_LIVE_REPO || ''
 const LIVE_AGENT = (process.env.PANDORA_LIVE_AGENT || '').trim()
 const TIMEOUT_MS = 20_000
+const CREATE_DIALOG_TIMEOUT_MS = 90_000
 const ONBOARDING_TIMEOUT_MS = 60_000
 const SIDEBAR_SELECTOR = '[data-contextual-tour-target="workspace-list"]'
 const OUT_CONTEXT_MENU = resolve('out/live-context-menu.png')
@@ -63,6 +66,21 @@ async function openSettingsFromRail(page) {
   await settingsItem.waitFor({ state: 'visible', timeout: TIMEOUT_MS })
   await settingsItem.click()
   await page.locator('.settings-view-shell').first().waitFor({ state: 'visible', timeout: TIMEOUT_MS })
+}
+
+async function dismissTourPopoverIfPresent(page) {
+  const nameInput = page.locator('input[placeholder^="Type a name"]')
+  const tour = page
+    .locator('[role="dialog"]:not([data-onboarding-modal])')
+    .filter({ hasText: /Pick a project/i, hasNot: nameInput })
+    .last()
+  if (!(await tour.isVisible().catch(() => false))) return
+  const closeBtn = tour.locator('button[aria-label*="Close" i]:not([disabled])').first()
+  if (await clickIfEnabled(closeBtn)) return
+  const skipBtn = tour.locator('button:not([disabled])').filter({ hasText: /^Skip$/i }).first()
+  if (await clickIfEnabled(skipBtn)) return
+  const nextBtn = tour.locator('button:not([disabled])').filter({ hasText: /^Next$/i }).first()
+  await clickIfEnabled(nextBtn)
 }
 
 async function dismissOpenDialogs(page) {
@@ -157,19 +175,17 @@ async function main() {
       : 'Added via window.api.repos.add (native folder dialog cannot be clicked over CDP)'
   })
 
-  await runStep(results, 'c.create_worktree', async () => {
-    await dismissOpenDialogs(page)
-    await page.getByRole('button', { name: 'Create worktree' }).first().click()
-    const dialog = page.locator('[role="dialog"]').last()
-    await dialog.waitFor({ state: 'visible', timeout: TIMEOUT_MS })
-    await page.screenshot({ path: OUT_CREATE_DIALOG })
-    await page.locator('[role="dialog"] input[placeholder^="Type a name"]').first().fill('live-wt-1')
-    await page.getByRole('button', { name: 'Create worktree' }).last().click()
-    await page.getByText('live-wt-1', { exact: false }).first().waitFor({
-      state: 'visible',
-      timeout: TIMEOUT_MS
+  await runStep(results, 'c.create_worktree', () =>
+    runLiveCreateWorktreeStep(page, {
+      repoPath: LIVE_REPO,
+      repoName,
+      timeoutMs: TIMEOUT_MS,
+      createDialogTimeoutMs: CREATE_DIALOG_TIMEOUT_MS,
+      screenshotPath: OUT_CREATE_DIALOG,
+      dismissDialogs: dismissOpenDialogs,
+      dismissTourPopover: dismissTourPopoverIfPresent
     })
-  })
+  )
 
   await runStep(results, 'd.context_menu_pin_unread', async () => {
     await openWorktreeContextMenu(page, 'live-wt-1')
@@ -232,6 +248,14 @@ async function main() {
       })
     )
   }
+
+  await runStep(results, 'i.files_and_changes', () =>
+    runLiveFilesAndChangesStep(page, {
+      worktreeName: 'live-wt-1',
+      timeoutMs: TIMEOUT_MS,
+      dismissDialogs: dismissOpenDialogs
+    })
+  )
 
   await runStep(results, 'f.delete_worktree', async () => {
     await openWorktreeContextMenu(page, 'live-wt-1')

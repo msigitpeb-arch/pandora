@@ -31,7 +31,6 @@ vi.mock('../core/core-client', () => ({
 }))
 
 import { clearCoreKvCache } from '../core/core-kv-store'
-import { createTauriFsStubApi } from './fs-stub-api'
 import { createTauriPermissionsStubApi } from './permissions-stub-api'
 import { createTauriBrowserMobileApi } from './runtime-api'
 import { createSafeDefaultSettings, createTauriSettingsStateApi } from './settings-api'
@@ -59,17 +58,6 @@ describe('tauri safe stubs', () => {
     const speech = createTauriSpeechApi()
     expect(await speech.getModelStates()).toEqual([])
     expect(await speech.getCatalog()).toEqual([])
-  })
-
-  it('fs stub returns empty listings for right file panel', async () => {
-    const fs = createTauriFsStubApi()
-    expect(await fs.readDir({ dirPath: 'C:/repo' })).toEqual([])
-    expect(await fs.listFiles({ rootPath: 'C:/repo' })).toEqual([])
-    expect(await fs.pathExists({ filePath: 'C:/repo/a.ts' })).toBe(false)
-    expect(await fs.resolveSymlinkedFiles({ rootPath: 'C:/repo', filePaths: ['a', 'b'] })).toEqual([
-      null,
-      null
-    ])
   })
 
   it('permissions and browserPasswords stubs return structured availability', async () => {
