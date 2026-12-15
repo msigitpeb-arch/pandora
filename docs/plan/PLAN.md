@@ -355,8 +355,8 @@ Ditambahkan 2026-12-14 atas keputusan user. Spek: [spek-orca-ui.md](spek-orca-ui
 
 ### 4.1 Alur end to end
 - **Langkah:**
-  - [ ] Skenario: tambah project → O1 Claude → pecah jadi task → worker agy dan opencode → Needs you dijawab → Review → Done. O2 Antigravity paralel. Ganti agent O1 ke agy dengan handoff.
-  - [ ] Tulis sebagai checklist uji manual di `docs/uji/e2e.md` + test otomatis dengan agent palsu.
+  - [ ] Skenario (disesuaikan ke UI Orca sejak Fase 3, 15 Des 2026): tambah project → worktree A dengan Claude dan worktree B dengan Antigravity jalan paralel → status kedua agent di sidebar → terminal → file dan Changes → commit dari terminal/agent ter-refresh → pindah worktree → hapus worktree. Skenario lama (O1 memecah task, kanban, Needs you, handoff) milik UI Svelte yang sudah dihapus; mesin orkestrasi core tetap diuji lewat test core.
+  - [ ] Tulis sebagai checklist uji manual di `docs/uji/e2e.md` + test otomatis dengan agent palsu + langkah uji live `pnpm -C app e2e`.
 - **Selesai kalau:** skenario lulus di Windows, hasil dicatat.
 - **Butuh:** fase 2 selesai
 
