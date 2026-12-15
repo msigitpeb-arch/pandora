@@ -24,6 +24,8 @@ export function decodeBase64Text(b64: string): string {
 export interface PtyStreamManager {
   trackActivePane: (id: string) => void
   untrackPane: (id: string) => void
+  markPaneExited: (id: string) => void
+  isPaneExited: (id: string) => boolean
   emitSpawned: (id: string) => void
   onData: PtyStreamEventsApi['onData']
   onReplay: PtyStreamEventsApi['onReplay']
@@ -35,6 +37,7 @@ export function createPtyStreamManager(): PtyStreamManager {
   const decoders = new Map<string, TextDecoder>()
   const seqByPane = new Map<string, number>()
   const activePanes = new Set<string>()
+  const exitedPanes = new Set<string>()
   const dataListeners = new Set<DataCallback>()
   const exitListeners = new Set<ExitCallback>()
   const replayListeners = new Set<ReplayCallback>()
@@ -59,6 +62,7 @@ export function createPtyStreamManager(): PtyStreamManager {
   }
 
   function trackActivePane(id: string): void {
+    exitedPanes.delete(id)
     activePanes.add(id)
     ensureReconnectHook()
   }
@@ -67,6 +71,15 @@ export function createPtyStreamManager(): PtyStreamManager {
     activePanes.delete(id)
     decoders.delete(id)
     seqByPane.delete(id)
+  }
+
+  function markPaneExited(id: string): void {
+    exitedPanes.add(id)
+    untrackPane(id)
+  }
+
+  function isPaneExited(id: string): boolean {
+    return exitedPanes.has(id)
   }
 
   function emitSpawned(id: string): void {
@@ -94,7 +107,7 @@ export function createPtyStreamManager(): PtyStreamManager {
   function handlePaneExited(ev: { id?: number | string; code?: number | null }): void {
     if (ev.id === undefined || ev.id === null) return
     const id = String(ev.id)
-    untrackPane(id)
+    markPaneExited(id)
     const code = typeof ev.code === 'number' ? ev.code : 0
     for (const cb of exitListeners) {
       cb({ id, code })
@@ -156,6 +169,8 @@ export function createPtyStreamManager(): PtyStreamManager {
   return {
     trackActivePane,
     untrackPane,
+    markPaneExited,
+    isPaneExited,
     emitSpawned,
     onData,
     onReplay,

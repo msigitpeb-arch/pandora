@@ -346,4 +346,46 @@ describe('pty-api', () => {
     expect(exited).toEqual({ state: 'exited' })
     expect(await pty.declarePendingPaneSerializer!('tab-1:leaf-1')).toBe(0)
   })
+
+  it('ignores no such pane on write/resize, marks pane exited, and logs other errors', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mockState.coreCall.mockRejectedValue(new Error('no such pane: 3'))
+
+    const api = createTauriPtyApi()
+    api.write!('3', 'a', 'driving')
+    await Promise.resolve()
+    api.resize!('3', 80, 24)
+    await Promise.resolve()
+
+    expect(errorSpy).not.toHaveBeenCalled()
+    expect(mockState.coreCall).toHaveBeenCalledTimes(1)
+
+    mockState.coreCall.mockClear()
+    api.write!('3', 'b', 'driving')
+    api.resize!('3', 90, 30)
+    expect(await api.writeAccepted!('3', 'c', 'driving')).toBe(false)
+    expect(mockState.coreCall).not.toHaveBeenCalled()
+
+    mockState.coreCall.mockRejectedValueOnce(new Error('broken pipe'))
+    api.write!('4', 'x', 'driving')
+    await Promise.resolve()
+    mockState.coreCall.mockRejectedValueOnce(new Error('resize failed'))
+    api.resize!('4', 80, 24)
+    await Promise.resolve()
+
+    expect(errorSpy).toHaveBeenCalledTimes(2)
+    errorSpy.mockRestore()
+  })
+
+  it('skips write and resize after pane_exited event', async () => {
+    const api = createTauriPtyApi()
+    const unsub = api.onExit!(() => {})
+    emitEvent('pane_exited', { id: 8, code: 0 })
+
+    api.write!('8', 'ls\r', 'driving')
+    api.resize!('8', 100, 40)
+    expect(await api.writeAccepted!('8', 'ls\r', 'driving')).toBe(false)
+    expect(mockState.coreCall).not.toHaveBeenCalled()
+    unsub()
+  })
 })

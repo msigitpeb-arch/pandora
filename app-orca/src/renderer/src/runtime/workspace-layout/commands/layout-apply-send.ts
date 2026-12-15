@@ -200,6 +200,10 @@ export type LayoutApplyHandlers = {
   framed?: { shows: () => boolean; act: () => void }
 }
 
+function isTauriLocalLayoutOwner(): boolean {
+  return Reflect.get(globalThis, '__PANDORA_TAURI__') === true
+}
+
 /** Main applies first; apply shows its result after the matching frame. Only possible paired-server ownership permits asToday (#18202); other refusals/thrown calls log and retain main’s drawing because window saves no longer persist changes. Frame-drawn paired workspaces route SERVER_ROUTED_LAYOUT_COMMANDS to their own main; other cases return false for existing caller behavior. */
 export function sendLayoutApply(
   state: Parameters<typeof runtimeEnvironmentIdUnlessTwin>[0] & ServerMoveDrawnTabs,
@@ -214,6 +218,15 @@ export function sendLayoutApply(
     ? serverLayoutApplyFor(environmentId, worktreeId, command, state)
     : null
   if (environmentId && !server) {
+    return false
+  }
+  if (
+    !server &&
+    isTauriLocalLayoutOwner() &&
+    !handlers.call &&
+    command.type !== 'restartPane' &&
+    command.type !== 'startPane'
+  ) {
     return false
   }
   const hold =
