@@ -215,13 +215,18 @@ async function main() {
   })
 
   await runStep(results, 'g.terminal', () =>
-    runLiveTerminalStep(page, { timeoutMs: TIMEOUT_MS, dismissDialogs: dismissOpenDialogs })
+    runLiveTerminalStep(page, {
+      worktreeName: 'live-wt-1',
+      timeoutMs: TIMEOUT_MS,
+      dismissDialogs: dismissOpenDialogs
+    })
   )
 
   if (LIVE_AGENT) {
     await runStep(results, 'h.agent_launch', () =>
       runLiveAgentLaunchStep(page, {
         agentId: LIVE_AGENT,
+        worktreeName: 'live-wt-1',
         timeoutMs: TIMEOUT_MS,
         dismissDialogs: dismissOpenDialogs
       })

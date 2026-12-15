@@ -1,3 +1,6 @@
+import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
+import type { StartupCommandDelivery } from '../../../../shared/agent-launch/startup/codex-startup-delivery'
+
 export interface PendingWindowTabStart {
   cwd?: string
   shell?: string
@@ -5,6 +8,8 @@ export interface PendingWindowTabStart {
   env?: Record<string, string>
   envToDelete?: string[]
   startupPrompt?: string
+  launchAgent?: TuiAgent
+  startupCommandDelivery?: StartupCommandDelivery
 }
 
 const pendingStarts = new Map<string, PendingWindowTabStart>()

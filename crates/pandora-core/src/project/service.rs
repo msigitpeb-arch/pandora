@@ -223,19 +223,32 @@ fn cleanup_broken_worktree(
     if !wt_path.exists() {
         return Ok(());
     }
-    validate_worktree_delete_path(data_dir, wt_path)?;
-    std::fs::remove_dir_all(wt_path)?;
+    let safe_wt_path = validate_worktree_delete_path(data_dir, wt_path)?;
+    std::fs::remove_dir_all(&safe_wt_path)?;
     Ok(())
 }
 
-fn validate_worktree_delete_path(data_dir: &Path, wt_path: &Path) -> Result<(), CoreError> {
+fn validate_worktree_delete_path(data_dir: &Path, wt_path: &Path) -> Result<PathBuf, CoreError> {
+    if wt_path
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(CoreError::Invalid(
+            "refusing to delete worktree path with parent traversal".into(),
+        ));
+    }
     let worktrees_root = canonical_path(&data_dir.join("worktrees")).map_err(|_| {
         CoreError::Invalid("refusing to delete path outside data_dir/worktrees".into())
     })?;
     let meta = std::fs::symlink_metadata(wt_path)?;
-    if meta.file_type().is_symlink() {
+    if is_symlink_or_reparse(&meta) {
         return Err(CoreError::Invalid(
             "refusing to delete symlink worktree path".into(),
+        ));
+    }
+    if !meta.is_dir() {
+        return Err(CoreError::Invalid(
+            "refusing to delete non-directory worktree path".into(),
         ));
     }
     let wt_canon = canonical_path(wt_path)?;
@@ -244,7 +257,22 @@ fn validate_worktree_delete_path(data_dir: &Path, wt_path: &Path) -> Result<(), 
             "refusing to delete path outside data_dir/worktrees".into(),
         ));
     }
-    Ok(())
+    Ok(wt_canon)
+}
+
+fn is_symlink_or_reparse(meta: &std::fs::Metadata) -> bool {
+    if meta.file_type().is_symlink() {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+        if (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
+            return true;
+        }
+    }
+    false
 }
 
 fn is_not_git_worktree_err(msg: &str) -> bool {

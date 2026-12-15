@@ -150,6 +150,38 @@ describe('worktrees-api', () => {
     expect('refused' in refusedRes).toBe(true)
   })
 
+  it('stops panes whose cwd is inside the worktree before calling orch.remove', async () => {
+    const callOrder: string[] = []
+    mockState.coreCall.mockImplementation(async (method: string, params: Record<string, unknown>) => {
+      if (method === 'orch.list') {
+        return [{ id: 10, project_id: 1, worktree_path: 'D:/repo/.wt/owned', created_at: 1 }]
+      }
+      if (method === 'pane.list') {
+        return [
+          { id: 1, cwd: 'D:\\repo\\.wt\\owned' },
+          { id: 2, cwd: 'D:/repo/.wt/owned/subdir' },
+          { id: 3, cwd: 'D:/repo/.wt/owned-other' },
+          { id: 4, cwd: 'D:/other' }
+        ]
+      }
+      if (method === 'pane.remove') {
+        callOrder.push(`pane.remove:${String(params.id)}`)
+        return { ok: true }
+      }
+      if (method === 'orch.remove') {
+        callOrder.push(`orch.remove:${String(params.id)}`)
+        return { ok: true }
+      }
+      if (method === 'setting.get') return { value: '{}' }
+      return { ok: true }
+    })
+
+    const api = createTauriWorktreesApi()
+    const res = await api.remove({ worktreeId: '1::D:/repo/.wt/owned', force: false })
+    expect(res).toEqual({ branchDeleted: false, branchDeleteOutcome: 'skipped' })
+    expect(callOrder).toEqual(['pane.remove:1', 'pane.remove:2', 'orch.remove:10'])
+  })
+
   it('persists updateMeta and reads it back in listDetected', async () => {
     let savedSetting = '{}'
     mockState.coreCall.mockImplementation(async (method: string, params: Record<string, unknown>) => {

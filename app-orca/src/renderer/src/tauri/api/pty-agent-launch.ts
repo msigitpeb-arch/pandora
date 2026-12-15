@@ -1,4 +1,8 @@
 import type { PtyApi } from '../../../../preload/api/terminal/pty-api'
+import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
+import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
+import { agentKindToTuiAgent } from '../../../../shared/agent-status/identity/agent-kind'
+import { recognizeAgentProcessFromCommandLine } from '../../../../shared/agent-status/process/agent-process-recognition'
 import { coreCall, isTauriRuntime } from '../core/core-client'
 import { bindPanePtyId } from './pty-window-tab-registry'
 import { toCoreAgentId } from './tauri-agent-catalog'
@@ -8,6 +12,30 @@ export type PtySpawnResult = Awaited<ReturnType<PtyApi['spawn']>>
 
 export interface LaunchAgentHooks {
   onSpawned?: (id: string) => void
+}
+
+function isCoreSupportedTuiAgent(agent: TuiAgent | null | undefined): agent is TuiAgent {
+  return Boolean(agent && toCoreAgentId(agent) !== null)
+}
+
+export function resolveSpawnLaunchAgent(opts: PtySpawnOptions): TuiAgent | undefined {
+  if (opts.launchAgent) {
+    return opts.launchAgent
+  }
+  const agentLaunchAgent = opts.agentLaunch?.launch?.agent
+  if (isCoreSupportedTuiAgent(agentLaunchAgent)) {
+    return agentLaunchAgent
+  }
+  const telemetryAgent = agentKindToTuiAgent(opts.telemetry?.agent_kind)
+  if (isCoreSupportedTuiAgent(telemetryAgent)) {
+    return telemetryAgent
+  }
+  const command = opts.launchConfig?.agentCommand?.trim() || opts.command
+  const recognized = recognizeAgentProcessFromCommandLine(command)
+  if (recognized && isTuiAgent(recognized.agent) && isCoreSupportedTuiAgent(recognized.agent)) {
+    return recognized.agent
+  }
+  return undefined
 }
 
 function readTrimmedOption(
