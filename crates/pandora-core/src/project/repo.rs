@@ -19,6 +19,16 @@ pub fn current_branch(root: &Path) -> Result<String, CoreError> {
     git(root, &["rev-parse", "--abbrev-ref", "HEAD"])
 }
 
+pub fn origin_url(root: &Path) -> Option<String> {
+    let out = git(root, &["remote", "get-url", "origin"]).ok()?;
+    let trimmed = out.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_owned())
+    }
+}
+
 pub fn list_branches(root: &Path) -> Result<Vec<String>, CoreError> {
     let out = git(
         root,

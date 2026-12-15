@@ -81,6 +81,7 @@ pub async fn dispatch(
         "project.list" => handle_list(store, data_dir, req).await,
         "project.remove" => handle_remove(store, data_dir, req).await,
         "project.branches" => handle_branches(store, data_dir, req).await,
+        "project.avatar" => handle_avatar(store, data_dir, req).await,
         "project.discovered_worktrees" => handle_discovered_worktrees(store, data_dir, req).await,
         "orch.create" => handle_orch_create(store, data_dir, req).await,
         "orch.list" => handle_orch_list(store, data_dir, req).await,
@@ -168,6 +169,13 @@ async fn handle_remove(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Re
 async fn handle_branches(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
     run_json(store, data_dir, req, |svc, p: ListOrchParams| {
         svc.list_branches(p.project_id)
+    })
+    .await
+}
+
+async fn handle_avatar(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
+    run_json(store, data_dir, req, |svc, p: ListOrchParams| {
+        Ok(json!({ "data_url": svc.project_avatar(p.project_id) }))
     })
     .await
 }

@@ -18,6 +18,7 @@ pub struct ProjectInfo {
     pub created_at: i64,
     pub branch: String,
     pub dirty: bool,
+    pub origin_url: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,6 +77,7 @@ impl<'a> ProjectService<'a> {
             let root = Path::new(&p.path);
             let branch = repo::current_branch(root)?;
             let dirty = repo::is_dirty(root)?;
+            let origin_url = repo::origin_url(root);
             out.push(ProjectInfo {
                 id: p.id,
                 path: p.path,
@@ -83,6 +85,7 @@ impl<'a> ProjectService<'a> {
                 created_at: p.created_at,
                 branch,
                 dirty,
+                origin_url,
             });
         }
         Ok(out)
@@ -110,6 +113,12 @@ impl<'a> ProjectService<'a> {
         let branches = repo::list_branches(root)?;
         let current = repo::current_branch(root)?;
         Ok(ProjectBranches { branches, current })
+    }
+
+    pub fn project_avatar(&self, project_id: i64) -> Option<String> {
+        let project = self.store.get_project(project_id).ok().flatten()?;
+        let origin = repo::origin_url(Path::new(&project.path))?;
+        super::avatar::fetch_project_avatar(self.data_dir, Some(&origin))
     }
 
     pub fn list_orchestrators(&self, project_id: i64) -> Result<Vec<Orchestrator>, CoreError> {
