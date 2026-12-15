@@ -1,0 +1,85 @@
+# Build dan Packaging Pandora
+
+Panduan membangun installer **Pandora** (`1.0.0-beta.1`, unsigned, tanpa updater).
+
+## Prasyarat Umum
+
+- **Rust** stable (`rustup`)
+- **Node.js** 24
+- **pnpm** 12 (`corepack enable`)
+- **Docker Desktop** (khusus build Linux dari Windows)
+
+Sebelum build pertama kali di mesin lokal:
+
+```powershell
+pnpm -C app install --frozen-lockfile
+pnpm -C app-orca install --frozen-lockfile
+```
+
+## Sidecar (`pandora-core` & `pandora`)
+
+Sidecar (`pandora-core` dan `pandora`) **hanya dibangun saat bundling rilis** menggunakan `app/src-tauri/tauri.release.conf.json` (dipanggil lewat `pnpm -C app bundle`). Konfigurasi default `app/src-tauri/tauri.conf.json` tidak menyertakan `externalBin` maupun build sidecar, sehingga `pnpm -C app dev`, `cargo test --workspace`, dan CI verify tetap berjalan tanpa memerlukan file di `app/src-tauri/binaries/`.
+
+`beforeBuildCommand` di `app/src-tauri/tauri.release.conf.json` otomatis menjalankan:
+
+1. `pnpm -C ../app-orca build:tauri`
+2. `node ../scripts/build-sidecars.mjs`
+
+Skrip `scripts/build-sidecars.mjs` membangun `pandora-core` dan `pandora-cli` dalam mode `--release` (menghormati `CARGO_TARGET_DIR` dan `TAURI_ENV_TARGET_TRIPLE`), lalu menyalin binary ke `app/src-tauri/binaries/<nama>-<triple>[.exe]` (di-ignore git).
+
+## 1. Windows (NSIS `.exe`)
+
+Dijalankan langsung di Windows:
+
+```powershell
+pnpm -C app bundle
+```
+
+(atau `pnpm -C app bundle --bundles nsis`; `app/src-tauri/tauri.windows.conf.json` sudah membatasi target Windows ke `nsis`).
+
+- **Lokasi hasil:** `<CARGO_TARGET_DIR atau target>/release/bundle/nsis/` (berisi `Pandora_1.0.0-beta.1_x64-setup.exe`)
+- **Catatan MSI:** target `msi` sengaja tidak dipakai karena WiX/MSI menolak format versi pre-release (`1.0.0-beta.1`).
+
+## 2. Linux (`.deb` & `.AppImage` via Docker)
+
+Dari root repo di Windows:
+
+```powershell
+.\packaging\linux\build.ps1
+```
+
+Skrip ini membangun image dari `packaging/linux/Dockerfile` (Ubuntu 22.04 + dependensi Tauri v2, Rust stable, Node 24, pnpm 12.18.0), me-mount repo secara read-only (`/src:ro`), menyalin source ke `/work`, memakai volume terpisah untuk Cargo & target agar tidak bentrok dengan `node_modules`/`target` Windows, lalu menjalankan `pnpm -C app bundle --bundles deb,appimage`.
+
+- **Lokasi hasil:** `dist/linux/*.deb` dan `dist/linux/*.AppImage`
+
+## 3. macOS (`.dmg` via GitHub Actions)
+
+Build macOS menggunakan workflow `.github/workflows/release.yml` (matrix `macos-latest` untuk `aarch64-apple-darwin` dan cross-compile `x86_64-apple-darwin`).
+
+> **Catatan:** Workflow GitHub Actions baru dapat berjalan setelah repo GitHub dibuat dan branch/tag di-push oleh user.
+
+Cara memicu:
+- Push tag versi (mis. `git tag v1.0.0-beta.1 && git push origin v1.0.0-beta.1`), atau
+- Jalankan manual dari tab **Actions → Release Bundles → Run workflow** (`workflow_dispatch`).
+
+- **Lokasi hasil:** Unduh artifact `pandora-macos-arm64` dan `pandora-macos-x64` (`.dmg`) dari halaman run GitHub Actions. Workflow ini tidak membuat GitHub Release otomatis dan tidak melakukan signing.
+
+## Catatan Installer Unsigned
+
+Karena seluruh installer berstatus **unsigned**:
+
+- **Windows (SmartScreen):** Saat menjalankan installer atau aplikasi pertama kali, jika muncul peringatan *Windows protected your PC*, klik **More info** → **Run anyway**.
+- **macOS (Gatekeeper):** Setelah menyalin `Pandora.app` ke `/Applications`, buka dengan **klik kanan → Open** pada peluncuran pertama, atau hapus atribut karantina lewat Terminal:
+  ```bash
+  xattr -dr com.apple.quarantine /Applications/Pandora.app
+  ```
+
+## Lokasi Data Aplikasi
+
+Secara default, core menyimpan `pandora.db`, `worktrees/`, dan `logs/` di folder data lokal berdasarkan identifier `app.pandora.desktop` (dapat di-override dengan environment variable `PANDORA_HOME`):
+
+- **Windows:** `%LOCALAPPDATA%\app.pandora.desktop`
+- **Linux:** `~/.local/share/app.pandora.desktop` (atau `$XDG_DATA_HOME/app.pandora.desktop`)
+- **macOS:** `~/Library/Application Support/app.pandora.desktop`
+
+> **Catatan migrasi:** Data lama di `%LOCALAPPDATA%\Pandora` (dari build dev sebelum beta) tidak dipindah otomatis. Pindahkan secara manual bila masih diperlukan.

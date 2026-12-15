@@ -1,11 +1,12 @@
 {
   "name": "pandora-app",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
+    "bundle": "tauri build --config src-tauri/tauri.release.conf.json",
     "tauri": "tauri",
     "tauri:orca": "tauri dev",
     "e2e": "pnpm -C ../app-orca run check:tauri-live"
