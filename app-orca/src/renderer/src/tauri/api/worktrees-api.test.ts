@@ -1,0 +1,224 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const mockState = vi.hoisted(() => ({
+  tauri: true,
+  coreCall: vi.fn(),
+  onCoreEvent: vi.fn((_topic: string, _cb: (data: unknown) => void) => () => {})
+}))
+
+vi.mock('../core/core-client', () => ({
+  isTauriRuntime: () => mockState.tauri,
+  coreCall: (...args: unknown[]) => mockState.coreCall(...args),
+  onCoreEvent: (topic: string, cb: (data: unknown) => void) => mockState.onCoreEvent(topic, cb)
+}))
+
+import { clearMetaStoreCache } from '../core/meta-store'
+import { createTauriWorktreesApi } from './worktrees-api'
+
+describe('worktrees-api', () => {
+  beforeEach(() => {
+    mockState.tauri = true
+    mockState.coreCall.mockReset()
+    mockState.onCoreEvent.mockReset()
+    mockState.onCoreEvent.mockReturnValue(() => {})
+    clearMetaStoreCache()
+  })
+
+  it('combines main checkout, orch, and discovered worktrees with persisted meta', async () => {
+    const worktreeMeta = {
+      '1::D:/repo/.wt/feat': {
+        isPinned: true,
+        isUnread: true,
+        comment: 'review me',
+        workspaceStatus: 'in_progress'
+      }
+    }
+
+    mockState.coreCall.mockImplementation(async (method: string) => {
+      if (method === 'project.list') {
+        return [{ id: 1, path: 'D:/repo', name: 'repo', created_at: 1700000000, branch: 'main' }]
+      }
+      if (method === 'orch.list') {
+        return [
+          {
+            id: 10,
+            project_id: 1,
+            worktree_path: 'D:/repo/.wt/feat',
+            branch: 'feat/login',
+            title: 'Feat Login',
+            created_at: 1700000100
+          }
+        ]
+      }
+      if (method === 'project.discovered_worktrees') {
+        return {
+          groups: [
+            {
+              root: 'D:/repo/.wt',
+              worktrees: [
+                { path: 'D:/repo/.wt/feat', branch: 'feat/login' },
+                { path: 'D:/repo/.wt/ext', branch: 'ext-branch' }
+              ]
+            }
+          ]
+        }
+      }
+      if (method === 'setting.get') {
+        return { value: JSON.stringify(worktreeMeta) }
+      }
+      return null
+    })
+
+    const api = createTauriWorktreesApi()
+    const res = await api.listDetected({ repoId: '1' })
+
+    expect(res.worktrees).toHaveLength(3)
+    expect(res.worktrees[0]).toMatchObject({
+      id: '1::D:/repo',
+      isMainWorktree: true,
+      ownership: 'orca-managed',
+      branch: 'refs/heads/main'
+    })
+    expect(res.worktrees[1]).toMatchObject({
+      id: '1::D:/repo/.wt/feat',
+      isMainWorktree: false,
+      ownership: 'orca-managed',
+      branch: 'refs/heads/feat/login',
+      isPinned: true,
+      isUnread: true,
+      comment: 'review me',
+      workspaceStatus: 'in_progress'
+    })
+    expect(res.worktrees[2]).toMatchObject({
+      id: '1::D:/repo/.wt/ext',
+      isMainWorktree: false,
+      ownership: 'external',
+      branch: 'refs/heads/ext-branch'
+    })
+  })
+
+  it('creates worktree via orch.create without agent', async () => {
+    mockState.coreCall.mockImplementation(async (method: string) => {
+      if (method === 'orch.create') {
+        return {
+          id: 22,
+          project_id: 1,
+          worktree_path: 'D:/repo/.wt/my-feature',
+          branch: 'my-feature',
+          created_at: 1700000200
+        }
+      }
+      if (method === 'setting.get') return { value: null }
+      return { ok: true }
+    })
+
+    const api = createTauriWorktreesApi()
+    const created = await api.create({
+      repoId: '1',
+      name: 'My Feature!',
+      baseBranch: 'main'
+    })
+
+    expect(mockState.coreCall).toHaveBeenCalledWith('orch.create', {
+      project_id: 1,
+      name: 'My Feature!',
+      branch: 'My-Feature',
+      base: 'main',
+      start: false
+    })
+    const orchCallArgs = mockState.coreCall.mock.calls.find((c) => c[0] === 'orch.create')?.[1]
+    expect(orchCallArgs).not.toHaveProperty('agent')
+    expect(created.worktree.id).toBe('1::D:/repo/.wt/my-feature')
+    expect(created.worktree.branch).toBe('refs/heads/my-feature')
+  })
+
+  it('removes Pandora-managed worktree and refuses external worktree', async () => {
+    mockState.coreCall.mockImplementation(async (method: string) => {
+      if (method === 'orch.list') {
+        return [{ id: 10, project_id: 1, worktree_path: 'D:/repo/.wt/owned', created_at: 1 }]
+      }
+      if (method === 'setting.get') return { value: '{}' }
+      return { ok: true }
+    })
+
+    const api = createTauriWorktreesApi()
+    const okRes = await api.remove({ worktreeId: '1::D:/repo/.wt/owned', force: true })
+    expect(okRes).toEqual({ branchDeleted: false, branchDeleteOutcome: 'skipped' })
+    expect(mockState.coreCall).toHaveBeenCalledWith('orch.remove', { id: 10, force: true })
+
+    const refusedRes = await api.remove({ worktreeId: '1::D:/repo/.wt/external' })
+    expect('refused' in refusedRes).toBe(true)
+  })
+
+  it('persists updateMeta and reads it back in listDetected', async () => {
+    let savedSetting = '{}'
+    mockState.coreCall.mockImplementation(async (method: string, params: Record<string, unknown>) => {
+      if (method === 'setting.get') return { value: savedSetting }
+      if (method === 'setting.set') {
+        savedSetting = String(params.value)
+        return { ok: true }
+      }
+      if (method === 'project.list') {
+        return [{ id: 1, path: 'D:/repo', name: 'repo', created_at: 1700000000, branch: 'main' }]
+      }
+      if (method === 'orch.list') return []
+      if (method === 'project.discovered_worktrees') return { groups: [] }
+      return null
+    })
+
+    const api = createTauriWorktreesApi()
+    const updated = await api.updateMeta({
+      worktreeId: '1::D:/repo',
+      updates: { isPinned: true, comment: 'main note' }
+    })
+    expect(updated?.isPinned).toBe(true)
+    expect(updated?.comment).toBe('main note')
+
+    clearMetaStoreCache()
+    const listed = await api.listDetected({ repoId: '1' })
+    expect(listed.worktrees[0].isPinned).toBe(true)
+    expect(listed.worktrees[0].comment).toBe('main note')
+  })
+
+  it('returns empty results in non-Tauri mode', async () => {
+    mockState.tauri = false
+    const api = createTauriWorktreesApi()
+
+    const listed = await api.listDetected({ repoId: '1' })
+    expect(listed.worktrees).toEqual([])
+    expect(await api.updateMeta({ worktreeId: '1::x', updates: { isPinned: true } })).toBeNull()
+    expect(await api.remove({ worktreeId: '1::x' })).toEqual({})
+    expect(mockState.coreCall).not.toHaveBeenCalled()
+  })
+
+  it('returns typed fallback shapes for unsupported worktree methods', async () => {
+    const api = createTauriWorktreesApi()
+
+    expect(await api.listRetiredNames({ repoId: '1' })).toEqual({
+      exhaustedTiers: 0,
+      names: []
+    })
+    expect(await api.getBranchAutoRenameRetryAvailability({ worktreeId: '1::x' })).toEqual({
+      available: false,
+      runningAttemptId: null
+    })
+    expect(await api.retryBranchAutoRename({ worktreeId: '1::x' })).toEqual({
+      attemptId: null,
+      outcome: { kind: 'ineligible', reason: 'unavailable' },
+      finishedAt: 0
+    })
+    expect(await api.dismissBranchAutoRename({ worktreeId: '1::x' })).toEqual({
+      dismissed: false
+    })
+    expect(await api.sleep({ targets: [] })).toEqual([])
+    expect(await api.resumeSleptPane({ worktreeId: '1::x', tabId: 't1', leafId: 'l1' })).toBe(false)
+    expect(await api.forgetLocal({ worktreeId: '1::x' })).toEqual({})
+    expect(
+      await api.forceDeletePreservedBranch({
+        worktreeId: '1::x',
+        branchName: 'b',
+        expectedHead: '0'
+      })
+    ).toEqual({ deleted: true })
+  })
+})

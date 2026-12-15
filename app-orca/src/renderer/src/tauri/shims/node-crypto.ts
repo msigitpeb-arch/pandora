@@ -41,23 +41,28 @@ function hashBytes(algorithm: string, input: Uint8Array): Uint8Array {
   throw new Error(`Unsupported hash algorithm in browser shim: ${algorithm}`)
 }
 
-export function createHash(algorithm: string): HashLike {
-  const chunks: Uint8Array[] = []
+class BrowserHash implements HashLike {
+  private readonly chunks: Uint8Array[] = []
 
-  const instance: HashLike = {
-    update(data: string | Uint8Array): HashLike {
-      chunks.push(toBytes(data))
-      return instance
-    },
-    digest(encoding?: DigestEncoding): any {
-      const result = hashBytes(algorithm, concatChunks(chunks))
-      if (encoding === 'hex') return bytesToHex(result)
-      if (encoding === 'base64') return toBase64(result)
-      return result
-    }
+  constructor(private readonly algorithm: string) {}
+
+  update(data: string | Uint8Array): HashLike {
+    this.chunks.push(toBytes(data))
+    return this
   }
 
-  return instance
+  digest(): Uint8Array
+  digest(encoding: DigestEncoding): string
+  digest(encoding?: DigestEncoding): Uint8Array | string {
+    const result = hashBytes(this.algorithm, concatChunks(this.chunks))
+    if (encoding === 'hex') return bytesToHex(result)
+    if (encoding === 'base64') return toBase64(result)
+    return result
+  }
+}
+
+export function createHash(algorithm: string): HashLike {
+  return new BrowserHash(algorithm)
 }
 
 export function randomUUID(): string {

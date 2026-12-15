@@ -1,5 +1,36 @@
 import type { PreloadApi } from '../../../../preload/api-types'
 import { noopUnsubscribe } from '../../web/preload-api/web-storage'
+import { createTauriProjectGroupsApi } from './project-groups-api'
+import { createTauriReposApi } from './repos-api'
+import { createTauriWorktreesApi } from './worktrees-api'
+
+function createCliStub(): PreloadApi['cli'] {
+  return {
+    getInstallStatus: async () => ({
+      platform: 'win32',
+      commandName: 'pandora',
+      commandPath: null,
+      pathDirectory: null,
+      pathConfigured: null,
+      launcherPath: null,
+      installMethod: null,
+      supported: false,
+      state: 'unsupported',
+      currentTarget: null,
+      unsupportedReason: 'platform_not_supported',
+      detail: null
+    })
+  } as Partial<PreloadApi['cli']> as PreloadApi['cli']
+}
+
+function createWorkspacePortsStub(): PreloadApi['workspacePorts'] {
+  return {
+    scan: async () => ({ platform: 'win32', scannedAt: 0, ports: [] }),
+    kill: async () => ({ ok: false, reason: 'unavailable' }),
+    probePage: async () => ({ kind: 'not-page' }),
+    onAdvertisedUrlChanged: () => noopUnsubscribe
+  } as Partial<PreloadApi['workspacePorts']> as PreloadApi['workspacePorts']
+}
 
 export function createTauriWorkspaceApi(): Pick<
   PreloadApi,
@@ -18,12 +49,13 @@ export function createTauriWorkspaceApi(): Pick<
   | 'botChanges'
   | 'workspacePorts'
 > {
+  const repos = createTauriReposApi()
   return {
-    repos: { list: async () => [] } as Partial<PreloadApi['repos']> as PreloadApi['repos'],
+    repos,
     projects: { list: async () => [] } as Partial<PreloadApi['projects']> as PreloadApi['projects'],
-    projectGroups: { list: async () => [] } as Partial<PreloadApi['projectGroups']> as PreloadApi['projectGroups'],
+    projectGroups: createTauriProjectGroupsApi((args) => repos.update(args)),
     folderWorkspaces: { list: async () => [] } as Partial<PreloadApi['folderWorkspaces']> as PreloadApi['folderWorkspaces'],
-    worktrees: { list: async () => [] } as Partial<PreloadApi['worktrees']> as PreloadApi['worktrees'],
+    worktrees: createTauriWorktreesApi(),
     automations: {
       list: async () => [],
       listRuns: async () => [],
@@ -44,32 +76,12 @@ export function createTauriWorkspaceApi(): Pick<
     },
     pwsh: { isAvailable: async () => false },
     gitBash: { isAvailable: async () => false },
-    cli: {
-      getInstallStatus: async () => ({
-        platform: 'win32',
-        commandName: 'pandora',
-        commandPath: null,
-        pathDirectory: null,
-        pathConfigured: null,
-        launcherPath: null,
-        installMethod: null,
-        supported: false,
-        state: 'unsupported',
-        currentTarget: null,
-        unsupportedReason: 'platform_not_supported',
-        detail: null
-      })
-    } as Partial<PreloadApi['cli']> as PreloadApi['cli'],
+    cli: createCliStub(),
     sharedBotHosts: {
       list: async () => ({ hosts: [], sharing: false }),
       onChanged: () => noopUnsubscribe
     } as Partial<PreloadApi['sharedBotHosts']> as PreloadApi['sharedBotHosts'],
     botChanges: { onChanged: () => noopUnsubscribe } as Partial<PreloadApi['botChanges']> as PreloadApi['botChanges'],
-    workspacePorts: {
-      scan: async () => ({ platform: 'win32', scannedAt: 0, ports: [] }),
-      kill: async () => ({ ok: false, reason: 'unavailable' }),
-      probePage: async () => ({ kind: 'not-page' }),
-      onAdvertisedUrlChanged: () => noopUnsubscribe
-    } as Partial<PreloadApi['workspacePorts']> as PreloadApi['workspacePorts']
+    workspacePorts: createWorkspacePortsStub()
   }
 }

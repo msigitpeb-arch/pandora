@@ -44,8 +44,13 @@ export function createTauriPreloadApi(): Partial<PreloadApi> {
   }
 }
 
+declare global {
+  interface Window {
+    __PANDORA_TAURI__?: boolean
+  }
+}
+
 export function installTauriPreloadApi(): void {
-  const tauriWindow = window as unknown as { __PANDORA_TAURI__?: boolean }
-  tauriWindow.__PANDORA_TAURI__ = true
+  window.__PANDORA_TAURI__ = true
   window.api = withFallback(createTauriPreloadApi(), []) as PreloadApi
 }

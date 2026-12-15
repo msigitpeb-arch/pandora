@@ -1,0 +1,223 @@
+import type { WorktreeApi } from '../../../../preload/api/workspaces/worktree-api'
+import type {
+  HostQualifiedDetectedWorktreeResult,
+  LegacyDetectedWorktreeRequest,
+  ListDetectedWorktreesArgs,
+  ProviderRequestId
+} from '../../../../shared/worktree/catalog/detected-worktree-provider-contract'
+import type {
+  CreateWorktreeArgs,
+  CreateWorktreeResult,
+  RemoveWorktreeResult
+} from '../../../../shared/worktree/create-types'
+import type { WorktreeMeta } from '../../../../shared/worktree/meta-types'
+import type { WorktreeRemovalRefusedReply } from '../../../../shared/worktree/removal/structured-session-teardown-refusal'
+import type { DetectedWorktreeListResult, Worktree } from '../../../../shared/worktree/types'
+import { coreCall, isTauriRuntime, onCoreEvent } from '../core/core-client'
+import { META_KEYS, updateMetaBlob } from '../core/meta-store'
+import {
+  type CoreOrch,
+  type WorktreeMetaStore,
+  DEFAULT_WORKTREE_META,
+  buildWorktreeRecord,
+  fetchDetectedList,
+  normalizePath,
+  parseWorktreeId,
+  toFullBranchRef
+} from './worktrees-mapping'
+import { createWorktreeUnsupportedApi } from './worktrees-unsupported'
+
+export { toFullBranchRef }
+export type { WorktreeMetaStore }
+
+export function computeBranchName(args: CreateWorktreeArgs): string {
+  const override = args.branchNameOverride?.trim()
+  if (override) return override
+  const cleaned = args.name
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-zA-Z0-9._/-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/\/+/g, '/')
+    .replace(/^[-/.]+|[-/.]+$/g, '')
+  return cleaned || 'worktree'
+}
+
+function wrapHostQualified(
+  providerRequestId: ProviderRequestId,
+  repoId: string,
+  status: 'complete' | 'non-authoritative',
+  result: DetectedWorktreeListResult
+): HostQualifiedDetectedWorktreeResult {
+  return {
+    status,
+    providerRequestId,
+    repoId,
+    authority: { kind: 'local', executionHostId: 'local' },
+    result
+  }
+}
+
+async function listDetected(
+  args: ListDetectedWorktreesArgs
+): Promise<HostQualifiedDetectedWorktreeResult | DetectedWorktreeListResult>
+async function listDetected(args: LegacyDetectedWorktreeRequest): Promise<DetectedWorktreeListResult>
+async function listDetected(
+  args: ListDetectedWorktreesArgs | LegacyDetectedWorktreeRequest
+): Promise<HostQualifiedDetectedWorktreeResult | DetectedWorktreeListResult> {
+  const providerRequestId = 'providerRequestId' in args ? args.providerRequestId : undefined
+  if (!isTauriRuntime()) {
+    const empty: DetectedWorktreeListResult = {
+      repoId: args.repoId,
+      authoritative: false,
+      source: 'session-fallback',
+      worktrees: []
+    }
+    return providerRequestId
+      ? wrapHostQualified(providerRequestId, args.repoId, 'non-authoritative', empty)
+      : empty
+  }
+
+  const result = await fetchDetectedList(args.repoId)
+  return providerRequestId
+    ? wrapHostQualified(providerRequestId, args.repoId, 'complete', result)
+    : result
+}
+
+function buildInitialWorktreeMeta(
+  args: CreateWorktreeArgs,
+  createdAt: number
+): Partial<WorktreeMeta> {
+  return {
+    displayName: args.displayName ?? args.name,
+    comment: args.comment ?? '',
+    workspaceStatus: args.workspaceStatus,
+    manualOrder: args.manualOrder,
+    baseRef: args.baseBranch,
+    createdAt,
+    lastActivityAt: createdAt
+  }
+}
+
+async function createWorktree(args: CreateWorktreeArgs): Promise<CreateWorktreeResult> {
+  const branch = computeBranchName(args)
+  if (!isTauriRuntime()) {
+    return {
+      worktree: buildWorktreeRecord({
+        repoId: args.repoId,
+        path: '',
+        branch,
+        isMainWorktree: false,
+        defaultDisplayName: args.displayName ?? args.name
+      })
+    }
+  }
+
+  const params: Record<string, unknown> = {
+    project_id: Number(args.repoId),
+    name: args.name,
+    branch,
+    start: false
+  }
+  if (args.baseBranch) params.base = args.baseBranch
+
+  const orch = await coreCall<CoreOrch>('orch.create', params)
+  const id = `${args.repoId}::${orch.worktree_path}`
+  const createdAt = orch.created_at * 1000
+  const initialMeta = buildInitialWorktreeMeta(args, createdAt)
+  await updateMetaBlob<WorktreeMetaStore>(META_KEYS.WORKTREES, DEFAULT_WORKTREE_META, (cur) => ({
+    ...cur,
+    [id]: { ...cur[id], ...initialMeta }
+  }))
+
+  return {
+    worktree: buildWorktreeRecord({
+      repoId: args.repoId,
+      path: orch.worktree_path,
+      branch: orch.branch ?? branch,
+      isMainWorktree: false,
+      createdAt,
+      defaultDisplayName: args.displayName ?? args.name,
+      meta: initialMeta
+    })
+  }
+}
+
+async function removeWorktree(args: {
+  worktreeId: string
+  force?: boolean
+}): Promise<RemoveWorktreeResult | WorktreeRemovalRefusedReply> {
+  if (!isTauriRuntime()) return {}
+  const { repoId, path } = parseWorktreeId(args.worktreeId)
+  const orches = await coreCall<CoreOrch[]>('orch.list', { project_id: Number(repoId) })
+  const targetNorm = normalizePath(path)
+  const match = orches.find((o) => normalizePath(o.worktree_path) === targetNorm)
+  if (!match) {
+    return {
+      refused: {
+        kind: 'worktree_structured_session_teardown_refused',
+        observation: 'unverifiable'
+      },
+      message: 'Worktree ini bukan milik Pandora dan tidak dapat dihapus dari sini.'
+    }
+  }
+  await coreCall('orch.remove', { id: match.id, force: Boolean(args.force) })
+  await updateMetaBlob<WorktreeMetaStore>(META_KEYS.WORKTREES, DEFAULT_WORKTREE_META, (cur) => {
+    const next = { ...cur }
+    delete next[args.worktreeId]
+    return next
+  })
+  return { branchDeleted: false, branchDeleteOutcome: 'skipped' }
+}
+
+async function updateWorktreeMeta(args: {
+  worktreeId: string
+  updates: Partial<WorktreeMeta>
+}): Promise<Worktree | null> {
+  if (!isTauriRuntime()) return null
+  const nextStore = await updateMetaBlob<WorktreeMetaStore>(
+    META_KEYS.WORKTREES,
+    DEFAULT_WORKTREE_META,
+    (cur) => ({
+      ...cur,
+      [args.worktreeId]: { ...cur[args.worktreeId], ...args.updates }
+    })
+  )
+  const { repoId, path } = parseWorktreeId(args.worktreeId)
+  return buildWorktreeRecord({
+    repoId,
+    path,
+    branch: '',
+    isMainWorktree: false,
+    meta: nextStore[args.worktreeId]
+  })
+}
+
+function subscribeWorktreeChanges(callback: (data: { repoId: string }) => void): () => void {
+  const unsubChanged = onCoreEvent<{ orchestrator?: { project_id?: number } }>(
+    'orch_changed',
+    (data) => {
+      const pid = data?.orchestrator?.project_id
+      if (pid !== undefined) callback({ repoId: String(pid) })
+    }
+  )
+  const unsubRemoved = onCoreEvent<{ project_id?: number }>('orch_removed', (data) => {
+    if (data?.project_id !== undefined) callback({ repoId: String(data.project_id) })
+  })
+  return () => {
+    unsubChanged()
+    unsubRemoved()
+  }
+}
+
+export function createTauriWorktreesApi(): WorktreeApi {
+  return {
+    ...createWorktreeUnsupportedApi(),
+    listDetected,
+    create: createWorktree,
+    adoptProvisionedRoot: createWorktree,
+    remove: removeWorktree,
+    updateMeta: updateWorktreeMeta,
+    onChanged: subscribeWorktreeChanges
+  }
+}
