@@ -13,6 +13,7 @@ use tokio::task::JoinHandle;
 use crate::agents::Registry;
 use crate::chat::ChatService;
 use crate::events::EventFilter;
+use crate::fs_ops::watch::FsWatchManager;
 use crate::orch::{SwitchCoordinator, WakeCoordinator};
 use crate::pty::PtyManager;
 use crate::rpc_router;
@@ -43,6 +44,7 @@ pub struct CoreState {
     pub(crate) sessions: SessionManager,
     pub(crate) wake: WakeCoordinator,
     pub(crate) handoffs: SwitchCoordinator,
+    pub(crate) fs_watch: Arc<FsWatchManager>,
     pub(crate) store: Arc<Store>,
     pub(crate) registry: Arc<Registry>,
     pub(crate) data_dir: PathBuf,
@@ -67,6 +69,7 @@ impl CoreState {
             status.clone(),
             events.clone(),
         );
+        let fs_watch = Arc::new(FsWatchManager::new(events.clone()));
         Self {
             started_at: SystemTime::now(),
             after_restart: false,
@@ -79,6 +82,7 @@ impl CoreState {
             sessions,
             wake,
             handoffs: SwitchCoordinator::new(),
+            fs_watch,
             store,
             registry,
             data_dir,

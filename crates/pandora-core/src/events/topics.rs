@@ -15,6 +15,8 @@ pub const SESSION_STATE: &str = "session_state";
 pub const ORCH_CHANGED: &str = "orch_changed";
 pub const ORCH_REMOVED: &str = "orch_removed";
 pub const PROJECT_CHANGED: &str = "project_changed";
+pub const FS_CHANGED: &str = "fs_changed";
+pub const GIT_CHANGED: &str = "git_changed";
 
 pub const ALL_TOPICS: &[&str] = &[
     ENV_CHANGED,
@@ -34,6 +36,8 @@ pub const ALL_TOPICS: &[&str] = &[
     ORCH_CHANGED,
     ORCH_REMOVED,
     PROJECT_CHANGED,
+    FS_CHANGED,
+    GIT_CHANGED,
 ];
 
 pub fn is_known_topic(topic: &str) -> bool {

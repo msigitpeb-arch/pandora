@@ -18,6 +18,8 @@ pub mod chat;
 pub mod cli;
 pub mod env;
 pub mod events;
+pub mod fs_ops;
+pub mod git_ops;
 pub mod hook;
 pub mod lock;
 pub mod log;
@@ -29,6 +31,8 @@ pub mod rpc_agent;
 pub mod rpc_attach;
 pub mod rpc_chat;
 pub mod rpc_events;
+pub mod rpc_fs;
+pub mod rpc_git;
 pub mod rpc_hook;
 pub mod rpc_kv;
 pub mod rpc_pane;
@@ -63,6 +67,8 @@ pub enum CoreError {
     Store(String),
     #[error("git error: {0}")]
     Git(String),
+    #[error("conflict: {0}")]
+    Conflict(String),
     #[error("{0}")]
     Invalid(String),
 }
@@ -111,6 +117,7 @@ pub async fn run(opts: RunOptions) -> Result<Exit, CoreError> {
 
     tracing::info!(pid = std::process::id(), "pandora-core started");
     let result = server::serve(listener, Arc::clone(&state), shutdown_rx).await;
+    state.fs_watch.stop_all();
     state.sessions.shutdown_all().await;
     let _ = pty.kill_all();
     stop_tasks(shutdown_tx, ctrl_c, watcher, notifier).await;
