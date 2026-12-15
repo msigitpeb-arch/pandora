@@ -17,7 +17,11 @@ function createOwnershipStub(): PreloadApi['ownership'] {
     replyLaunchAgentResult: () => {},
     onRelease: () => noopUnsubscribe,
     onReleaseAborted: () => noopUnsubscribe,
-    replyReleased: () => {}
+    replyReleased: () => {},
+    onBotOpen: () => noopUnsubscribe,
+    consumePendingBotOpen: async () => null,
+    onMoveRemoteFolderToNewWindow: () => noopUnsubscribe,
+    onHeldInputSettled: () => noopUnsubscribe
   }
 }
 
@@ -45,8 +49,33 @@ function createAppStub(): PreloadApi['app'] {
     getMacCapturedDigitRowChords: () => Promise.resolve([]),
     getKeyboardLayoutSnapshot: () => Promise.resolve(null),
     onKeyboardLayoutChanged: () => noopUnsubscribe,
+    getSystemLanguageDetection: () => Promise.resolve(null),
+    getKeyboardInputSourceId: () => Promise.resolve(null),
+    stageBeforeUnloadSync: () => {},
+    awaitBeforeUnloadCheckpoint: () => Promise.resolve(undefined),
+    bunAotRuntime: (() => {
+      const status = async () => ({
+        state: 'unsupported' as const,
+        activeInSession: false,
+        supported: false,
+        downloadedBytes: 0,
+        totalBytes: null,
+        error: null,
+        binaryPath: null,
+        stalledSeconds: 0
+      })
+      return {
+        getStatus: status,
+        install: status,
+        cancel: status,
+        remove: status,
+        onProgress: () => noopUnsubscribe
+      }
+    })(),
     awaitGitEnvironmentStartupBarrier: () => Promise.resolve(undefined),
-    prepareTerminalStartupRestoration: () => Promise.resolve(undefined)
+    prepareTerminalStartupRestoration: () => Promise.resolve(undefined),
+    recoverLegacyWorkerTerminalsForRendererStartup: () => Promise.resolve(undefined),
+    startupDiagnostic: () => Promise.resolve(undefined)
   } as Partial<PreloadApi['app']> as PreloadApi['app']
 }
 
@@ -69,13 +98,10 @@ function createStarNagStub(): PreloadApi['starNag'] {
 
 export function createTauriAppCoreApi(): Pick<
   PreloadApi,
-  'app' | 'orcaProfiles' | 'starNag' | 'ownership' | 'memory' | 'agentAwake' | 'stats'
+  'app' | 'starNag' | 'ownership' | 'memory' | 'agentAwake' | 'stats'
 > {
   return {
     app: createAppStub(),
-    orcaProfiles: {
-      initialManagedDevice: false
-    } as Partial<PreloadApi['orcaProfiles']> as PreloadApi['orcaProfiles'],
     starNag: createStarNagStub(),
     ownership: createOwnershipStub(),
     memory: {

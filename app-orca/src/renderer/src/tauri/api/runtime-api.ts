@@ -211,15 +211,28 @@ export function createTauriRuntimeApi(): PreloadApi['runtime'] {
     onBrowserRemoteViewersChanged: () => noopUnsubscribe,
     onClientHostedBrowserRowsChanged: () => noopUnsubscribe,
     onSidebarInputsChanged: () => noopUnsubscribe,
-    onOrchestrationSessionWorkersChanged: () => noopUnsubscribe
+    onOrchestrationSessionWorkersChanged: () => noopUnsubscribe,
+    onPeerMailReturned: () => noopUnsubscribe,
+    onMcpServersChanged: () => noopUnsubscribe
   } as Partial<PreloadApi['runtime']> as PreloadApi['runtime']
 }
 
 export function createTauriRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironments'] {
   return {
     list: async () => [],
+    listRelayedWslHosts: async () => [],
     getStatusSnapshots: async () => [],
     onStatusChanged: () => noopUnsubscribe,
+    onCatalogChanged: () => noopUnsubscribe,
+    onRelayedWslHostListStale: () => noopUnsubscribe,
+    onSharedControlDiagnostics: () => noopUnsubscribe,
+    onWslAccountNotApplied: () => noopUnsubscribe,
+    onBrowserClientHostViewerChanged: () => noopUnsubscribe,
+    managedOrcad: {
+      listPendingMigrations: async () => []
+    } as Partial<NonNullable<PreloadApi['runtimeEnvironments']['managedOrcad']>> as NonNullable<
+      PreloadApi['runtimeEnvironments']['managedOrcad']
+    >,
     portForwards: {
       list: async () => [],
       add: async () => {
@@ -241,44 +254,4 @@ export function createTauriRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironm
   } as Partial<PreloadApi['runtimeEnvironments']> as PreloadApi['runtimeEnvironments']
 }
 
-export function createTauriBrowserMobileApi(): Pick<
-  PreloadApi,
-  'browser' | 'browserPasswords' | 'mobile'
-> {
-  return {
-    browser: {
-      listPasskeyRequests: () => Promise.resolve([]),
-      listSignInImportOffers: () => Promise.resolve([]),
-      sessionListProfiles: () => Promise.resolve([]),
-      onSessionProfilesChanged: () => noopUnsubscribe,
-      identityGet: () => Promise.resolve(null),
-      sessionDetectBrowsers: () => Promise.resolve([]),
-      sitePermissionsList: () => Promise.resolve([]),
-      extensionsList: () => Promise.resolve({ ok: true as const, active: false, extensions: [] }),
-      onExtensionsChanged: () => noopUnsubscribe,
-      onGuestLoadFailed: () => noopUnsubscribe,
-      onCertificateFailureChanged: () => noopUnsubscribe,
-      onNavigationUpdate: () => noopUnsubscribe
-    } as Partial<PreloadApi['browser']> as PreloadApi['browser'],
-    browserPasswords: {
-      getStatus: async () => ({
-        availability: { available: false, reason: 'Unavailable in Pandora.' },
-        reauthMethod: 'none'
-      }),
-      list: async () => [],
-      listNever: async () => [],
-      onSavePrompt: () => noopUnsubscribe,
-      onSavePromptClosed: () => noopUnsubscribe,
-      onFieldFocus: () => noopUnsubscribe,
-      onFieldBlur: () => noopUnsubscribe
-    } as Partial<PreloadApi['browserPasswords']> as PreloadApi['browserPasswords'],
-    mobile: {
-      listNetworkInterfaces: () => Promise.resolve({ interfaces: [] }),
-      listDevices: () => Promise.resolve({ devices: [] }),
-      listRuntimeAccessGrants: () => Promise.resolve({ grants: [] }),
-      getRelayStatus: () => Promise.resolve({ status: 'offline' as const }),
-      onRelayStatusChanged: () => noopUnsubscribe,
-      onDevicesChanged: () => noopUnsubscribe
-    } as Partial<PreloadApi['mobile']> as PreloadApi['mobile']
-  }
-}
+export { createTauriBrowserMobileApi } from './browser-mobile-stub'

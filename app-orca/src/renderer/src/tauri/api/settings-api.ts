@@ -32,20 +32,38 @@ import {
   writeCoreKv
 } from '../core/core-kv-store'
 import { createTauriUiWindowApi } from './window-api'
+import { createTauriUiEventsStub } from './ui-events-stub'
 
 export const FORCED_SAFE_SETTINGS: Partial<GlobalSettings> = {
   claudeOAuthUsageEnabled: false,
+  geminiCliOAuthEnabled: false,
+  autoRenameBranchFromWork: false,
+  tabAutoGenerateTitle: false,
+  editorRemoteJsonSchemas: false,
+  telemetry: {
+    optedIn: false,
+    installId: '00000000-0000-4000-8000-000000000000',
+    existedBeforeTelemetryRelease: true
+  },
   agentPermissionDefault: 'ask',
   agentPermissionOverrides: {},
   agentWorkspaceTrustEnabled: false,
   agentStatusHooksEnabled: false,
+  nativeChatResumeWorkOnRestart: false,
+  nativeChatAutoContinueAfterUsageLimit: false,
+  nativeChatLinkPreviews: false,
+  nativeChatPermissionMode: 'ask',
+  agentStateRulesLiveUpdates: false,
+  codexShareHistoryAcrossAccounts: false,
   commitMessageAi: { ...getDefaultCommitMessageAiSettings(), enabled: false },
   sourceControlAi: { ...getDefaultSourceControlAiSettings(), enabled: false },
   botsEnabled: false,
   pluginSystemEnabled: false,
   browserExtensionsEnabled: false,
   agentBrowserUseEnabled: false,
+  browserClientHostedRemoteEnabled: false,
   artifactSharingEnabled: false,
+  agentSkillSharingEnabled: false,
   antigravityServerAutoUpdateEnabled: false,
   floatingTerminalEnabled: false,
   experimentalMobile: false,
@@ -55,6 +73,7 @@ export const FORCED_SAFE_SETTINGS: Partial<GlobalSettings> = {
   activeCodexManagedAccountIdsByRuntime: { host: null, wsl: {} },
   claudeManagedAccounts: [],
   activeClaudeManagedAccountId: null,
+  activeClaudeManagedAccountIdsByRuntime: { host: null, wsl: {} },
   providerAccountOrder: {}
 }
 
@@ -135,6 +154,7 @@ function createTauriSessionApi(): PreloadApi['session'] {
     flush: async () => undefined,
     confirmRehydration: async () => undefined,
     releaseRehydrationBarrier: async () => undefined,
+    listPureClientFrozen: async () => [],
     readTerminalScrollback: async () => null
   }
 }
@@ -168,6 +188,7 @@ export function createTauriSettingsStateApi(
       }
     } as Partial<PreloadApi['settings']> as PreloadApi['settings'],
     ui: {
+      ...createTauriUiEventsStub(),
       ...createTauriUiWindowApi(),
       get: async () =>
         withSuppressedFeatureTips(

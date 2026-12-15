@@ -68,11 +68,17 @@ export function createTauriIntegrationsApi(): Pick<PreloadApi, 'linear' | 'jira'
   return {
     linear: {
       status: async () => ({ connected: false, viewer: null }),
-      readStatus: async () => ({ connected: false, viewer: null })
+      readStatus: async () => ({ connected: false, viewer: null }),
+      onLinkedIssueUpdated: () => () => {}
     } as Partial<PreloadApi['linear']> as PreloadApi['linear'],
     jira: {
-      status: async () => ({ connected: false }),
-      readStatus: async () => ({ connected: false })
+      status: async () => ({ connected: false, viewer: null }),
+      readStatus: async () => ({ connected: false, viewer: null }),
+      generateIssueSummary: async () => ({
+        success: false,
+        error: 'Pembuatan ringkasan Jira AI tidak tersedia di Pandora.'
+      }),
+      cancelGenerateIssueSummary: async () => undefined
     } as Partial<PreloadApi['jira']> as PreloadApi['jira'],
     preflight: {
       check: async () => ({
@@ -96,7 +102,8 @@ export function createTauriIntegrationsApi(): Pick<PreloadApi, 'linear' | 'jira'
         }
       }),
       detectAgents: fetchInstalledAgents,
-      refreshAgents: refreshInstalledAgents
+      refreshAgents: refreshInstalledAgents,
+      onWslDistroRunning: () => () => {}
     } as Partial<PreloadApi['preflight']> as PreloadApi['preflight']
   }
 }
