@@ -2,12 +2,20 @@ import { mkdirSync } from 'node:fs'
 import { basename, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
 import { runLiveCreateWorktreeStep } from './tauri-boot/live-flow-create.mjs'
+import { runLiveStep } from './tauri-boot/live-flow-diagnostics.mjs'
 import { runLiveFilesAndChangesStep } from './tauri-boot/live-flow-files.mjs'
+import {
+  closeSettingsIfOpen,
+  deleteWorktreeViaUi,
+  openWorktreeContextMenu,
+  runLiveParallelAgentsStep
+} from './tauri-boot/live-flow-parallel.mjs'
 import { runLiveAgentLaunchStep, runLiveTerminalStep } from './tauri-boot/live-flow-terminal.mjs'
 
 const CDP_URL = process.env.PANDORA_CDP_URL || 'http://127.0.0.1:9222'
 const LIVE_REPO = process.env.PANDORA_LIVE_REPO || ''
 const LIVE_AGENT = (process.env.PANDORA_LIVE_AGENT || '').trim()
+const LIVE_AGENT2 = (process.env.PANDORA_LIVE_AGENT2 || 'agy').trim()
 const TIMEOUT_MS = 20_000
 const CREATE_DIALOG_TIMEOUT_MS = 90_000
 const ONBOARDING_TIMEOUT_MS = 60_000
@@ -98,31 +106,6 @@ async function dismissOpenDialogs(page) {
   }
 }
 
-async function openWorktreeContextMenu(page, name) {
-  const menu = page.locator('[role="menu"]').last()
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    await dismissOpenDialogs(page)
-    await page.getByText(name, { exact: false }).first().click({ button: 'right' })
-    const appeared = await menu
-      .waitFor({ state: 'visible', timeout: 3_000 })
-      .then(() => true)
-      .catch(() => false)
-    if (appeared) return menu
-    await page.keyboard.press('Escape').catch(() => {})
-  }
-  throw new Error(`Context menu did not appear for "${name}" after 3 attempts`)
-}
-
-async function runStep(results, name, fn) {
-  try {
-    const detail = await fn()
-    results.push({ name, status: 'PASS', detail: detail ?? '' })
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err)
-    results.push({ name, status: 'FAIL', detail: message })
-  }
-}
-
 async function main() {
   if (!LIVE_REPO) {
     console.error('PANDORA_LIVE_REPO env var is required.')
@@ -144,18 +127,22 @@ async function main() {
   const results = []
   const repoName = basename(LIVE_REPO)
 
-  await runStep(results, 'a.boot_and_onboarding', async () => {
+  await runLiveStep(page, results, 'a.boot_and_onboarding', async () => {
+    const backBtn = page.getByRole('button', { name: /Back to app/i }).first()
     await Promise.race([
       page.locator(SIDEBAR_SELECTOR).first().waitFor({ state: 'visible', timeout: ONBOARDING_TIMEOUT_MS }),
-      page.locator(ONBOARDING_SELECTOR).first().waitFor({ state: 'visible', timeout: ONBOARDING_TIMEOUT_MS })
+      page.locator(ONBOARDING_SELECTOR).first().waitFor({ state: 'visible', timeout: ONBOARDING_TIMEOUT_MS }),
+      backBtn.waitFor({ state: 'visible', timeout: ONBOARDING_TIMEOUT_MS })
     ])
     await dismissOnboardingIfPresent(page)
     await dismissOpenDialogs(page)
+    const closedSettings = await closeSettingsIfOpen(page, TIMEOUT_MS)
     await page.locator(ONBOARDING_SELECTOR).waitFor({ state: 'hidden', timeout: ONBOARDING_TIMEOUT_MS })
     await page.locator(SIDEBAR_SELECTOR).first().waitFor({ state: 'visible', timeout: ONBOARDING_TIMEOUT_MS })
+    return closedSettings ? 'closed leftover Settings' : ''
   })
 
-  await runStep(results, 'b.add_project', async () => {
+  await runLiveStep(page, results, 'b.add_project', async () => {
     await dismissOpenDialogs(page)
     const res = await page.evaluate(
       async (repoPath) => window.api.repos.add({ path: repoPath }),
@@ -175,7 +162,7 @@ async function main() {
       : 'Added via window.api.repos.add (native folder dialog cannot be clicked over CDP)'
   })
 
-  await runStep(results, 'c.create_worktree', () =>
+  await runLiveStep(page, results, 'c.create_worktree', () =>
     runLiveCreateWorktreeStep(page, {
       repoPath: LIVE_REPO,
       repoName,
@@ -187,8 +174,8 @@ async function main() {
     })
   )
 
-  await runStep(results, 'd.context_menu_pin_unread', async () => {
-    await openWorktreeContextMenu(page, 'live-wt-1')
+  await runLiveStep(page, results, 'd.context_menu_pin_unread', async () => {
+    await openWorktreeContextMenu(page, 'live-wt-1', dismissOpenDialogs)
     await page.screenshot({ path: OUT_CONTEXT_MENU })
     await page.getByRole('menuitem', { name: /^Pin/ }).first().click()
     await page.getByText('Pinned', { exact: false }).first().waitFor({
@@ -196,10 +183,10 @@ async function main() {
       timeout: TIMEOUT_MS
     })
 
-    await openWorktreeContextMenu(page, 'live-wt-1')
+    await openWorktreeContextMenu(page, 'live-wt-1', dismissOpenDialogs)
     await page.getByRole('menuitem', { name: /Mark .*unread/i }).first().click()
 
-    await openWorktreeContextMenu(page, 'live-wt-1')
+    await openWorktreeContextMenu(page, 'live-wt-1', dismissOpenDialogs)
     await page.getByRole('menuitem', { name: /^Mark\s+(?:as\s+)?read$/i }).first().waitFor({
       state: 'visible',
       timeout: TIMEOUT_MS
@@ -207,7 +194,7 @@ async function main() {
     await page.keyboard.press('Escape').catch(() => {})
   })
 
-  await runStep(results, 'e.settings_persistence', async () => {
+  await runLiveStep(page, results, 'e.settings_persistence', async () => {
     await dismissOpenDialogs(page)
     await openSettingsFromRail(page)
     const firstSwitch = page.locator('[role="switch"]:not([disabled])').first()
@@ -230,7 +217,7 @@ async function main() {
     await page.locator(RAIL_ITEM_SELECTOR).first().click()
   })
 
-  await runStep(results, 'g.terminal', () =>
+  await runLiveStep(page, results, 'g.terminal', () =>
     runLiveTerminalStep(page, {
       worktreeName: 'live-wt-1',
       timeoutMs: TIMEOUT_MS,
@@ -239,17 +226,18 @@ async function main() {
   )
 
   if (LIVE_AGENT) {
-    await runStep(results, 'h.agent_launch', () =>
+    await runLiveStep(page, results, 'h.agent_launch', () =>
       runLiveAgentLaunchStep(page, {
         agentId: LIVE_AGENT,
         worktreeName: 'live-wt-1',
         timeoutMs: TIMEOUT_MS,
-        dismissDialogs: dismissOpenDialogs
+        dismissDialogs: dismissOpenDialogs,
+        keepPane: true
       })
     )
   }
 
-  await runStep(results, 'i.files_and_changes', () =>
+  await runLiveStep(page, results, 'i.files_and_changes', () =>
     runLiveFilesAndChangesStep(page, {
       worktreeName: 'live-wt-1',
       timeoutMs: TIMEOUT_MS,
@@ -257,31 +245,40 @@ async function main() {
     })
   )
 
-  await runStep(results, 'f.delete_worktree', async () => {
-    await openWorktreeContextMenu(page, 'live-wt-1')
-    await page.getByRole('menuitem', { name: 'Delete' }).first().click()
-    const confirm = page
-      .locator('[role="dialog"] button, [role="alertdialog"] button')
-      .filter({ hasText: /^Delete$/i })
-      .first()
-    await confirm.waitFor({ state: 'visible', timeout: TIMEOUT_MS })
-    await page.screenshot({ path: OUT_DELETE_DIALOG })
-    await confirm.click()
-    await page.getByText('live-wt-1', { exact: false }).first().waitFor({
-      state: 'detached',
-      timeout: TIMEOUT_MS
+  await runLiveStep(page, results, 'j.parallel_agents', () =>
+    runLiveParallelAgentsStep(page, {
+      repoName,
+      agent1Id: LIVE_AGENT || 'claude',
+      agent2Id: LIVE_AGENT2,
+      timeoutMs: TIMEOUT_MS,
+      createDialogTimeoutMs: CREATE_DIALOG_TIMEOUT_MS,
+      dismissDialogs: dismissOpenDialogs,
+      dismissTourPopover: dismissTourPopoverIfPresent,
+      openWorktreeContextMenu: (p, n) => openWorktreeContextMenu(p, n, dismissOpenDialogs)
     })
-  })
+  )
+
+  await runLiveStep(page, results, 'f.delete_worktree', () =>
+    deleteWorktreeViaUi(page, {
+      worktreeName: 'live-wt-1',
+      timeoutMs: TIMEOUT_MS,
+      screenshotPath: OUT_DELETE_DIALOG,
+      openWorktreeContextMenu: (p, n) => openWorktreeContextMenu(p, n, dismissOpenDialogs)
+    })
+  )
 
   console.log('\n--- tauri-live-flow summary ---')
   for (const r of results) {
     console.log(`${r.status} ${r.name}${r.detail ? ` (${r.detail})` : ''}`)
   }
+  const passCount = results.filter((r) => r.status === 'PASS').length
+  const failCount = results.filter((r) => r.status === 'FAIL').length
+  console.log(`Total: ${passCount} PASS, ${failCount} FAIL (${results.length} steps)`)
   for (const err of consoleErrors) console.error(`[console.error] ${err}`)
   for (const err of pageErrors) console.error(`[pageerror] ${err}`)
 
   await browser.close()
-  if (results.some((r) => r.status === 'FAIL')) {
+  if (failCount > 0) {
     process.exit(1)
   }
 }

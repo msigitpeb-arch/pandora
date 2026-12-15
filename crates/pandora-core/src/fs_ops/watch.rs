@@ -37,72 +37,50 @@ impl FsWatchManager {
     }
 
     pub fn watch(&self, store: &Store, root_path: &Path) -> Result<(), CoreError> {
-        let guarded = guard_dir(store, root_path)?;
-        let root = guarded.resolved;
+        let root = guard_dir(store, root_path)?.resolved;
         let mut map = self
             .watchers
             .lock()
             .map_err(|_| CoreError::Store("watcher lock poisoned".into()))?;
         if let Some(entry) = map.get_mut(&root) {
-            entry.refs += 1;
-            return Ok(());
-        }
-        let (tx, rx) = mpsc::unbounded_channel();
-        let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-            if let Ok(ev) = res {
-                if !matches!(ev.kind, EventKind::Access(_)) && !ev.paths.is_empty() {
-                    let _ = tx.send(ev.paths);
-                }
+            if !entry.task.is_finished() {
+                entry.refs += 1;
+                return Ok(());
             }
-        })
-        .map_err(|e| CoreError::Io(std::io::Error::other(e)))?;
-        watcher
-            .watch(&root, RecursiveMode::Recursive)
-            .map_err(|e| CoreError::Io(std::io::Error::other(e)))?;
-        let task = tokio::spawn(debounce_loop(root.clone(), rx, self.events.clone()));
-        map.insert(
-            root,
-            WatchEntry {
-                refs: 1,
-                _watcher: watcher,
-                task,
-            },
-        );
+            map.remove(&root);
+        }
+        let entry = spawn_watch_entry(&root, self.events.clone())?;
+        map.insert(root, entry);
         Ok(())
     }
 
     pub fn unwatch(&self, store: &Store, root_path: &Path) -> Result<(), CoreError> {
-        let root = match guard_dir(store, root_path) {
-            Ok(g) => g.resolved,
-            Err(err) => {
-                if let Ok(canon) = canonical_path(root_path) {
-                    let map = self
-                        .watchers
-                        .lock()
-                        .map_err(|_| CoreError::Store("watcher lock poisoned".into()))?;
-                    if !map.contains_key(&canon) {
-                        return Err(err);
-                    }
-                    drop(map);
-                    canon
-                } else {
-                    return Err(err);
-                }
-            }
-        };
+        let guarded = guard_dir(store, root_path);
         let mut map = self
             .watchers
             .lock()
             .map_err(|_| CoreError::Store("watcher lock poisoned".into()))?;
-        if let Some(entry) = map.get_mut(&root) {
-            entry.refs = entry.refs.saturating_sub(1);
-            if entry.refs == 0 {
-                if let Some(removed) = map.remove(&root) {
-                    removed.task.abort();
-                }
+        match guarded {
+            Ok(g) => decrement_or_remove(&mut map, &g.resolved),
+            Err(err) => {
+                let Some(key) = find_watched_key(&map, root_path) else {
+                    return Err(err);
+                };
+                decrement_or_remove(&mut map, &key);
             }
         }
         Ok(())
+    }
+
+    pub fn remove_path(&self, root_path: &Path) {
+        let Ok(mut map) = self.watchers.lock() else {
+            return;
+        };
+        if let Some(key) = find_watched_key(&map, root_path) {
+            if let Some(removed) = map.remove(&key) {
+                removed.task.abort();
+            }
+        }
     }
 
     pub fn stop_all(&self) {
@@ -123,6 +101,30 @@ impl FsWatchManager {
             .and_then(|m| m.get(&canon).map(|e| e.refs))
             .unwrap_or(0)
     }
+}
+
+fn spawn_watch_entry(
+    root: &Path,
+    events: broadcast::Sender<Event>,
+) -> Result<WatchEntry, CoreError> {
+    let (tx, rx) = mpsc::unbounded_channel();
+    let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
+        if let Ok(ev) = res {
+            if !matches!(ev.kind, EventKind::Access(_)) && !ev.paths.is_empty() {
+                let _ = tx.send(ev.paths);
+            }
+        }
+    })
+    .map_err(|e| CoreError::Io(std::io::Error::other(e)))?;
+    watcher
+        .watch(root, RecursiveMode::Recursive)
+        .map_err(|e| CoreError::Io(std::io::Error::other(e)))?;
+    let task = tokio::spawn(debounce_loop(root.to_path_buf(), rx, events));
+    Ok(WatchEntry {
+        refs: 1,
+        _watcher: watcher,
+        task,
+    })
 }
 
 async fn debounce_loop(
@@ -208,20 +210,71 @@ fn relative_watched_path(root: &Path, raw: &Path) -> Option<String> {
     }
     let root_parts = normal_components(root);
     let raw_parts = normal_components(&cleaned);
-    if raw_parts.len() < root_parts.len() {
-        return None;
-    }
-    #[cfg(windows)]
-    let matches = root_parts
-        .iter()
-        .zip(raw_parts.iter())
-        .all(|(a, b)| a.eq_ignore_ascii_case(b));
-    #[cfg(not(windows))]
-    let matches = root_parts.iter().zip(raw_parts.iter()).all(|(a, b)| a == b);
-    if !matches {
+    if raw_parts.len() < root_parts.len()
+        || !components_equal(&root_parts, &raw_parts[..root_parts.len()])
+    {
         return None;
     }
     Some(raw_parts[root_parts.len()..].join("/"))
+}
+
+fn decrement_or_remove(map: &mut HashMap<PathBuf, WatchEntry>, key: &Path) {
+    if let Some(entry) = map.get_mut(key) {
+        entry.refs = entry.refs.saturating_sub(1);
+        if entry.refs == 0 {
+            if let Some(removed) = map.remove(key) {
+                removed.task.abort();
+            }
+        }
+    }
+}
+
+fn find_watched_key(map: &HashMap<PathBuf, WatchEntry>, raw: &Path) -> Option<PathBuf> {
+    if let Ok(canon) = canonical_path(raw) {
+        if map.contains_key(&canon) {
+            return Some(canon);
+        }
+    }
+    if !raw.is_absolute() {
+        return None;
+    }
+    let raw_parts = normal_components(&lexical_normalize(raw));
+    map.keys()
+        .find(|key| {
+            let key_parts = normal_components(key);
+            key_parts.len() == raw_parts.len() && components_equal(&key_parts, &raw_parts)
+        })
+        .cloned()
+}
+
+fn lexical_normalize(path: &Path) -> PathBuf {
+    let cleaned = strip_verbatim(path);
+    let mut out = PathBuf::new();
+    for comp in cleaned.components() {
+        match comp {
+            Component::Prefix(p) => out.push(p.as_os_str()),
+            Component::RootDir => out.push(comp.as_os_str()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::Normal(s) => out.push(s),
+        }
+    }
+    out
+}
+
+fn components_equal(a: &[String], b: &[String]) -> bool {
+    #[cfg(windows)]
+    {
+        a.iter()
+            .zip(b.iter())
+            .all(|(x, y)| x.eq_ignore_ascii_case(y))
+    }
+    #[cfg(not(windows))]
+    {
+        a.iter().zip(b.iter()).all(|(x, y)| x == y)
+    }
 }
 
 fn normal_components(path: &Path) -> Vec<String> {

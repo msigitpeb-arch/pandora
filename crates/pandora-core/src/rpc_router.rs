@@ -104,15 +104,35 @@ async fn dispatch_orch(
     }
     if prefix == "orch" {
         if req.method == "orch.remove" {
-            if let Some(id) = req.params.get("id").and_then(|v| v.as_i64()) {
-                state.sessions.stop_orchestrator(id).await;
-                stop_worktree_panes(state, id).await;
-            }
+            return handle_orch_remove(state, req, out_tx).await;
         }
         return rpc_project::dispatch(&state.store, &state.data_dir, &state.events, req, out_tx)
             .await;
     }
     None
+}
+
+async fn handle_orch_remove(
+    state: &CoreState,
+    req: &Request,
+    out_tx: &mpsc::Sender<Message>,
+) -> Option<bool> {
+    let id = req.params.get("id").and_then(|v| v.as_i64());
+    let wt_path = id
+        .and_then(|orch_id| state.store.get_orchestrator(orch_id).ok().flatten())
+        .and_then(|o| o.worktree_path);
+    if let Some(orch_id) = id {
+        state.sessions.stop_orchestrator(orch_id).await;
+        stop_worktree_panes(state, orch_id).await;
+    }
+    let keep =
+        rpc_project::dispatch(&state.store, &state.data_dir, &state.events, req, out_tx).await;
+    if let (Some(orch_id), Some(wt)) = (id, wt_path) {
+        if matches!(state.store.get_orchestrator(orch_id), Ok(None)) {
+            state.fs_watch.remove_path(std::path::Path::new(&wt));
+        }
+    }
+    keep
 }
 
 async fn stop_worktree_panes(state: &CoreState, orch_id: i64) {

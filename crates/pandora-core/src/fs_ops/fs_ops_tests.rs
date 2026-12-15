@@ -301,3 +301,94 @@ async fn watcher_emits_fs_changed_on_write_and_stops_on_unwatch() {
     mgr.unwatch(&ws.store, &ws.repo).unwrap();
     assert_eq!(mgr.ref_count(&ws.repo), 0);
 }
+
+#[tokio::test]
+async fn watcher_emits_fs_changed_for_orchestrator_worktree() {
+    let id = SEQ.fetch_add(1, Ordering::Relaxed);
+    let base = std::env::temp_dir().join(format!("pandora-fs-wt-{}-{id}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let repo = base.join("live-repo");
+    let data = base.join("live-home");
+    std::fs::create_dir_all(&repo).unwrap();
+    std::fs::create_dir_all(&data).unwrap();
+    git(&repo, &["init", "-b", "main"]).unwrap();
+    git(&repo, &["config", "user.name", "Test"]).unwrap();
+    git(&repo, &["config", "user.email", "test@example.com"]).unwrap();
+    std::fs::write(repo.join("README.md"), "init\n").unwrap();
+    git(&repo, &["add", "README.md"]).unwrap();
+    git(&repo, &["commit", "-m", "init"]).unwrap();
+
+    let store = Store::open_in_memory().unwrap();
+    let svc = ProjectService::new(&store, &data);
+    let proj = svc.add_project(&repo).unwrap();
+    let orch = svc
+        .create_orchestrator(proj.id, "claude", "probe41c", None)
+        .unwrap();
+    let wt_str = orch.worktree_path.unwrap();
+    let wt_path = Path::new(&wt_str);
+
+    let (events_tx, mut rx) = broadcast::channel(32);
+    let mgr = FsWatchManager::new(events_tx);
+
+    mgr.watch(&store, wt_path).unwrap();
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    std::fs::write(wt_path.join("hello.txt"), "hello\n").unwrap();
+
+    let ev = tokio::time::timeout(Duration::from_secs(3), async {
+        loop {
+            let ev = rx.recv().await.unwrap();
+            if ev.topic == topics::FS_CHANGED {
+                let paths = ev.data["paths"].as_array().unwrap();
+                if paths.iter().any(|p| p == "hello.txt") {
+                    break ev;
+                }
+            }
+        }
+    })
+    .await
+    .expect("timed out waiting for fs_changed event on orchestrator worktree");
+    assert_eq!(ev.data["rootPath"], wt_str);
+
+    mgr.stop_all();
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[tokio::test]
+async fn unwatch_after_dir_deleted_removes_stale_entry_for_recreate() {
+    let ws = TempWorkspace::new(true);
+    let sub = ws.repo.join("ephemeral-wt");
+    std::fs::create_dir_all(&sub).unwrap();
+    let (events_tx, mut rx) = broadcast::channel(16);
+    let mgr = FsWatchManager::new(events_tx);
+
+    mgr.watch(&ws.store, &sub).unwrap();
+    assert_eq!(mgr.ref_count(&sub), 1);
+
+    std::fs::remove_dir_all(&sub).unwrap();
+    mgr.unwatch(&ws.store, &sub).unwrap();
+    assert_eq!(mgr.ref_count(&sub), 0);
+
+    std::fs::create_dir_all(&sub).unwrap();
+    mgr.watch(&ws.store, &sub).unwrap();
+    tokio::time::sleep(Duration::from_millis(120)).await;
+    std::fs::write(sub.join("hello.txt"), "recreated").unwrap();
+
+    let ev = tokio::time::timeout(Duration::from_secs(3), async {
+        loop {
+            let ev = rx.recv().await.unwrap();
+            if ev.topic == topics::FS_CHANGED {
+                let paths = ev.data["paths"].as_array().unwrap();
+                if paths.iter().any(|p| p == "hello.txt") {
+                    break ev;
+                }
+            }
+        }
+    })
+    .await
+    .expect("timed out waiting for fs_changed after unwatch on deleted dir");
+    assert_eq!(
+        ev.data["rootPath"],
+        canonical_path(&sub).unwrap().to_string_lossy().as_ref()
+    );
+    mgr.stop_all();
+}

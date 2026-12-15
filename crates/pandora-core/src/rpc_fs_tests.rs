@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -158,4 +158,166 @@ async fn rpc_fs_and_git_roundtrip_and_events() {
 
     let r = h.call(7, "fs.unwatch", json!({ "rootPath": wt })).await;
     assert!(r.error.is_none());
+}
+
+async fn wait_fs_changed(
+    rx: &mut broadcast::Receiver<pandora_proto::Event>,
+    root_path: &str,
+    expected_file: &str,
+    msg: &str,
+) -> pandora_proto::Event {
+    tokio::time::timeout(Duration::from_secs(3), async {
+        loop {
+            let ev = rx.recv().await.unwrap();
+            if ev.topic == topics::FS_CHANGED && ev.data["rootPath"] == root_path {
+                let paths = ev.data["paths"].as_array().unwrap();
+                if paths.iter().any(|p| p == expected_file) {
+                    break ev;
+                }
+            }
+        }
+    })
+    .await
+    .expect(msg)
+}
+
+fn init_git_repo(dir: &Path) {
+    std::fs::create_dir_all(dir).unwrap();
+    git(dir, &["init", "-b", "main"]).unwrap();
+    git(dir, &["config", "user.name", "Test"]).unwrap();
+    git(dir, &["config", "user.email", "test@example.com"]).unwrap();
+    std::fs::write(dir.join("README.md"), "parent\n").unwrap();
+    git(dir, &["add", "README.md"]).unwrap();
+    git(dir, &["commit", "-m", "init"]).unwrap();
+}
+
+#[tokio::test]
+async fn rpc_fs_watch_on_orch_worktree_and_nested_project_emits_fs_changed() {
+    let h = Harness::new();
+    let extra_parent = h.base.join("parent-proj");
+    let nested_data = extra_parent.join("live-home");
+    init_git_repo(&extra_parent);
+    std::fs::create_dir_all(&nested_data).unwrap();
+
+    let (events, rx) = broadcast::channel(64);
+    let (shutdown, _) = watch::channel(None);
+    let store = Arc::new(Store::open_in_memory().unwrap());
+    let svc = ProjectService::new(&store, &nested_data);
+    svc.add_project(&extra_parent).unwrap();
+    let proj = svc.add_project(&h.repo).unwrap();
+    svc.create_orchestrator(proj.id, "claude", "probe41c", None)
+        .unwrap();
+    let pty = PtyManager::new(events.clone());
+    let registry = Arc::new(Registry::builtin().unwrap());
+    let state = CoreState::new(events, shutdown, pty, store, registry, nested_data);
+    let mut h_nested = Harness {
+        base: h.base.join("unused"),
+        repo: canonical_path(&extra_parent).unwrap(),
+        state,
+        rx,
+    };
+
+    let projects = h_nested
+        .call(1, "project.list", json!({}))
+        .await
+        .result
+        .unwrap();
+    let repo_id = projects
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["name"] == "repo")
+        .unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    let orches = h_nested
+        .call(2, "orch.list", json!({ "project_id": repo_id }))
+        .await
+        .result
+        .unwrap();
+    let wt_str = orches[0]["worktree_path"].as_str().unwrap().to_owned();
+
+    assert!(h_nested
+        .call(3, "fs.watch", json!({ "rootPath": h_nested.repo }))
+        .await
+        .error
+        .is_none());
+    assert!(h_nested
+        .call(4, "fs.watch", json!({ "rootPath": wt_str }))
+        .await
+        .error
+        .is_none());
+    tokio::time::sleep(Duration::from_millis(120)).await;
+
+    std::fs::write(PathBuf::from(&wt_str).join("hello.txt"), "hi\n").unwrap();
+    let ev1 = wait_fs_changed(&mut h_nested.rx, &wt_str, "hello.txt", "external write").await;
+    assert_eq!(ev1.data["rootPath"], wt_str);
+
+    let rpc_file = PathBuf::from(&wt_str)
+        .join("via-rpc.txt")
+        .to_string_lossy()
+        .into_owned();
+    let w = h_nested
+        .call(
+            5,
+            "fs.write_file",
+            json!({ "filePath": rpc_file, "content": "rpc\n" }),
+        )
+        .await;
+    assert!(w.error.is_none(), "{:?}", w.error);
+    let ev2 = wait_fs_changed(&mut h_nested.rx, &wt_str, "via-rpc.txt", "fs.write_file").await;
+    assert_eq!(ev2.data["rootPath"], wt_str);
+}
+
+#[tokio::test]
+async fn rpc_fs_watch_recreated_orch_worktree_after_remove_still_emits_fs_changed() {
+    let mut h = Harness::new();
+    let proj = h.call(1, "project.list", json!({})).await.result.unwrap();
+    let project_id = proj[0]["id"].as_i64().unwrap();
+
+    let created1 = h
+        .call(
+            2,
+            "orch.create",
+            json!({ "project_id": project_id, "name": "probe41c", "start": false }),
+        )
+        .await
+        .result
+        .unwrap();
+    let orch1_id = created1["id"].as_i64().unwrap();
+    let wt1 = created1["worktree_path"].as_str().unwrap().to_owned();
+    assert!(h
+        .call(3, "fs.watch", json!({ "rootPath": wt1 }))
+        .await
+        .error
+        .is_none());
+
+    let rm = h
+        .call(4, "orch.remove", json!({ "id": orch1_id, "force": true }))
+        .await;
+    assert!(rm.error.is_none(), "{:?}", rm.error);
+    git(&h.repo, &["branch", "-D", "pandora/or1-probe41c"]).unwrap();
+    let _ = h.call(5, "fs.unwatch", json!({ "rootPath": wt1 })).await;
+
+    let created2 = h
+        .call(
+            6,
+            "orch.create",
+            json!({ "project_id": project_id, "name": "probe41c", "start": false }),
+        )
+        .await
+        .result
+        .unwrap();
+    let wt2 = created2["worktree_path"].as_str().unwrap().to_owned();
+    assert_eq!(wt1, wt2);
+    assert!(h
+        .call(7, "fs.watch", json!({ "rootPath": wt2 }))
+        .await
+        .error
+        .is_none());
+    tokio::time::sleep(Duration::from_millis(120)).await;
+
+    std::fs::write(PathBuf::from(&wt2).join("hello.txt"), "after recreate\n").unwrap();
+    let ev = wait_fs_changed(&mut h.rx, &wt2, "hello.txt", "worktree recreate").await;
+    assert_eq!(ev.data["rootPath"], wt2);
 }

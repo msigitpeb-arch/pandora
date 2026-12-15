@@ -5,18 +5,22 @@ function coreCallInPage(page, method, params = {}) {
   )
 }
 
-async function cleanupPreviousRun(page, repoPath) {
+function matchesWorktreeName(orch, name) {
+  return (
+    orch?.name === name ||
+    orch?.slug === name ||
+    (typeof orch?.worktree_path === 'string' && orch.worktree_path.includes(name))
+  )
+}
+
+async function cleanupPreviousRun(page, repoPath, names) {
   const projects = await coreCallInPage(page, 'project.list', {}).catch(() => [])
   if (Array.isArray(projects)) {
     for (const project of projects) {
       const orches = await coreCallInPage(page, 'orch.list', { project_id: project.id }).catch(() => [])
       if (!Array.isArray(orches)) continue
       for (const orch of orches) {
-        const isLiveWt =
-          orch?.name === 'live-wt-1' ||
-          orch?.slug === 'live-wt-1' ||
-          (typeof orch?.worktree_path === 'string' && orch.worktree_path.includes('live-wt-1'))
-        if (isLiveWt && orch?.id !== undefined) {
+        if (names.some((name) => matchesWorktreeName(orch, name)) && orch?.id !== undefined) {
           await coreCallInPage(page, 'orch.remove', { id: orch.id, force: true }).catch(() => {})
         }
       }
@@ -40,13 +44,14 @@ async function openCreateDialog(
   page,
   { repoName, timeoutMs, createDialogTimeoutMs, dismissTourPopover }
 ) {
+  const sidebar = page.locator('[data-contextual-tour-target="workspace-list"]').first()
+  await sidebar.getByText(repoName, { exact: false }).first().hover().catch(() => {})
   const sidebarBtn = page.getByRole('button', { name: /^Create new worktree for / }).first()
   const hasSidebar = await sidebarBtn
     .waitFor({ state: 'visible', timeout: 5_000 })
     .then(() => true)
     .catch(() => false)
   if (hasSidebar) {
-    await page.getByText(repoName, { exact: false }).first().hover().catch(() => {})
     await sidebarBtn.hover().catch(() => {})
     await sidebarBtn.click().catch(() => sidebarBtn.click({ force: true }))
   } else {
@@ -139,9 +144,9 @@ async function cleanupUnexpectedAgentPanes(page, beforePaneIds) {
   return removed
 }
 
-export async function runLiveCreateWorktreeStep(page, opts) {
+export async function createWorktreeViaDialog(page, opts) {
   const {
-    repoPath,
+    worktreeName,
     repoName,
     timeoutMs,
     createDialogTimeoutMs,
@@ -149,7 +154,6 @@ export async function runLiveCreateWorktreeStep(page, opts) {
     dismissDialogs,
     dismissTourPopover
   } = opts
-  await cleanupPreviousRun(page, repoPath)
   await dismissDialogs(page)
   const { dialog, nameInput } = await openCreateDialog(page, {
     repoName,
@@ -157,17 +161,25 @@ export async function runLiveCreateWorktreeStep(page, opts) {
     createDialogTimeoutMs,
     dismissTourPopover
   })
-  await page.screenshot({ path: screenshotPath })
+  if (screenshotPath) {
+    await page.screenshot({ path: screenshotPath })
+  }
   const beforePanes = await coreCallInPage(page, 'pane.list', {}).catch(() => [])
   const beforePaneIds = new Set(Array.isArray(beforePanes) ? beforePanes.map((p) => p.id) : [])
   const blankSelected = await selectBlankTerminalAgent(page, dialog, timeoutMs)
-  await nameInput.fill('live-wt-1')
+  await nameInput.fill(worktreeName)
   const submitMode = await submitCreateDialog(page, dialog, nameInput, timeoutMs)
-  await page.getByText('live-wt-1', { exact: false }).first().waitFor({
+  const sidebar = page.locator('[data-contextual-tour-target="workspace-list"]').first()
+  await sidebar.getByText(worktreeName, { exact: false }).first().waitFor({
     state: 'visible',
     timeout: timeoutMs
   })
   const removedPanes = blankSelected ? 0 : await cleanupUnexpectedAgentPanes(page, beforePaneIds)
   const agentDetail = blankSelected ? 'agent=Blank Terminal' : `agent=default(removed=${removedPanes})`
   return `${agentDetail} submit=${submitMode}`
+}
+
+export async function runLiveCreateWorktreeStep(page, opts) {
+  await cleanupPreviousRun(page, opts.repoPath, ['live-wt-1', 'live-wt-2'])
+  return createWorktreeViaDialog(page, { ...opts, worktreeName: 'live-wt-1' })
 }

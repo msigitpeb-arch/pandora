@@ -1,4 +1,4 @@
-const BYPASS_FLAGS = [
+export const BYPASS_FLAGS = [
   '--dangerously-skip-permissions',
   '--yolo',
   '--full-auto',
@@ -6,7 +6,7 @@ const BYPASS_FLAGS = [
   '--approval-mode=yolo'
 ]
 
-const AGENT_META = {
+export const AGENT_META = {
   claude: { label: 'Claude', binary: 'claude' },
   codex: { label: 'Codex', binary: 'codex' },
   gemini: { label: 'Gemini', binary: 'gemini' },
@@ -15,7 +15,7 @@ const AGENT_META = {
   antigravity: { label: 'Antigravity', binary: 'agy' }
 }
 
-function coreCallInPage(page, method, params = {}) {
+export function coreCallInPage(page, method, params = {}) {
   return page.evaluate(
     ({ m, p }) => window.__TAURI_INTERNALS__.invoke('core_call', { method: m, params: p }),
     { m: method, p: params }
@@ -55,7 +55,7 @@ async function waitForPaneScreenLine(page, paneId, expected, timeoutMs) {
   throw new Error(`Timed out waiting for "${expected}" in pane.screen(${paneId})`)
 }
 
-async function waitForAgentStatus(page, paneId, timeoutMs) {
+export async function waitForAgentStatus(page, paneId, timeoutMs) {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     const rows = await coreCallInPage(page, 'agent.status_list', {}).catch(() => [])
@@ -65,17 +65,31 @@ async function waitForAgentStatus(page, paneId, timeoutMs) {
   throw new Error(`Timed out waiting for pane ${paneId} in agent.status_list`)
 }
 
-async function selectWorktree(page, worktreeName, timeoutMs) {
+export function assertNoBypassArgs(pane) {
+  const args = Array.isArray(pane?.args) ? pane.args : []
+  const argsStr = args.join(' ')
+  const foundBypass = BYPASS_FLAGS.find((flag) => args.includes(flag) || argsStr.includes(flag))
+  if (foundBypass || argsStr.includes('--approval-mode yolo')) {
+    throw new Error(`Bypass flag detected in agent args: ${argsStr}`)
+  }
+}
+
+export async function selectSidebarWorktree(page, worktreeName, timeoutMs, settleMs = 1_500) {
   if (!worktreeName) return
   const sidebar = page.locator('[data-contextual-tour-target="workspace-list"]').first()
-  const inSidebar = sidebar.getByText(worktreeName, { exact: false }).first()
+  const optionRow = sidebar
+    .locator('[role="option"][data-worktree-id]')
+    .filter({ hasText: worktreeName })
+    .first()
   const row =
-    (await inSidebar.count().catch(() => 0)) > 0
-      ? inSidebar
-      : page.getByText(worktreeName, { exact: false }).first()
+    (await optionRow.count().catch(() => 0)) > 0
+      ? optionRow
+      : sidebar.getByText(worktreeName, { exact: false }).first()
   await row.waitFor({ state: 'visible', timeout: timeoutMs })
   await row.click()
-  await page.waitForTimeout(2_000)
+  if (settleMs > 0) {
+    await page.waitForTimeout(settleMs)
+  }
 }
 
 async function clickAddTabButton(page, timeoutMs) {
@@ -93,9 +107,40 @@ async function clickAddTabButton(page, timeoutMs) {
   await btn.click()
 }
 
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+async function clickAgentOptionInMenu(page, label, timeoutMs) {
+  const pattern = new RegExp(`^${escapeRegex(label)}$|\\b${escapeRegex(label)}\\b`, 'i')
+  const menu = page.locator('[role="menu"]').last()
+  await menu.waitFor({ state: 'visible', timeout: timeoutMs })
+
+  const candidate = () =>
+    menu
+      .getByRole('menuitem', { name: pattern })
+      .or(menu.locator('[data-agent-launch-row] button').filter({ hasText: pattern }))
+      .or(menu.getByRole('option', { name: pattern }))
+      .first()
+
+  const visibleNow = await candidate()
+    .waitFor({ state: 'visible', timeout: 3_000 })
+    .then(() => true)
+    .catch(() => false)
+  if (!visibleNow) {
+    const searchInput = menu.locator('input').first()
+    if (await searchInput.isVisible().catch(() => false)) {
+      await searchInput.fill(label)
+    }
+    await candidate().waitFor({ state: 'visible', timeout: timeoutMs })
+  }
+  await candidate().scrollIntoViewIfNeeded().catch(() => {})
+  await candidate().click()
+}
+
 export async function runLiveTerminalStep(page, { worktreeName, timeoutMs, dismissDialogs }) {
   await dismissDialogs(page)
-  await selectWorktree(page, worktreeName, timeoutMs)
+  await selectSidebarWorktree(page, worktreeName, timeoutMs, 2_000)
   const before = await coreCallInPage(page, 'pane.list', {})
   const beforeIds = new Set(Array.isArray(before) ? before.map((p) => p.id) : [])
 
@@ -116,27 +161,15 @@ export async function runLiveTerminalStep(page, { worktreeName, timeoutMs, dismi
   return `pane=${newPane.id} verified hello-pandora`
 }
 
-function escapeRegex(text) {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-export async function runLiveAgentLaunchStep(
-  page,
-  { agentId, worktreeName, timeoutMs, dismissDialogs }
-) {
+export async function launchAgentFromMenu(page, { agentId, worktreeName, timeoutMs, dismissDialogs }) {
   const meta = AGENT_META[agentId.toLowerCase()] ?? { label: agentId, binary: agentId.toLowerCase() }
   await dismissDialogs(page)
-  await selectWorktree(page, worktreeName, timeoutMs)
+  await selectSidebarWorktree(page, worktreeName, timeoutMs, 2_000)
   const before = await coreCallInPage(page, 'pane.list', {})
   const beforeIds = new Set(Array.isArray(before) ? before.map((p) => p.id) : [])
 
   await clickAddTabButton(page, timeoutMs)
-
-  const menuItem = page
-    .getByRole('menuitem', { name: new RegExp(escapeRegex(meta.label), 'i') })
-    .first()
-  await menuItem.waitFor({ state: 'visible', timeout: timeoutMs })
-  await menuItem.click()
+  await clickAgentOptionInMenu(page, meta.label, timeoutMs)
 
   const newPane = await waitForNewPane(
     page,
@@ -144,18 +177,27 @@ export async function runLiveAgentLaunchStep(
     (p) => {
       if (typeof p.command !== 'string') return false
       const lower = p.command.toLowerCase()
-      return !lower.includes('powershell') && lower.includes(meta.binary)
+      return !lower.includes('powershell') && !lower.includes('cmd.exe') && lower.includes(meta.binary)
     },
     timeoutMs
   )
-  const args = Array.isArray(newPane.args) ? newPane.args : []
-  const argsStr = args.join(' ')
-  const foundBypass = BYPASS_FLAGS.find((flag) => args.includes(flag) || argsStr.includes(flag))
-  if (foundBypass || argsStr.includes('--approval-mode yolo')) {
-    throw new Error(`Bypass flag detected in agent args: ${argsStr}`)
-  }
-
+  assertNoBypassArgs(newPane)
   await waitForAgentStatus(page, newPane.id, timeoutMs)
-  await coreCallInPage(page, 'pane.remove', { id: newPane.id }).catch(() => {})
-  return `agent=${meta.binary} pane=${newPane.id} no-bypass`
+  return { meta, pane: newPane }
+}
+
+export async function runLiveAgentLaunchStep(
+  page,
+  { agentId, worktreeName, timeoutMs, dismissDialogs, keepPane = false }
+) {
+  const { meta, pane } = await launchAgentFromMenu(page, {
+    agentId,
+    worktreeName,
+    timeoutMs,
+    dismissDialogs
+  })
+  if (!keepPane) {
+    await coreCallInPage(page, 'pane.remove', { id: pane.id }).catch(() => {})
+  }
+  return `agent=${meta.binary} pane=${pane.id} no-bypass`
 }

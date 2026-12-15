@@ -1,3 +1,5 @@
+import { enrichFilesFailure } from './live-flow-diagnostics.mjs'
+
 function coreCallInPage(page, method, params = {}) {
   return page.evaluate(
     ({ m, p }) => window.__TAURI_INTERNALS__.invoke('core_call', { method: m, params: p }),
@@ -55,6 +57,40 @@ async function openRightSidebarTab(page, tabId, timeoutMs) {
   await tab.click()
 }
 
+async function clickRefreshExplorerIfReady(page) {
+  const refreshBtn = page.getByRole('button', { name: 'Refresh Explorer' }).first()
+  const visible = await refreshBtn.isVisible().catch(() => false)
+  if (!visible) return false
+  const disabled = await refreshBtn.isDisabled().catch(() => true)
+  if (disabled) return false
+  await refreshBtn.click().catch(() => {})
+  return true
+}
+
+async function waitForExplorerRowWithRecovery(page, explorerRow, timeoutMs) {
+  const initialWait = Math.min(timeoutMs, 8_000)
+  const foundDirect = await explorerRow
+    .waitFor({ state: 'visible', timeout: initialWait })
+    .then(() => true)
+    .catch(() => false)
+  if (foundDirect) return 'direct'
+
+  if (await clickRefreshExplorerIfReady(page)) {
+    const foundAfterRefresh = await explorerRow
+      .waitFor({ state: 'visible', timeout: Math.min(timeoutMs, 8_000) })
+      .then(() => true)
+      .catch(() => false)
+    if (foundAfterRefresh) return 'refresh-button'
+  }
+
+  await openRightSidebarTab(page, 'source-control', timeoutMs)
+  await page.waitForTimeout(200)
+  await openRightSidebarTab(page, 'explorer', timeoutMs)
+  await clickRefreshExplorerIfReady(page)
+  await explorerRow.waitFor({ state: 'visible', timeout: timeoutMs })
+  return 'reopen-tab'
+}
+
 async function waitForMonacoText(page, expected, timeoutMs) {
   const viewLines = page.locator('.monaco-editor .view-lines').first()
   await viewLines.waitFor({ state: 'visible', timeout: timeoutMs })
@@ -81,9 +117,10 @@ async function verifyExplorerAndEditor(page, filePath, timeoutMs) {
   await openRightSidebarTab(page, 'explorer', timeoutMs)
   await coreCallInPage(page, 'fs.write_file', { filePath, content: 'hello' })
   const explorerRow = page.locator('[data-file-explorer-row]').filter({ hasText: 'hello.txt' }).first()
-  await explorerRow.waitFor({ state: 'visible', timeout: timeoutMs })
+  const recovery = await waitForExplorerRowWithRecovery(page, explorerRow, timeoutMs)
   await explorerRow.click()
   await waitForMonacoText(page, 'hello', timeoutMs)
+  return recovery
 }
 
 async function verifySourceControlStageAndCommit(page, worktreePath, timeoutMs) {
@@ -112,12 +149,20 @@ async function verifySourceControlStageAndCommit(page, worktreePath, timeoutMs) 
 }
 
 export async function runLiveFilesAndChangesStep(page, { worktreeName, timeoutMs, dismissDialogs }) {
-  await dismissDialogs(page)
-  await selectWorktree(page, worktreeName, timeoutMs)
-  const worktreePath = await resolveWorktreePath(page, worktreeName)
-  const sep = worktreePath.includes('\\') && !worktreePath.includes('/') ? '\\' : '/'
-  const filePath = `${worktreePath.replace(/[\\/]+$/, '')}${sep}hello.txt`
-  await verifyExplorerAndEditor(page, filePath, timeoutMs)
-  await verifySourceControlStageAndCommit(page, worktreePath, timeoutMs)
-  return `file=${filePath} staged+committed`
+  let worktreePath = null
+  try {
+    await dismissDialogs(page)
+    await selectWorktree(page, worktreeName, timeoutMs)
+    worktreePath = await resolveWorktreePath(page, worktreeName)
+    const sep = worktreePath.includes('\\') && !worktreePath.includes('/') ? '\\' : '/'
+    const filePath = `${worktreePath.replace(/[\\/]+$/, '')}${sep}hello.txt`
+    const recovery = await verifyExplorerAndEditor(page, filePath, timeoutMs)
+    await verifySourceControlStageAndCommit(page, worktreePath, timeoutMs)
+    return `file=${filePath} staged+committed (explorer=${recovery})`
+  } catch (err) {
+    if (!worktreePath) {
+      worktreePath = await resolveWorktreePath(page, worktreeName).catch(() => null)
+    }
+    throw await enrichFilesFailure(err, page, worktreePath)
+  }
 }

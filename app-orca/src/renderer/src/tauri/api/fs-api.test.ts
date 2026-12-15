@@ -33,6 +33,7 @@ vi.mock('../core/core-client', () => ({
 }))
 
 import { createTauriFsApi, subscribeCoreGitFsChanged } from './fs-api'
+import { GIT_CHANGE_DEBOUNCE_MS, GIT_WORKTREE_FS_CHANGE_DEBOUNCE_MS } from './git-change-signal'
 
 describe('createTauriFsApi', () => {
   beforeEach(() => {
@@ -178,19 +179,28 @@ describe('createTauriFsApi', () => {
     expect(received).toHaveLength(1)
   })
 
-  it('subscribeCoreGitFsChanged forwards only .git/HEAD, .git/index, and refs changes', () => {
-    const received: string[] = []
-    const unsub = subscribeCoreGitFsChanged((worktreePath) => received.push(worktreePath))
+  it('subscribeCoreGitFsChanged forwards working files and git metadata while ignoring .git/objects and .git/logs', () => {
+    const received: Array<{ worktreePath: string; debounceMs: number }> = []
+    const unsub = subscribeCoreGitFsChanged((worktreePath, debounceMs) =>
+      received.push({ worktreePath, debounceMs })
+    )
 
     mockState.emit('fs_changed', { rootPath: 'C:\\repo', paths: ['hello.txt', 'src/main.ts'] })
+    mockState.emit('fs_changed', { rootPath: 'C:\\repo', paths: ['.git/objects/ab/cdef1234'] })
+    mockState.emit('fs_changed', { rootPath: 'C:\\repo', paths: ['.git/logs/HEAD'] })
     mockState.emit('fs_changed', { rootPath: 'C:\\repo', paths: ['.git/index'] })
     mockState.emit('fs_changed', { rootPath: 'C:\\repo', paths: ['.git/HEAD'] })
     mockState.emit('fs_changed', { rootPath: 'C:\\repo', paths: ['.git/refs/heads/main'] })
 
-    expect(received).toEqual(['C:\\repo', 'C:\\repo', 'C:\\repo'])
+    expect(received).toEqual([
+      { worktreePath: 'C:\\repo', debounceMs: GIT_WORKTREE_FS_CHANGE_DEBOUNCE_MS },
+      { worktreePath: 'C:\\repo', debounceMs: GIT_CHANGE_DEBOUNCE_MS },
+      { worktreePath: 'C:\\repo', debounceMs: GIT_CHANGE_DEBOUNCE_MS },
+      { worktreePath: 'C:\\repo', debounceMs: GIT_CHANGE_DEBOUNCE_MS }
+    ])
 
     unsub()
     mockState.emit('fs_changed', { rootPath: 'C:\\repo', paths: ['.git/index'] })
-    expect(received).toHaveLength(3)
+    expect(received).toHaveLength(4)
   })
 })

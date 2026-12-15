@@ -5,16 +5,19 @@ import type { CoreProject } from './repos-api'
 import type { CoreDiscoveredResult, CoreOrch } from './worktrees-mapping'
 
 export const GIT_CHANGE_DEBOUNCE_MS = 200
+export const GIT_WORKTREE_FS_CHANGE_DEBOUNCE_MS = 300
 
 const GIT_METADATA_EXACT_RE =
   /(?:^|\/)\.git\/(?:head|index|packed-refs|merge_head|rebase_head|cherry_pick_head|revert_head)$/i
 const GIT_METADATA_REFS_RE = /(?:^|\/)\.git\/refs(?:\/|$)/i
+const GIT_NOISY_PATH_RE = /(?:^|\/)\.git\/(?:objects|logs)(?:\/|$)/i
+const GIT_DIR_ROOT_RE = /(?:^|\/)\.git$/i
 
 const repoIdByNormalizedPath = new Map<string, string>()
 let pendingLookupPromise: Promise<void> | null = null
 
 export interface DebouncedWorktreeNotifier {
-  schedule: (worktreePath: string) => void
+  schedule: (worktreePath: string, delayMs?: number) => void
   dispose: () => void
 }
 
@@ -22,9 +25,18 @@ export function normalizeWorktreePathKey(filePath: string): string {
   return normalizeRuntimePathForComparison(filePath.replace(/^\\\\\?\\/, ''))
 }
 
+function normalizeGitSignalPath(filePath: string): string {
+  return filePath.replace(/\\/g, '/').replace(/^\.\//, '').trim()
+}
+
 export function isGitMetadataWatchPath(filePath: string): boolean {
-  const normalized = filePath.replace(/\\/g, '/').replace(/^\.\//, '')
+  const normalized = normalizeGitSignalPath(filePath)
   return GIT_METADATA_EXACT_RE.test(normalized) || GIT_METADATA_REFS_RE.test(normalized)
+}
+
+export function isIgnoredGitFsPath(filePath: string): boolean {
+  const normalized = normalizeGitSignalPath(filePath)
+  return !normalized || GIT_NOISY_PATH_RE.test(normalized) || GIT_DIR_ROOT_RE.test(normalized)
 }
 
 export function hasGitMetadataFsChange(event: CoreFsChangedEvent): boolean {
@@ -35,6 +47,19 @@ export function hasGitMetadataFsChange(event: CoreFsChangedEvent): boolean {
     Array.isArray(event.paths) &&
     event.paths.some((p) => typeof p === 'string' && isGitMetadataWatchPath(p))
   )
+}
+
+export function resolveGitFsChangeDebounceMs(event: CoreFsChangedEvent): number | null {
+  if (typeof event.rootPath !== 'string' || !event.rootPath.trim() || !Array.isArray(event.paths)) {
+    return null
+  }
+  let hasWorkingChange = false
+  for (const p of event.paths) {
+    if (typeof p !== 'string') continue
+    if (isGitMetadataWatchPath(p)) return GIT_CHANGE_DEBOUNCE_MS
+    if (!isIgnoredGitFsPath(p)) hasWorkingChange = true
+  }
+  return hasWorkingChange ? GIT_WORKTREE_FS_CHANGE_DEBOUNCE_MS : null
 }
 
 export function registerWorktreeRepoPath(worktreePath: string, repoId: string): void {
@@ -94,7 +119,7 @@ export function createDebouncedWorktreeNotifier(
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
   return {
-    schedule: (worktreePath: string) => {
+    schedule: (worktreePath: string, customDelayMs = delayMs) => {
       const trimmed = worktreePath.trim()
       if (!trimmed) return
       const key = normalizeWorktreePathKey(trimmed)
@@ -105,7 +130,7 @@ export function createDebouncedWorktreeNotifier(
       const timer = setTimeout(() => {
         timers.delete(key)
         onNotify(trimmed)
-      }, delayMs)
+      }, customDelayMs)
       timers.set(key, timer)
     },
     dispose: () => {
