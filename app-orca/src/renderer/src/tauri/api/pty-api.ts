@@ -1,5 +1,4 @@
 import type { PtyApi } from '../../../../preload/api/terminal/pty-api'
-import type { PaneAttachReply, PaneAttachRequest } from '../../../../shared/terminal/pty/lifecycle/pane-attach-reply'
 import type { PtyListedSession } from '../../../../shared/terminal/pty/lifecycle/pty-listed-session'
 import { coreCall, isTauriRuntime } from '../core/core-client'
 import {
@@ -9,15 +8,10 @@ import {
   type PtySpawnResult
 } from './pty-agent-launch'
 import { createTauriPtyStubs } from './pty-api-stubs'
-import { buildRestartAgentLaunch, createPtyRecoveryManager } from './pty-recovery'
+import { createTauriPaneAttacher } from './pty-pane-attach'
+import { createPtyRecoveryManager } from './pty-recovery'
 import { createPtyStreamManager, decodeBase64Text } from './pty-stream'
-import {
-  bindPanePtyId,
-  clearBoundPaneByPtyId,
-  clearPaneWindowTabState,
-  consumePendingWindowTabStart,
-  getBoundPanePtyId
-} from './pty-window-tab-registry'
+import { bindPanePtyId, clearBoundPaneByPtyId } from './pty-window-tab-registry'
 
 interface CorePaneInfo {
   id: number
@@ -27,13 +21,6 @@ interface CorePaneInfo {
   cols: number
   rows: number
   status: 'running' | { exited: { code: number | null } }
-}
-
-function extractWorktreePath(worktreeId: string): string | undefined {
-  const sep = worktreeId.indexOf('::')
-  if (sep < 0) return undefined
-  const path = worktreeId.slice(sep + 2)
-  return path.length > 0 ? path : undefined
 }
 
 function resolveDefaultShell(): string {
@@ -189,54 +176,11 @@ export function createTauriPtyApi(): Partial<PtyApi> {
     return spawnShellPane(opts)
   }
 
-  async function attachPane(request: PaneAttachRequest): Promise<PaneAttachReply<PtySpawnResult>> {
-    const paneKey = `${request.tabId}:${request.leafId}`
-    const boundPtyId = getBoundPanePtyId(paneKey)
-    if (boundPtyId) {
-      const reattached = await tryReattach(boundPtyId)
-      if (reattached) {
-        return { state: 'attached', terminal: reattached }
-      }
-      clearPaneWindowTabState(paneKey)
-      return { state: 'exited' }
-    }
-    const pending = consumePendingWindowTabStart(paneKey)
-    const restartFallback = !pending ? recovery.consumePendingRestart(paneKey) : undefined
-    const cwd = pending?.cwd ?? restartFallback?.cwd ?? extractWorktreePath(request.worktreeId)
-    const spawnOpts: PtySpawnOptions = {
-      cols: request.cols,
-      rows: request.rows,
-      worktreeId: request.worktreeId,
-      tabId: request.tabId,
-      leafId: request.leafId,
-      ...(cwd ? { cwd } : {}),
-      ...(pending?.shell
-        ? { shellOverride: pending.shell }
-        : restartFallback?.shellOverride
-          ? { shellOverride: restartFallback.shellOverride }
-          : {}),
-      ...(pending?.command ? { command: pending.command } : {}),
-      ...(pending?.env ? { env: pending.env } : {}),
-      ...(pending?.envToDelete ? { envToDelete: pending.envToDelete } : {}),
-      ...(pending?.launchAgent
-        ? { launchAgent: pending.launchAgent }
-        : restartFallback?.launchAgent
-          ? { launchAgent: restartFallback.launchAgent }
-          : {}),
-      ...(pending?.agentLaunch ? { agentLaunch: pending.agentLaunch } : {}),
-      ...(pending?.startupCommandDelivery
-        ? { startupCommandDelivery: pending.startupCommandDelivery }
-        : {}),
-      ...(restartFallback ? buildRestartAgentLaunch(restartFallback, request.worktreeId) : {})
-    }
-    const spawnImpl =
-      typeof window !== 'undefined' && window.api?.pty?.spawn
-        ? window.api.pty.spawn
-        : (api.spawn ?? spawn)
-    const terminal = await spawnImpl(spawnOpts)
-    bindPanePtyId(paneKey, terminal.id)
-    return { state: 'attached', terminal }
-  }
+  const attachPane = createTauriPaneAttacher({
+    consumePendingRestart: (paneKey) => recovery.consumePendingRestart(paneKey),
+    tryReattach,
+    getSpawnImpl: () => api.spawn ?? spawn
+  })
 
   const api: Partial<PtyApi> = {
     spawn,
