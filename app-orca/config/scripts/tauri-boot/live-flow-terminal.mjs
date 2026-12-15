@@ -65,14 +65,41 @@ async function waitForAgentStatus(page, paneId, timeoutMs) {
   throw new Error(`Timed out waiting for pane ${paneId} in agent.status_list`)
 }
 
-export async function runLiveTerminalStep(page, { timeoutMs, dismissDialogs }) {
+async function selectWorktree(page, worktreeName, timeoutMs) {
+  if (!worktreeName) return
+  const sidebar = page.locator('[data-contextual-tour-target="workspace-list"]').first()
+  const inSidebar = sidebar.getByText(worktreeName, { exact: false }).first()
+  const row =
+    (await inSidebar.count().catch(() => 0)) > 0
+      ? inSidebar
+      : page.getByText(worktreeName, { exact: false }).first()
+  await row.waitFor({ state: 'visible', timeout: timeoutMs })
+  await row.click()
+  await page.waitForTimeout(2_000)
+}
+
+async function clickAddTabButton(page, timeoutMs) {
+  const primary = page.getByRole('button', { name: 'New tab' }).first()
+  const hasPrimary = await primary
+    .waitFor({ state: 'visible', timeout: Math.min(timeoutMs, 5_000) })
+    .then(() => true)
+    .catch(() => false)
+  const btn = hasPrimary
+    ? primary
+    : page.locator('[data-contextual-tour-target="tab-create-menu"]').first()
+  if (!hasPrimary) {
+    await btn.waitFor({ state: 'visible', timeout: timeoutMs })
+  }
+  await btn.click()
+}
+
+export async function runLiveTerminalStep(page, { worktreeName, timeoutMs, dismissDialogs }) {
   await dismissDialogs(page)
+  await selectWorktree(page, worktreeName, timeoutMs)
   const before = await coreCallInPage(page, 'pane.list', {})
   const beforeIds = new Set(Array.isArray(before) ? before.map((p) => p.id) : [])
 
-  const addTabBtn = page.locator('[data-contextual-tour-target="tab-create-menu"]').first()
-  await addTabBtn.waitFor({ state: 'visible', timeout: timeoutMs })
-  await addTabBtn.click()
+  await clickAddTabButton(page, timeoutMs)
 
   const psBtn = page.getByRole('button', { name: 'New Terminal: PowerShell' }).first()
   await psBtn.waitFor({ state: 'visible', timeout: timeoutMs })
@@ -89,24 +116,36 @@ export async function runLiveTerminalStep(page, { timeoutMs, dismissDialogs }) {
   return `pane=${newPane.id} verified hello-pandora`
 }
 
-export async function runLiveAgentLaunchStep(page, { agentId, timeoutMs, dismissDialogs }) {
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+export async function runLiveAgentLaunchStep(
+  page,
+  { agentId, worktreeName, timeoutMs, dismissDialogs }
+) {
   const meta = AGENT_META[agentId.toLowerCase()] ?? { label: agentId, binary: agentId.toLowerCase() }
   await dismissDialogs(page)
+  await selectWorktree(page, worktreeName, timeoutMs)
   const before = await coreCallInPage(page, 'pane.list', {})
   const beforeIds = new Set(Array.isArray(before) ? before.map((p) => p.id) : [])
 
-  const addTabBtn = page.locator('[data-contextual-tour-target="tab-create-menu"]').first()
-  await addTabBtn.waitFor({ state: 'visible', timeout: timeoutMs })
-  await addTabBtn.click()
+  await clickAddTabButton(page, timeoutMs)
 
-  const row = page.locator('[data-agent-launch-row]').filter({ hasText: meta.label }).first()
-  await row.waitFor({ state: 'visible', timeout: timeoutMs })
-  await row.click()
+  const menuItem = page
+    .getByRole('menuitem', { name: new RegExp(escapeRegex(meta.label), 'i') })
+    .first()
+  await menuItem.waitFor({ state: 'visible', timeout: timeoutMs })
+  await menuItem.click()
 
   const newPane = await waitForNewPane(
     page,
     beforeIds,
-    (p) => typeof p.command === 'string' && p.command.toLowerCase().includes(meta.binary),
+    (p) => {
+      if (typeof p.command !== 'string') return false
+      const lower = p.command.toLowerCase()
+      return !lower.includes('powershell') && lower.includes(meta.binary)
+    },
     timeoutMs
   )
   const args = Array.isArray(newPane.args) ? newPane.args : []

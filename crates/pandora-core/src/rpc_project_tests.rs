@@ -126,13 +126,17 @@ async fn orch_remove_never_deletes_path_outside_worktrees_dir() {
     let in_data_other = data.join("notes");
     std::fs::create_dir_all(&in_data_other).unwrap();
     std::fs::write(in_data_other.join("keep.txt"), "important").unwrap();
+    let traversal = data.join("worktrees").join("..").join("notes");
 
     let store = Arc::new(Store::open_in_memory().unwrap());
     let project = ProjectService::new(&store, &data)
         .add_project(&repo)
         .unwrap();
 
-    for (idx, bad_path) in [&outside, &in_data_other].into_iter().enumerate() {
+    for (idx, bad_path) in [&outside, &in_data_other, &traversal]
+        .into_iter()
+        .enumerate()
+    {
         let bad_str = bad_path.to_string_lossy().into_owned();
         let orch = store
             .insert_orchestrator(NewOrchestrator {
@@ -147,7 +151,11 @@ async fn orch_remove_never_deletes_path_outside_worktrees_dir() {
         let resp = call(
             &store,
             &data,
-            Request::new(10 + idx as u64, "orch.remove", json!({ "id": orch.id, "force": true })),
+            Request::new(
+                10 + idx as u64,
+                "orch.remove",
+                json!({ "id": orch.id, "force": true }),
+            ),
         )
         .await;
         assert!(resp.error.is_some());

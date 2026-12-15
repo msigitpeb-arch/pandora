@@ -15,6 +15,7 @@ import type { WorktreeRemovalRefusedReply } from '../../../../shared/worktree/re
 import type { DetectedWorktreeListResult, Worktree } from '../../../../shared/worktree/types'
 import { coreCall, isTauriRuntime, onCoreEvent } from '../core/core-client'
 import { META_KEYS, updateMetaBlob } from '../core/meta-store'
+import { clearBoundPaneByPtyId } from './pty-window-tab-registry'
 import {
   type CoreOrch,
   type WorktreeMetaStore,
@@ -145,6 +146,32 @@ async function createWorktree(args: CreateWorktreeArgs): Promise<CreateWorktreeR
   }
 }
 
+interface CorePaneSummary {
+  id: number
+  cwd?: string | null
+}
+
+function isPathInDir(cwd: string, dir: string): boolean {
+  const cwdNorm = normalizePath(cwd.replace(/^\\\\\?\\/, ''))
+  const dirNorm = normalizePath(dir.replace(/^\\\\\?\\/, ''))
+  if (!cwdNorm || !dirNorm) return false
+  return cwdNorm === dirNorm || cwdNorm.startsWith(`${dirNorm}/`)
+}
+
+async function stopWorktreePanes(worktreePath: string): Promise<void> {
+  const panes = await coreCall<CorePaneSummary[]>('pane.list', {}).catch(() => [])
+  if (!Array.isArray(panes)) return
+  const matching = panes.filter(
+    (p) => typeof p?.id === 'number' && typeof p.cwd === 'string' && isPathInDir(p.cwd, worktreePath)
+  )
+  if (matching.length === 0) return
+  for (const pane of matching) {
+    clearBoundPaneByPtyId(String(pane.id))
+    await coreCall('pane.remove', { id: pane.id }).catch(() => {})
+  }
+  await new Promise<void>((resolve) => setTimeout(resolve, 300))
+}
+
 async function removeWorktree(args: {
   worktreeId: string
   force?: boolean
@@ -163,6 +190,7 @@ async function removeWorktree(args: {
       message: 'Worktree ini bukan milik Pandora dan tidak dapat dihapus dari sini.'
     }
   }
+  await stopWorktreePanes(match.worktree_path)
   await coreCall('orch.remove', { id: match.id, force: Boolean(args.force) })
   await updateMetaBlob<WorktreeMetaStore>(META_KEYS.WORKTREES, DEFAULT_WORKTREE_META, (cur) => {
     const next = { ...cur }

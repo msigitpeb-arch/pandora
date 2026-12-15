@@ -224,55 +224,5 @@ fn status_response(state: &CoreState, id: u64) -> Response {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use tokio::sync::{broadcast, watch};
-
-    use super::*;
-    use crate::agents::Registry;
-    use crate::pty::PtyManager;
-    use crate::store::Store;
-
-    fn test_state() -> CoreState {
-        let (events, _) = broadcast::channel(8);
-        let (shutdown, _) = watch::channel(None);
-        let pty = PtyManager::new(events.clone());
-        let store = Arc::new(Store::open_in_memory().unwrap());
-        let registry = Arc::new(Registry::builtin().unwrap());
-        CoreState::new(events, shutdown, pty, store, registry, std::env::temp_dir())
-    }
-
-    #[test]
-    fn handle_ping_and_status() {
-        let state = test_state();
-        let (resp, exit) = handle(&state, &Request::new(1, "ping", json!({})));
-        assert!(exit.is_none());
-        assert_eq!(resp.id, 1);
-        assert_eq!(resp.result, Some(json!({ "pong": true })));
-
-        let (resp, exit) = handle(&state, &Request::new(2, "status", json!({})));
-        assert!(exit.is_none());
-        let val = resp.result.unwrap();
-        assert!(val.get("version").is_some());
-        assert!(val.get("pid").is_some());
-        assert!(val.get("started_at").is_some());
-        assert!(val.get("uptime_secs").is_some());
-    }
-
-    #[test]
-    fn handle_shutdown_restart_and_unknown() {
-        let state = test_state();
-        let (resp, exit) = handle(&state, &Request::new(3, "shutdown", json!({})));
-        assert_eq!(exit, Some(Exit::Shutdown));
-        assert_eq!(resp.result, Some(json!({ "ok": true })));
-
-        let (resp, exit) = handle(&state, &Request::new(4, "restart", json!({})));
-        assert_eq!(exit, Some(Exit::Restart));
-        assert_eq!(resp.result, Some(json!({ "ok": true })));
-
-        let (resp, exit) = handle(&state, &Request::new(5, "bogus", json!({})));
-        assert!(exit.is_none());
-        assert_eq!(resp.error.unwrap().code, ErrorCode::UnknownMethod);
-    }
-}
+#[path = "rpc_router_tests.rs"]
+mod tests;

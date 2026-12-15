@@ -4,7 +4,12 @@ import type { PtyListedSession } from '../../../../shared/terminal/pty/lifecycle
 import type { TerminalProcessInspection } from '../../../../shared/terminal/pty/lifecycle/terminal-process-inspection'
 import { noopUnsubscribe } from '../../web/preload-api/web-storage'
 import { coreCall, isTauriRuntime } from '../core/core-client'
-import { launchAgentPane, type PtySpawnOptions, type PtySpawnResult } from './pty-agent-launch'
+import {
+  launchAgentPane,
+  resolveSpawnLaunchAgent,
+  type PtySpawnOptions,
+  type PtySpawnResult
+} from './pty-agent-launch'
 import { createPtyStreamManager, decodeBase64Text } from './pty-stream'
 import {
   bindPanePtyId,
@@ -79,22 +84,26 @@ export function createTauriPtyApi(): Partial<PtyApi> {
     if (!isTauriRuntime()) {
       throw new Error('Terminal PTY tidak tersedia di luar Tauri')
     }
+    const launchAgent = resolveSpawnLaunchAgent(opts)
     if (opts.sessionId) {
       const reattached = await tryReattach(opts.sessionId)
       if (reattached) {
         if (opts.tabId && opts.leafId) {
           bindPanePtyId(`${opts.tabId}:${opts.leafId}`, reattached.id)
         }
-        return opts.launchAgent ? { ...reattached, launchAgent: opts.launchAgent } : reattached
+        return launchAgent ? { ...reattached, launchAgent } : reattached
       }
     }
-    if (opts.launchAgent) {
-      return launchAgentPane(opts, {
-        onSpawned: (id) => {
-          stream.trackActivePane(id)
-          stream.emitSpawned(id)
+    if (launchAgent) {
+      return launchAgentPane(
+        { ...opts, launchAgent },
+        {
+          onSpawned: (id) => {
+            stream.trackActivePane(id)
+            stream.emitSpawned(id)
+          }
         }
-      })
+      )
     }
 
     const shell = opts.shellOverride?.trim() || resolveDefaultShell()
@@ -136,11 +145,17 @@ export function createTauriPtyApi(): Partial<PtyApi> {
       cols: request.cols,
       rows: request.rows,
       worktreeId: request.worktreeId,
+      tabId: request.tabId,
+      leafId: request.leafId,
       ...(cwd ? { cwd } : {}),
       ...(pending?.shell ? { shellOverride: pending.shell } : {}),
       ...(pending?.command ? { command: pending.command } : {}),
       ...(pending?.env ? { env: pending.env } : {}),
-      ...(pending?.envToDelete ? { envToDelete: pending.envToDelete } : {})
+      ...(pending?.envToDelete ? { envToDelete: pending.envToDelete } : {}),
+      ...(pending?.launchAgent ? { launchAgent: pending.launchAgent } : {}),
+      ...(pending?.startupCommandDelivery
+        ? { startupCommandDelivery: pending.startupCommandDelivery }
+        : {})
     }
     const spawnImpl =
       typeof window !== 'undefined' && window.api?.pty?.spawn

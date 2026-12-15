@@ -1,6 +1,11 @@
 import type { PreloadApi } from '../../../../preload/api-types'
+import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
+import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
+import type { StartupCommandDelivery } from '../../../../shared/agent-launch/startup/codex-startup-delivery'
+import { agentKindToTuiAgent } from '../../../../shared/agent-status/identity/agent-kind'
 import type { RuntimeRpcResponse } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import type { RuntimeStatus } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { AGENT_KIND_VALUES } from '../../../../shared/telemetry/schemas/telemetry-property-schemas'
 import { noopUnsubscribe } from '../../web/preload-api/web-storage'
 import {
   clearPaneWindowTabState,
@@ -36,6 +41,41 @@ function readNonEmptyString(obj: Record<string, unknown>, key: string): string |
   return typeof val === 'string' && val.length > 0 ? val : undefined
 }
 
+function readStringRecord(value: unknown): Record<string, string> | undefined {
+  if (!isRecord(value)) return undefined
+  const entries = Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined
+}
+
+function readStringArray(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const items = value.filter((item): item is string => typeof item === 'string')
+  return items.length > 0 ? items : undefined
+}
+
+function readPendingLaunchAgent(params: Record<string, unknown>): TuiAgent | undefined {
+  if (isTuiAgent(params.launchAgent)) return params.launchAgent
+  if (
+    isRecord(params.agentLaunch) &&
+    isRecord(params.agentLaunch.launch) &&
+    isTuiAgent(params.agentLaunch.launch.agent)
+  ) {
+    return params.agentLaunch.launch.agent
+  }
+  const telemetry = params.telemetry
+  if (isRecord(telemetry) && typeof telemetry.agent_kind === 'string') {
+    const agentKind = telemetry.agent_kind
+    const matched = AGENT_KIND_VALUES.find((candidate) => candidate === agentKind)
+    const tuiAgent = agentKindToTuiAgent(matched)
+    if (tuiAgent) return tuiAgent
+  }
+  return undefined
+}
+
+function readStartupCommandDelivery(value: unknown): StartupCommandDelivery | undefined {
+  return value === 'fast' || value === 'shell-ready' ? value : undefined
+}
+
 const TAURI_META = { runtimeId: 'tauri-local' }
 
 function okRpc(id: string, result: unknown): RuntimeRpcResponse<unknown> {
@@ -55,11 +95,19 @@ function handleTerminalCreate(params: unknown): RuntimeRpcResponse<unknown> {
   const rawWorktree = readNonEmptyString(params, 'worktree') ?? ''
   const worktreeId = rawWorktree.startsWith('id:') ? rawWorktree.slice(3) : rawWorktree
   const paneKey = `${tabId}:${leafId}`
+  const env = readStringRecord(params.env)
+  const envToDelete = readStringArray(params.envToDelete)
+  const launchAgent = readPendingLaunchAgent(params)
+  const startupCommandDelivery = readStartupCommandDelivery(params.startupCommandDelivery)
   registerPendingWindowTabStart(paneKey, {
     cwd: readNonEmptyString(params, 'cwd'),
     shell: readNonEmptyString(params, 'shell'),
     command: readNonEmptyString(params, 'command'),
-    startupPrompt: readNonEmptyString(params, 'startupPrompt')
+    startupPrompt: readNonEmptyString(params, 'startupPrompt'),
+    ...(env ? { env } : {}),
+    ...(envToDelete ? { envToDelete } : {}),
+    ...(launchAgent ? { launchAgent } : {}),
+    ...(startupCommandDelivery ? { startupCommandDelivery } : {})
   })
   return okRpc('tauri-terminal-create', {
     terminal: {
