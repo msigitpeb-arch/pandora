@@ -22,6 +22,7 @@ app/build/
 app/.svelte-kit/
 app/e2e-artifacts/
 app/src-tauri/gen/schemas/
+app/src-tauri/binaries/
 .agy-commit-msg
 
 !app-orca/config/scripts/build/
