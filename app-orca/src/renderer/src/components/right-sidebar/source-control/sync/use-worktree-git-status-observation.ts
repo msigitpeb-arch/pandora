@@ -288,6 +288,9 @@ export function useWorktreeGitStatusObservation(
   const fetchStatusOnChangeSignal = useCallback(() => {
     statusSchedulerRef.current?.signal()
   }, [])
+  const fetchStatusOnMetadataSignal = useCallback(() => {
+    statusSchedulerRef.current?.refreshNow({ bypassMinGap: true })
+  }, [])
 
   useGitStatusFileWatchRefresh({
     activeConnectionId,
@@ -308,7 +311,8 @@ export function useWorktreeGitStatusObservation(
     activeWorktreeId,
     activeWorktreePath: worktreePath,
     enabled: canFetchActiveWorktreeGitStatus,
-    fetchStatus: fetchStatusOnChangeSignal
+    fetchStatus: fetchStatusOnChangeSignal,
+    fetchStatusImmediate: fetchStatusOnMetadataSignal
   })
 
   return useCallback(() => {

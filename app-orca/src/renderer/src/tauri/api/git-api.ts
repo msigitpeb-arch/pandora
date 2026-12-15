@@ -1,6 +1,6 @@
 import type { PreloadApi } from '../../../../preload/api-types'
 import { GIT_HISTORY_DEFAULT_LIMIT } from '../../../../shared/git/history/git-history-types'
-import { coreCall } from '../core/core-client'
+import { coreCall, onCoreEvent } from '../core/core-client'
 import {
   type CoreBranchCompareResult,
   type CoreGitDiffResult,
@@ -15,6 +15,17 @@ import {
   mapCoreUpstreamStatus
 } from './git-status-mapping'
 import { createGitUnsupportedApi } from './git-unsupported'
+
+export function subscribeCoreGitChanged(
+  onWorktreeChanged: (worktreePath: string) => void
+): () => void {
+  return onCoreEvent<{ worktreePath?: string }>('git_changed', (ev) => {
+    const worktreePath = typeof ev?.worktreePath === 'string' ? ev.worktreePath.trim() : ''
+    if (worktreePath) {
+      onWorktreeChanged(worktreePath)
+    }
+  })
+}
 
 export function createTauriGitApi(): PreloadApi['git'] {
   return {

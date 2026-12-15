@@ -34,11 +34,23 @@ import { useUsageRowWidths } from './composition/use-usage-row-widths'
 import { UsageUnitLabel, usageChipShowsPercentage } from './usage/usage-unit-label'
 import type { useStatusBarController } from './composition/use-status-bar-controller'
 import { isOwnerNotSetUpPlaceholder } from './usage/owner-usage-rate-limits'
+import { isPandoraUnavailableFeature } from '@/tauri/feature-availability'
 
 type StatusBarController = NonNullable<ReturnType<typeof useStatusBarController>>
 
 /** The status bar's usage chips, their roster popover and the refresh button. */
 export function StatusBarUsageArea({
+  controller
+}: {
+  controller: StatusBarController
+}): React.JSX.Element {
+  if (isPandoraUnavailableFeature('accounts')) {
+    return <div data-usage-area-hidden="" className="min-w-0 flex-1" aria-hidden="true" />
+  }
+  return <StatusBarUsageAreaInner controller={controller} />
+}
+
+function StatusBarUsageAreaInner({
   controller
 }: {
   controller: StatusBarController

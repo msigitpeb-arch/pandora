@@ -7,6 +7,7 @@ import type {
 } from '../../../../shared/worktree/types'
 import { coreCall } from '../core/core-client'
 import { META_KEYS, readMetaBlob } from '../core/meta-store'
+import { registerWorktreeRepoPath } from './git-change-signal'
 import type { CoreProject } from './repos-api'
 
 export type CoreOrch = {
@@ -110,6 +111,7 @@ function appendMainWorktree(
   worktrees: DetectedWorktree[]
 ): void {
   if (!project) return
+  registerWorktreeRepoPath(project.path, repoId)
   seen.add(normalizePath(project.path))
   const record = buildWorktreeRecord({
     repoId,
@@ -131,6 +133,7 @@ function appendOrchWorktrees(
   worktrees: DetectedWorktree[]
 ): void {
   for (const orch of orches) {
+    registerWorktreeRepoPath(orch.worktree_path, repoId)
     const norm = normalizePath(orch.worktree_path)
     if (seen.has(norm)) continue
     seen.add(norm)
@@ -156,6 +159,7 @@ function appendDiscoveredWorktrees(
 ): void {
   for (const group of discovered.groups ?? []) {
     for (const item of group.worktrees ?? []) {
+      registerWorktreeRepoPath(item.path, repoId)
       const norm = normalizePath(item.path)
       if (seen.has(norm)) continue
       seen.add(norm)

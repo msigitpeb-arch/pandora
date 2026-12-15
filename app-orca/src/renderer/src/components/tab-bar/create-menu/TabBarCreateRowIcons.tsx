@@ -69,10 +69,15 @@ export function TabBarCreateRowIcons({
                 <button
                   type="button"
                   tabIndex={-1}
-                  aria-label={item.label}
+                  aria-disabled={item.disabled || undefined}
+                  aria-label={
+                    item.disabledReason ? `${item.label} (${item.disabledReason})` : item.label
+                  }
                   data-create-row-item={item.id}
+                  data-disabled={item.disabled ? '' : undefined}
                   className={cn(
                     'flex h-7 w-9 shrink-0 items-center justify-center rounded-[7px] text-muted-foreground outline-hidden',
+                    item.disabled && 'cursor-not-allowed opacity-45',
                     highlighted && CREATE_ROW_HIGHLIGHT_CLASS
                   )}
                   // Why move, not enter: scrolling slides icons under a resting cursor without a real hover.
@@ -85,10 +90,15 @@ export function TabBarCreateRowIcons({
                 </button>
               </TooltipTrigger>
               <TooltipContent side="bottom" sideOffset={6} onEscapeKeyDown={onEscape}>
-                <span className="flex items-center gap-2">
-                  {item.label}
-                  {shortcut ? (
-                    <ShortcutKeyCombo keys={shortcut.keys} doubleTap={shortcut.doubleTap} />
+                <span className="flex flex-col gap-0.5">
+                  <span className="flex items-center gap-2">
+                    {item.label}
+                    {shortcut && !item.disabled ? (
+                      <ShortcutKeyCombo keys={shortcut.keys} doubleTap={shortcut.doubleTap} />
+                    ) : null}
+                  </span>
+                  {item.disabledReason ? (
+                    <span className="text-[11px] text-background/80">{item.disabledReason}</span>
                   ) : null}
                 </span>
               </TooltipContent>

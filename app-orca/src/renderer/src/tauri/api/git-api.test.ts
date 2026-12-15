@@ -1,19 +1,42 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mockState = vi.hoisted(() => ({
-  coreCall: vi.fn()
-}))
+type EventHandler = (data: Record<string, unknown>) => void
+
+const mockState = vi.hoisted(() => {
+  const listeners = new Map<string, Set<EventHandler>>()
+  return {
+    coreCall: vi.fn(),
+    listeners,
+    emit(topic: string, data: Record<string, unknown>): void {
+      for (const cb of listeners.get(topic) ?? []) {
+        cb(data)
+      }
+    }
+  }
+})
 
 vi.mock('../core/core-client', () => ({
   isTauriRuntime: () => true,
-  coreCall: (method: string, params?: Record<string, unknown>) => mockState.coreCall(method, params)
+  coreCall: (method: string, params?: Record<string, unknown>) => mockState.coreCall(method, params),
+  onCoreEvent: (topic: string, cb: EventHandler) => {
+    let set = mockState.listeners.get(topic)
+    if (!set) {
+      set = new Set()
+      mockState.listeners.set(topic, set)
+    }
+    set.add(cb)
+    return () => {
+      mockState.listeners.get(topic)?.delete(cb)
+    }
+  }
 }))
 
-import { createTauriGitApi } from './git-api'
+import { createTauriGitApi, subscribeCoreGitChanged } from './git-api'
 
 describe('createTauriGitApi', () => {
   beforeEach(() => {
     mockState.coreCall.mockReset()
+    mockState.listeners.clear()
   })
 
   it('maps core status entries for modified, staged, untracked, renamed, and conflicted files', async () => {
@@ -184,5 +207,19 @@ describe('createTauriGitApi', () => {
 
     expect(res.success).toBe(false)
     expect(mockState.coreCall).not.toHaveBeenCalled()
+  })
+
+  it('forwards git_changed events with worktreePath and stops after unsubscribe', () => {
+    const received: string[] = []
+    const unsub = subscribeCoreGitChanged((worktreePath) => received.push(worktreePath))
+
+    mockState.emit('git_changed', { worktreePath: 'C:/repo/.wt/wt-1' })
+    mockState.emit('git_changed', { worktreePath: '   ' })
+    mockState.emit('git_changed', {})
+    expect(received).toEqual(['C:/repo/.wt/wt-1'])
+
+    unsub()
+    mockState.emit('git_changed', { worktreePath: 'C:/repo/.wt/wt-2' })
+    expect(received).toEqual(['C:/repo/.wt/wt-1'])
   })
 })

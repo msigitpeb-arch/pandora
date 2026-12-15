@@ -51,7 +51,9 @@ type TabBarNewTabMenuBodyProps = {
   queueFocusAfterNewTabMenuClose: (focus: () => void, synchronous?: true) => void
   mobileEmulatorEnabled: boolean
   managedBrowserCreationEnabled: boolean
+  managedBrowserDisabledReason: string | null
   mobileEmulatorCreationEnabled: boolean
+  mobileEmulatorDisabledReason: string | null
   workspaceHasSimulatorTab: boolean
   showMobileEmulatorIntroCallout: boolean
   showWindowsShellMenu: boolean
@@ -88,7 +90,9 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
   queueFocusAfterNewTabMenuClose,
   mobileEmulatorEnabled,
   managedBrowserCreationEnabled,
+  managedBrowserDisabledReason,
   mobileEmulatorCreationEnabled,
+  mobileEmulatorDisabledReason,
   workspaceHasSimulatorTab,
   showMobileEmulatorIntroCallout,
   showWindowsShellMenu,
@@ -116,7 +120,9 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
     showAgentLaunchItems,
     mobileEmulatorEnabled,
     managedBrowserCreationEnabled,
+    managedBrowserDisabledReason,
     mobileEmulatorCreationEnabled,
+    mobileEmulatorDisabledReason,
     workspaceHasSimulatorTab,
     showWindowsShellMenu,
     projectRuntimeShellMenuMode,
@@ -217,7 +223,9 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
           terminalOnly={terminalOnly}
           mobileEmulatorEnabled={mobileEmulatorEnabled}
           managedBrowserCreationEnabled={managedBrowserCreationEnabled}
+          managedBrowserDisabledReason={managedBrowserDisabledReason}
           mobileEmulatorCreationEnabled={mobileEmulatorCreationEnabled}
+          mobileEmulatorDisabledReason={mobileEmulatorDisabledReason}
           workspaceHasSimulatorTab={workspaceHasSimulatorTab}
           showMobileEmulatorIntroCallout={showMobileEmulatorIntroCallout}
           windowsShellEntries={windowsShellEntries}
@@ -313,7 +321,9 @@ export function TabBarNewTabMenuContent({
         queueFocusAfterNewTabMenuClose={createMenu.queueFocusAfterNewTabMenuClose}
         mobileEmulatorEnabled={runtime.mobileEmulatorEnabled}
         managedBrowserCreationEnabled={runtime.managedBrowserCreationEnabled}
+        managedBrowserDisabledReason={runtime.managedBrowserDisabledReason}
         mobileEmulatorCreationEnabled={runtime.mobileEmulatorCreationEnabled}
+        mobileEmulatorDisabledReason={runtime.mobileEmulatorDisabledReason}
         workspaceHasSimulatorTab={runtime.workspaceHasSimulatorTab}
         showMobileEmulatorIntroCallout={runtime.showMobileEmulatorIntroCallout}
         showWindowsShellMenu={runtime.showWindowsShellMenu}

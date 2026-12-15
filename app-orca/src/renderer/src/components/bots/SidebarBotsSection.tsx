@@ -57,6 +57,8 @@ import {
   useBotWindowShortcutTargetsSync
 } from './bot-window-scope'
 import { appStoreActions } from '@/store/actions'
+import { getPandoraUnavailableFeature } from '@/tauri/feature-availability'
+import { PandoraUnavailableNotice } from '@/tauri/PandoraUnavailableNotice'
 import {
   useBotsActiveHome,
   useBotsKeyboardCyclePublication
@@ -80,6 +82,7 @@ export function SidebarBotsSection({
   scopedClaims?: readonly BotWindowClaim[]
 }): React.JSX.Element {
   const t = useTranslate()
+  const unavailableBots = getPandoraUnavailableFeature('bots')
   const hasRequests = useSharedBotRequests(!windowScoped).length > 0 && !windowScoped
   const savedCollapsed = useAppStore((s) => s.collapsedGroups.has(BOTS_GROUP_KEY))
   const toggleCollapsedGroup = appStoreActions.toggleCollapsedGroup
@@ -289,6 +292,7 @@ export function SidebarBotsSection({
           onNewBot={openNewBot}
           onImport={() => setImportOpen(true)}
           onNewGroup={() => setEditingGroup('new')}
+          hideNewMenu={unavailableBots !== null}
         />
       ) : null}
       {!collapsed && offlineStripDown ? <BotWindowOfflineStrip down={offlineStripDown} /> : null}
@@ -325,7 +329,9 @@ export function SidebarBotsSection({
                 </div>
               )
             ) : entries.length === 0 && unresolvedClaims.length === 0 ? (
-              collapsed || hasRequests || windowScoped || !knownNoBot ? null : (
+              collapsed || hasRequests || windowScoped || !knownNoBot ? null : unavailableBots ? (
+                <PandoraUnavailableNotice feature={unavailableBots} variant="sidebar" />
+              ) : (
                 <SidebarBotsEmptyState onNewBot={openNewBot} />
               )
             ) : collapsed ? null : (

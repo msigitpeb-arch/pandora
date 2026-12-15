@@ -33,7 +33,7 @@ export type GitStatusRefreshScheduler = {
   pause: () => void
   suspendSafety: () => void
   signal: () => void
-  refreshNow: () => void
+  refreshNow: (options?: { bypassMinGap?: boolean }) => void
   // Re-derive pending timers from the current cadence; may only advance them (e.g. on window focus).
   retime: () => void
   dispose: () => void
@@ -63,6 +63,7 @@ export function createGitStatusRefreshScheduler(
   let safetyEnabled = false
   let inFlight = false
   let pendingActivity = false
+  let pendingBypassMinGap = false
   let activityTimer: ReturnType<typeof setTimeout> | null = null
   let activityTimerFiresAt = Infinity
   let safetyTimer: ReturnType<typeof setTimeout> | null = null
@@ -120,17 +121,20 @@ export function createGitStatusRefreshScheduler(
     )
   }
 
-  const scheduleActivityRun = (minDelayMs: number): void => {
+  const scheduleActivityRun = (minDelayMs: number, bypassMinGap = false): void => {
     if (disposed || paused) {
       return
     }
     if (inFlight) {
       // A mid-run trigger may postdate its snapshot; retain one trailing refresh.
       pendingActivity = true
+      pendingBypassMinGap ||= bypassMinGap
       return
     }
     const now = Date.now()
-    const delay = Math.max(minDelayMs, pacing.lastRunEndedAt + requiredActivityIdleMs() - now)
+    const delay = bypassMinGap
+      ? minDelayMs
+      : Math.max(minDelayMs, pacing.lastRunEndedAt + requiredActivityIdleMs() - now)
     if (delay <= 0) {
       startRun('activity')
       return
@@ -189,8 +193,10 @@ export function createGitStatusRefreshScheduler(
           return
         }
         if (pendingActivity) {
+          const bypass = pendingBypassMinGap
           pendingActivity = false
-          scheduleActivityRun(0)
+          pendingBypassMinGap = false
+          scheduleActivityRun(0, bypass)
           return
         }
         if (safetyEnabled) {
@@ -222,6 +228,7 @@ export function createGitStatusRefreshScheduler(
       paused = true
       safetyEnabled = false
       pendingActivity = false
+      pendingBypassMinGap = false
       clearActivityTimer()
       clearSafetyTimer()
       activeController?.abort()
@@ -238,12 +245,12 @@ export function createGitStatusRefreshScheduler(
       clearSafetyTimer()
       scheduleActivityRun(options.activityDebounceMs)
     },
-    refreshNow: () => {
+    refreshNow: (refreshOptions) => {
       if (disposed || paused) {
         return
       }
       clearSafetyTimer()
-      scheduleActivityRun(0)
+      scheduleActivityRun(0, refreshOptions?.bypassMinGap === true)
     },
     retime: () => {
       if (disposed || paused || inFlight) {
@@ -263,6 +270,7 @@ export function createGitStatusRefreshScheduler(
       disposed = true
       safetyEnabled = false
       pendingActivity = false
+      pendingBypassMinGap = false
       clearActivityTimer()
       clearSafetyTimer()
       activeController?.abort()

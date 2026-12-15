@@ -53,6 +53,7 @@ import {
 } from './app-rail-destinations'
 import { getTitlebarSidebarToggle } from '@/app-shell/chrome/titlebar-sidebar-toggle-ref'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { isPandoraTauriRuntime } from '@/tauri/feature-availability'
 
 /** Icon-only app navigation below the left titlebar; one tab stop, arrow keys move within it. */
 export function AppRail({
@@ -244,7 +245,9 @@ export function AppRail({
       case 'plugins':
         return t('auto.components.settings.PluginsSettingsSection.title', 'Plugins')
       case 'mobile':
-        return t('auto.components.sidebar.SidebarNav.1b5c41caee', 'Orca Mobile')
+        return isPandoraTauriRuntime()
+          ? 'Pandora Mobile'
+          : t('auto.components.sidebar.SidebarNav.1b5c41caee', 'Orca Mobile')
     }
   }
   const destinationIcon = (

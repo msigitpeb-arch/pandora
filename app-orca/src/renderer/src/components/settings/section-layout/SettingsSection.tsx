@@ -1,3 +1,6 @@
+import { Badge } from '@/components/ui/badge'
+import { getPandoraUnavailableFeature } from '@/tauri/feature-availability'
+import { PandoraUnavailableNotice } from '@/tauri/PandoraUnavailableNotice'
 import { SettingsBackButton } from '../navigation/SettingsBackButton'
 import type React from 'react'
 import { createContext, useContext } from 'react'
@@ -36,6 +39,33 @@ type SettingsSectionProps = {
   onTitleClick?: (event: React.MouseEvent<HTMLHeadingElement>) => void
 }
 
+function resolveSettingsSectionProps(
+  id: string,
+  props: Pick<
+    SettingsSectionProps,
+    'title' | 'description' | 'hideHeader' | 'badge' | 'badgeAccessory' | 'headerAction'
+  >
+) {
+  const unavailableFeature = getPandoraUnavailableFeature(id)
+  if (!unavailableFeature) {
+    return { unavailableFeature: null, ...props }
+  }
+  return {
+    unavailableFeature,
+    title: unavailableFeature.settingsTitle ?? props.title,
+    description:
+      unavailableFeature.settingsDescription === null
+        ? undefined
+        : (unavailableFeature.settingsDescription ?? props.description),
+    hideHeader: false,
+    badge: undefined,
+    badgeAccessory: unavailableFeature.badge ? (
+      <Badge variant="comingSoon">{unavailableFeature.badge}</Badge>
+    ) : undefined,
+    headerAction: undefined
+  }
+}
+
 export function SettingsSection({
   id,
   title,
@@ -69,6 +99,23 @@ export function SettingsSection({
     }
   }
 
+  const {
+    unavailableFeature,
+    title: resolvedTitle,
+    description: resolvedDescription,
+    hideHeader: resolvedHideHeader,
+    badge: resolvedBadge,
+    badgeAccessory: resolvedBadgeAccessory,
+    headerAction: resolvedHeaderAction
+  } = resolveSettingsSectionProps(id, {
+    title,
+    description,
+    hideHeader,
+    badge,
+    badgeAccessory,
+    headerAction
+  })
+
   const heading = (
     <h2
       className={cn(
@@ -78,9 +125,11 @@ export function SettingsSection({
       )}
       onClick={onTitleClick}
     >
-      {title}
-      {badge ? <span className="text-2xs font-normal text-muted-foreground">{badge}</span> : null}
-      {badgeAccessory}
+      {resolvedTitle}
+      {resolvedBadge ? (
+        <span className="text-2xs font-normal text-muted-foreground">{resolvedBadge}</span>
+      ) : null}
+      {resolvedBadgeAccessory}
     </h2>
   )
   return (
@@ -94,7 +143,7 @@ export function SettingsSection({
       )}
     >
       <div
-        hidden={hideHeader}
+        hidden={resolvedHideHeader}
         className={cn(
           // Spacing alone sets the page header off; it sits farther from the body than groups sit apart.
           'flex flex-wrap items-start justify-between gap-x-4 gap-y-3',
@@ -105,7 +154,7 @@ export function SettingsSection({
         <div
           className={cn(
             'min-w-0 flex-1',
-            headerAction && 'basis-56',
+            resolvedHeaderAction && 'basis-56',
             fullWidthDescriptionOnNarrow
               ? '@max-lg/settings-section:contents @lg/settings-section:space-y-1'
               : 'space-y-1'
@@ -119,7 +168,7 @@ export function SettingsSection({
           ) : (
             heading
           )}
-          {description ? (
+          {resolvedDescription ? (
             <p
               className={cn(
                 'max-w-3xl text-sm leading-5 wrap-anywhere text-muted-foreground',
@@ -127,11 +176,11 @@ export function SettingsSection({
                   '@max-lg/settings-section:col-span-2 @max-lg/settings-section:row-start-2 @max-xs/settings-section:text-settings-detail'
               )}
             >
-              {description}
+              {resolvedDescription}
             </p>
           ) : null}
         </div>
-        {headerAction ? (
+        {resolvedHeaderAction ? (
           <div
             className={cn(
               'max-w-full shrink-0',
@@ -139,14 +188,18 @@ export function SettingsSection({
                 '@max-lg/settings-section:col-start-2 @max-lg/settings-section:row-start-1'
             )}
           >
-            {headerAction}
+            {resolvedHeaderAction}
           </div>
         ) : null}
       </div>
       {/* Panes are built from SettingsGroup cards; the body draws no card of its own. */}
       <div className={cn('flex flex-col gap-10', bodyClassName)}>
         <SettingsSectionSearchProvider entries={searchEntries}>
-          {children}
+          {unavailableFeature ? (
+            <PandoraUnavailableNotice feature={unavailableFeature} variant="settings" />
+          ) : (
+            children
+          )}
         </SettingsSectionSearchProvider>
       </div>
     </section>

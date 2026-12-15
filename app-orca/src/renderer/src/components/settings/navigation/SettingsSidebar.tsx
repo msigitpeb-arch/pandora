@@ -1,6 +1,7 @@
 import type { KeyboardEvent, RefObject } from 'react'
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
+import { Badge } from '../../ui/badge'
 import { Button } from '../../ui/button'
 import type { SettingsNavSection, SettingsNavInstallStatus } from './settings-navigation-types'
 import type { ProjectHostSetup } from '../../../../../shared/project/project-types'
@@ -33,7 +34,7 @@ import { appStoreActions } from '@/store/actions'
 
 type NavSection = Pick<
   SettingsNavSection,
-  'id' | 'title' | 'icon' | 'badge' | 'installStatus' | 'bot'
+  'id' | 'title' | 'icon' | 'badge' | 'badgeVariant' | 'installStatus' | 'bot'
 >
 
 type NavGroup = {
@@ -343,9 +344,18 @@ export function SettingsSidebar({
                               {installStatusLabel(section.installStatus)}
                             </span>
                           ) : section.badge ? (
-                            <span className="ml-auto shrink-0 rounded-md bg-worktree-sidebar-foreground/5 px-1.5 text-3xs font-medium leading-4 text-worktree-sidebar-foreground/70">
-                              {section.badge}
-                            </span>
+                            section.badgeVariant === 'comingSoon' ? (
+                              <Badge
+                                variant="comingSoon"
+                                className="ml-auto px-1.5 py-0 text-3xs leading-4"
+                              >
+                                {section.badge}
+                              </Badge>
+                            ) : (
+                              <span className="ml-auto shrink-0 rounded-md bg-worktree-sidebar-foreground/5 px-1.5 text-3xs font-medium leading-4 text-worktree-sidebar-foreground/70">
+                                {section.badge}
+                              </span>
+                            )
                           ) : null}
                         </button>
                       )

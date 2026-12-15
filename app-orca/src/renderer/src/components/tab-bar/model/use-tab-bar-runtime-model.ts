@@ -86,7 +86,9 @@ export type TabBarRuntimeModel = {
   toggleTabViewMode: (tabId: string) => void
   nativeChatTranscriptIsLocalReadable: boolean
   managedBrowserCreationEnabled: boolean
+  managedBrowserDisabledReason: string | null
   mobileEmulatorCreationEnabled: boolean
+  mobileEmulatorDisabledReason: string | null
 } & TabBarAgentProjections
 
 export function useTabBarRuntimeModel({
@@ -256,14 +258,22 @@ export function useTabBarRuntimeModel({
     () => unifiedTabs.some((tab) => tab.contentType === 'simulator'),
     [unifiedTabs]
   )
-  const [managedBrowserCreationEnabled, mobileEmulatorCreationEnabled] =
-    useAppStoreWithHostStatuses((state, statuses) => {
-      const policy = getClientCreationActionPolicy(state, worktreeId, statuses)
-      return [
-        policy['managed-browser'].state === 'enabled',
-        policy['mobile-emulator'].state === 'enabled'
-      ] as const
-    }, shallow)
+  const [
+    managedBrowserCreationEnabled,
+    managedBrowserDisabledReason,
+    mobileEmulatorCreationEnabled,
+    mobileEmulatorDisabledReason
+  ] = useAppStoreWithHostStatuses((state, statuses) => {
+    const policy = getClientCreationActionPolicy(state, worktreeId, statuses)
+    const browser = policy['managed-browser']
+    const emulator = policy['mobile-emulator']
+    return [
+      browser.state === 'enabled',
+      browser.state === 'disabled' ? browser.reason : null,
+      emulator.state === 'enabled',
+      emulator.state === 'disabled' ? emulator.reason : null
+    ] as const
+  }, shallow)
   // Why: tab-wide launch/title hints are safe only before split; gate the view-mode toggle to the active leaf's agent.
   const toggleTabViewMode = appStoreActions.toggleTabViewMode
   // Why: every retained TabBar observes the same hot maps; one selector shares their projections.
@@ -295,6 +305,8 @@ export function useTabBarRuntimeModel({
     nativeChatTabWideFallbackUnsafeTabsById,
     nativeChatTranscriptIsLocalReadable,
     managedBrowserCreationEnabled,
-    mobileEmulatorCreationEnabled
+    managedBrowserDisabledReason,
+    mobileEmulatorCreationEnabled,
+    mobileEmulatorDisabledReason
   }
 }

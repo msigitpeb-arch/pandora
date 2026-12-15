@@ -17,6 +17,7 @@ type UseGitStatusPushSignalRefreshParams = {
   enabled: boolean
   /** Keep stable: a change re-registers the observer. */
   fetchStatus: () => void
+  fetchStatusImmediate?: () => void
 }
 
 type Observer = {
@@ -25,6 +26,7 @@ type Observer = {
   /** Normalized once at registration so each dispatch is a set lookup. */
   normalizedPath: string | null
   fetchStatus: () => void
+  fetchStatusImmediate?: () => void
 }
 const observers = new Set<Observer>()
 
@@ -54,7 +56,7 @@ function subscribeSignals(): () => void {
     const isRecipient = gitStatusSignalRecipientTest(signal, knownRepoWorktreePaths)
     for (const observer of observers) {
       if (observer.repoId === signal.repoId && isRecipient(observer.normalizedPath)) {
-        observer.fetchStatus()
+        ;(observer.fetchStatusImmediate ?? observer.fetchStatus)()
       }
     }
   }
@@ -86,7 +88,8 @@ export function useGitStatusPushSignalRefresh({
   activeRepoId,
   activeWorktreeId,
   activeWorktreePath,
-  fetchStatus
+  fetchStatus,
+  fetchStatusImmediate
 }: UseGitStatusPushSignalRefreshParams): void {
   useEffect(() => {
     if (!enabled) {
@@ -98,7 +101,8 @@ export function useGitStatusPushSignalRefresh({
       normalizedPath: activeWorktreePath
         ? normalizeRuntimePathForComparison(activeWorktreePath)
         : null,
-      fetchStatus
+      fetchStatus,
+      fetchStatusImmediate
     }
     observers.add(observer)
     if (disposeSignals == null) {
@@ -111,5 +115,5 @@ export function useGitStatusPushSignalRefresh({
         disposeSignals = null
       }
     }
-  }, [enabled, activeRepoId, activeWorktreeId, activeWorktreePath, fetchStatus])
+  }, [enabled, activeRepoId, activeWorktreeId, activeWorktreePath, fetchStatus, fetchStatusImmediate])
 }

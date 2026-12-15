@@ -116,7 +116,9 @@ export function EntryActionRow({
   const t = useTranslate()
   const presentation = getActionPresentation(option, labelOverride, t)
   const agentOption = option.kind === 'agent' ? option.option : null
-  const launchDisabled = rowDisabled || (!!agentOption && tabAgentLaunchOptionDisabled(agentOption))
+  const menuDisabled = option.kind === 'menu' && option.option.disabled === true
+  const launchDisabled =
+    rowDisabled || menuDisabled || (!!agentOption && tabAgentLaunchOptionDisabled(agentOption))
   const setupEntry = onUseAgent ? agentOption?.pickerEntry : undefined
   const buttonRef = useRef<HTMLButtonElement>(null)
   const focusSearchInput = () =>
@@ -298,10 +300,10 @@ function getActionPresentation(
         <TerminalSquare className="size-3.5 shrink-0" aria-hidden="true" />
       )
     return {
-      detail: '',
+      detail: option.option.disabledReason ?? '',
       icon,
       label: option.option.label,
-      showDetail: false
+      showDetail: Boolean(option.option.disabledReason)
     }
   }
   if (option.kind === 'tab') {

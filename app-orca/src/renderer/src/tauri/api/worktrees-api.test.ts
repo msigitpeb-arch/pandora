@@ -1,27 +1,55 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mockState = vi.hoisted(() => ({
-  tauri: true,
-  coreCall: vi.fn(),
-  onCoreEvent: vi.fn((_topic: string, _cb: (data: unknown) => void) => () => {})
-}))
+type EventHandler = (data: Record<string, unknown>) => void
+
+const mockState = vi.hoisted(() => {
+  const listeners = new Map<string, Set<EventHandler>>()
+  return {
+    tauri: true,
+    coreCall: vi.fn(),
+    listeners,
+    emit(topic: string, data: Record<string, unknown>): void {
+      for (const cb of listeners.get(topic) ?? []) {
+        cb(data)
+      }
+    },
+    onCoreEvent: vi.fn((topic: string, cb: EventHandler) => {
+      let set = listeners.get(topic)
+      if (!set) {
+        set = new Set()
+        listeners.set(topic, set)
+      }
+      set.add(cb)
+      return () => {
+        listeners.get(topic)?.delete(cb)
+      }
+    })
+  }
+})
 
 vi.mock('../core/core-client', () => ({
   isTauriRuntime: () => mockState.tauri,
   coreCall: (...args: unknown[]) => mockState.coreCall(...args),
-  onCoreEvent: (topic: string, cb: (data: unknown) => void) => mockState.onCoreEvent(topic, cb)
+  onCoreEvent: (topic: string, cb: EventHandler) => mockState.onCoreEvent(topic, cb)
 }))
 
+import { createGitStatusRefreshScheduler } from '../../components/right-sidebar/source-control/sync/git-status-refresh-scheduler'
 import { clearMetaStoreCache } from '../core/meta-store'
+import { GIT_CHANGE_DEBOUNCE_MS, clearWorktreeRepoPathCache } from './git-change-signal'
 import { createTauriWorktreesApi } from './worktrees-api'
 
 describe('worktrees-api', () => {
   beforeEach(() => {
     mockState.tauri = true
     mockState.coreCall.mockReset()
-    mockState.onCoreEvent.mockReset()
-    mockState.onCoreEvent.mockReturnValue(() => {})
+    mockState.listeners.clear()
+    mockState.onCoreEvent.mockClear()
     clearMetaStoreCache()
+    clearWorktreeRepoPathCache()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('combines main checkout, orch, and discovered worktrees with persisted meta', async () => {
@@ -252,5 +280,102 @@ describe('worktrees-api', () => {
         expectedHead: '0'
       })
     ).toEqual({ deleted: true })
+  })
+
+  it('forwards debounced git_changed and .git fs_changed events via onGitStatusMetadataChanged', async () => {
+    vi.useFakeTimers()
+    mockState.coreCall.mockImplementation(async (method: string) => {
+      if (method === 'project.list') {
+        return [{ id: 1, path: 'D:/repo', name: 'repo', created_at: 1700000000, branch: 'main' }]
+      }
+      if (method === 'orch.list') {
+        return [{ id: 10, project_id: 1, worktree_path: 'D:/repo/.wt/live-wt-1', created_at: 1 }]
+      }
+      if (method === 'project.discovered_worktrees') {
+        return { groups: [] }
+      }
+      if (method === 'setting.get') {
+        return { value: '{}' }
+      }
+      return null
+    })
+
+    const api = createTauriWorktreesApi()
+    const received: Array<{ repoId: string; worktreePaths?: string[] }> = []
+    const unsub = api.onGitStatusMetadataChanged((event) => {
+      received.push(event)
+    })
+
+    // Non-.git fs_changed must not trigger git status metadata refresh
+    mockState.emit('fs_changed', {
+      rootPath: 'D:\\repo\\.wt\\live-wt-1',
+      paths: ['hello.txt']
+    })
+    await vi.advanceTimersByTimeAsync(GIT_CHANGE_DEBOUNCE_MS + 50)
+    expect(received).toEqual([])
+
+    // git_changed + .git/index fs_changed within debounce window coalesce into one notification
+    mockState.emit('git_changed', { worktreePath: 'D:\\repo\\.wt\\live-wt-1' })
+    mockState.emit('fs_changed', {
+      rootPath: 'D:\\repo\\.wt\\live-wt-1',
+      paths: ['.git/HEAD', '.git/index']
+    })
+    await vi.advanceTimersByTimeAsync(GIT_CHANGE_DEBOUNCE_MS - 1)
+    expect(received).toEqual([])
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(received).toEqual([
+      { repoId: '1', worktreePaths: ['D:\\repo\\.wt\\live-wt-1'] }
+    ])
+
+    // .git/refs changes also trigger metadata refresh
+    mockState.emit('fs_changed', {
+      rootPath: 'D:/repo',
+      paths: ['.git/refs/heads/main']
+    })
+    await vi.advanceTimersByTimeAsync(GIT_CHANGE_DEBOUNCE_MS)
+    expect(received).toEqual([
+      { repoId: '1', worktreePaths: ['D:\\repo\\.wt\\live-wt-1'] },
+      { repoId: '1', worktreePaths: ['D:/repo'] }
+    ])
+
+    unsub()
+    mockState.emit('git_changed', { worktreePath: 'D:\\repo\\.wt\\live-wt-1' })
+    await vi.advanceTimersByTimeAsync(GIT_CHANGE_DEBOUNCE_MS)
+    expect(received).toHaveLength(2)
+  })
+
+  it('allows metadata signals to bypass unfocused min-gap throttling in the refresh scheduler', async () => {
+    vi.useFakeTimers()
+    let runs = 0
+    const scheduler = createGitStatusRefreshScheduler(
+      async () => {
+        runs += 1
+      },
+      {
+        safetyIntervalMs: 60_000,
+        activityDebounceMs: 125,
+        activityMinGapMs: 3_000,
+        slowTaskBackoff: { idleMultiplier: 1, changeSignalMultiplier: 1, maxIntervalMs: 300_000 },
+        cadenceScale: () => 4,
+        activityCadenceScale: () => 20
+      }
+    )
+
+    scheduler.refreshNow()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(runs).toBe(1)
+
+    // Regular signal while unfocused is held back by 60_000 ms
+    scheduler.signal()
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(runs).toBe(1)
+
+    // Metadata signal bypasses min-gap and runs immediately
+    scheduler.refreshNow({ bypassMinGap: true })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(runs).toBe(2)
+
+    scheduler.dispose()
   })
 })

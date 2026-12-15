@@ -42,7 +42,9 @@ export function TabBarStaticCreateMenu({
   terminalOnly,
   mobileEmulatorEnabled,
   managedBrowserCreationEnabled,
+  managedBrowserDisabledReason,
   mobileEmulatorCreationEnabled,
+  mobileEmulatorDisabledReason,
   workspaceHasSimulatorTab,
   showMobileEmulatorIntroCallout,
   props,
@@ -55,7 +57,9 @@ export function TabBarStaticCreateMenu({
   terminalOnly: boolean
   mobileEmulatorEnabled: boolean
   managedBrowserCreationEnabled: boolean
+  managedBrowserDisabledReason?: string | null
   mobileEmulatorCreationEnabled: boolean
+  mobileEmulatorDisabledReason?: string | null
   workspaceHasSimulatorTab: boolean
   showMobileEmulatorIntroCallout: boolean
   windowsShellEntries: WindowsShellMenuEntry[] | undefined
@@ -105,14 +109,20 @@ export function TabBarStaticCreateMenu({
           }
         ]
   const browserItems: TabBarCreateRowItem[] =
-    !terminalOnly && managedBrowserCreationEnabled
+    !terminalOnly && (managedBrowserCreationEnabled || Boolean(managedBrowserDisabledReason))
       ? [
           {
             id: 'browser',
             label: t('auto.components.tab.bar.TabBar.4833fb2cbe', 'New Browser Tab'),
             icon: <Globe className={ICON_CLASS} />,
             actionId: 'tab.newBrowser',
-            run: onNewBrowserTab
+            ...(managedBrowserDisabledReason
+              ? {
+                  disabled: true,
+                  disabledReason: managedBrowserDisabledReason,
+                  run: () => {}
+                }
+              : { run: onNewBrowserTab })
           }
         ]
       : []
@@ -157,7 +167,19 @@ export function TabBarStaticCreateMenu({
         ]
       : []
   const simulatorItems: TabBarCreateRowItem[] =
-    onNewSimulatorTab && simulatorAvailable
+    !terminalOnly && mobileEmulatorDisabledReason
+      ? [
+          {
+            id: CREATE_ROW_MOBILE_EMULATOR_ID,
+            label: t('auto.components.tab.bar.TabBar.fd2b42aaa3', 'New Mobile Emulator'),
+            icon: <Smartphone className={ICON_CLASS} />,
+            actionId: 'tab.newSimulator',
+            disabled: true,
+            disabledReason: mobileEmulatorDisabledReason,
+            run: () => {}
+          }
+        ]
+      : onNewSimulatorTab && simulatorAvailable
       ? [
           {
             id: CREATE_ROW_MOBILE_EMULATOR_ID,
