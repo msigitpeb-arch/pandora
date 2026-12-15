@@ -7,8 +7,8 @@ Salinan di repo dari note vault `D:\Obsidian Vault\02 - Projects\Orca x herdr\Fa
 ## Posisi (15 Des 2026)
 
 - Branch `fase/3-orca-ui` (dari `fase/2-ui`), belum di-merge, belum di-push.
-- Selesai: 3.1 boot dan merek, 3.2 namespace inti, 3.3 terminal dan agent, 3.4 git dan fs, 3.5 default aman.
-- Sisa 8 tiket: **3.6** (pensiunkan UI Svelte di `app/`, e2e pindah ke UI baru), lalu Fase 4: 4.1 alur end to end, 4.2 agent gelombang 2, 4.3 resume dan pemulihan, 4.4 performa, 4.5 review keamanan, 4.6 paket dan onboarding, 4.7 rilis v1.
+- Selesai: 3.1 boot dan merek, 3.2 namespace inti, 3.3 terminal dan agent, 3.4 git dan fs, 3.5 default aman, 3.6 UI Svelte dihapus (`app/` tinggal shell Tauri, `pnpm -C app dev` / `pnpm -C app e2e`).
+- Sisa 7 tiket, Fase 4: 4.1 alur end to end, 4.2 agent gelombang 2, 4.3 resume dan pemulihan, 4.4 performa, 4.5 review keamanan, 4.6 paket dan onboarding, 4.7 rilis v1.
 
 ## Arsitektur
 

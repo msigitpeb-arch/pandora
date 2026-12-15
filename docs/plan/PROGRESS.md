@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **3.6 `todo`** (pensiunkan UI Svelte, e2e UI baru). 3.5 selesai `c8c13e83`; tindak lanjut di `docs/plan/tickets/3.5.md`.
+- **Tiket aktif:** **4.1 `doing`** (alur end to end). Fase 3 selesai (3.6 `0861ec67`). Loop e2g yang disetujui user: 4.1 → 4.2 → 4.3 → 4.4 → build installer `1.0.0-beta.1`; detail di `docs/plan/tickets/3.6.md` bagian Catatan.
 - **Branch:** `fase/3-orca-ui` (dibuat dari `fase/2-ui`, karena core Rust yang dibutuhkan ada di sana). Belum di-merge.
-- **Langkah berikutnya:** tiket 3.6 (pensiunkan UI Svelte di `app/`, e2e pindah ke UI Orca di `app-orca/`). Baca `KNOWLEDGE.md` di root repo dulu: arsitektur UI Orca + core, default aman, cara uji live (CDP 9222), jebakan.
+- **Langkah berikutnya:** tiket 4.1. Baca `KNOWLEDGE.md` di root repo dulu: arsitektur UI Orca + core, default aman, cara uji live (`pnpm -C app dev` + `pnpm -C app e2e`), jebakan.
 - **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
 
 ### Catatan fase sebelumnya
@@ -68,8 +68,8 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 3.3 | Terminal dan agent (pty, agentStatus, hooks, menu +) | done | ae678e5c | |
 | 3.4 | git dan fs (panel kanan, diff, editor) | done | a8bd3b14 | |
 | 3.5 | Default aman dan fitur belum tersedia | done | c8c13e83 | |
-| 3.6 | Pensiunkan UI Svelte, e2e UI baru | todo | | |
-| 4.1 | Alur end to end | todo | | |
+| 3.6 | Pensiunkan UI Svelte, e2e UI baru | done | 0861ec67 | 2026-12-15 |
+| 4.1 | Alur end to end | doing | | |
 | 4.2 | Agent gelombang 2 | todo | | |
 | 4.3 | Resume dan pemulihan | todo | | |
 | 4.4 | Performa | todo | | |
@@ -94,6 +94,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-15, Claude Code (e2g) + agy, 3.6 selesai: UI Svelte dihapus, app/ jadi shell Tauri untuk UI Orca, verify/CI/e2e pindah ke app-orca; e2e 9/9.
 - 2026-12-15, Claude Code (e2g) + agy, 3.5 selesai: setting risiko dipaksa mati, stub eksplisit akun/usage/login/crash/diagnostics, tanpa request ke host luar, fitur belum diport tampil Coming soon, akun provider = kebijakan login lewat CLI resmi; Changes refresh setelah commit dari luar UI (0,3 s).
 - 2026-12-15, Claude Code (e2g) + agy, 3.4 selesai: RPC fs/git di core (penjaga root, watcher notify), window.api fs/git, editor terbuka lokal. Live: explorer, status git, editor, stage+commit terbukti; skrip live 8/9 pada run terakhir (langkah file rapuh, lihat tiket).
 - 2026-12-15, Claude Code (e2g) + agy, 3.3 selesai: agent dari menu + lewat core agent.start tanpa bypass, status di sidebar, Delete worktree dengan terminal aktif; check:tauri-live 8/8 (termasuk terminal dan Claude), verify OK.
