@@ -35,9 +35,11 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
-          cache-dependency-path: app/pnpm-lock.yaml
+          cache-dependency-path: |
+            app/pnpm-lock.yaml
+            app-orca/pnpm-lock.yaml
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -45,11 +47,13 @@ jobs:
 
       - name: Install frontend dependencies
         shell: bash
-        run: pnpm -C app install --frozen-lockfile
+        run: |
+          pnpm -C app install --frozen-lockfile
+          pnpm -C app-orca install --frozen-lockfile
 
-      - name: Build frontend
+      - name: Build Tauri UI
         shell: bash
-        run: pnpm -C app build
+        run: pnpm -C app-orca run build:tauri
 
       - name: Check Rust formatting
         shell: bash
@@ -63,10 +67,14 @@ jobs:
         shell: bash
         run: cargo test --workspace
 
-      - name: Svelte check
+      - name: Typecheck Tauri UI
         shell: bash
-        run: pnpm -C app check
+        run: pnpm -C app-orca run typecheck:tauri
 
-      - name: Prettier check
+      - name: Test Tauri UI
         shell: bash
-        run: pnpm -C app lint
+        run: pnpm -C app-orca exec vitest run --config config/vitest.config.ts src/renderer/src/tauri
+
+      - name: Boot check Tauri UI
+        shell: bash
+        run: pnpm -C app-orca run check:tauri-boot

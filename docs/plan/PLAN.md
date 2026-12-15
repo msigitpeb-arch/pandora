@@ -19,7 +19,7 @@ Acuan wajib:
 ## Arsitektur singkat
 
 ```
-pandora-app (Tauri v2 + SvelteKit SPA)  ──┐
+pandora-app (Tauri v2 + UI Orca)         ──┐
 pandora-cli (dipakai user dan agent)    ──┼── IPC: named pipe (Windows) / Unix socket
                                           │
 pandora-core (daemon Rust) ───────────────┘
@@ -35,7 +35,8 @@ Struktur repo yang dituju:
 crates/pandora-proto   tipe pesan IPC, dipakai semua program
 crates/pandora-core    daemon
 crates/pandora-cli     CLI
-app/                   Tauri v2 (src-tauri) + SvelteKit (src)
+app/                   Shell Tauri v2 (src-tauri)
+app-orca/              UI React Orca + adapter Tauri
 agents/                aturan per agent (TOML) + rekaman layar untuk test
 docs/plan              plan, progress, tiket
 design/mockup          acuan UI
