@@ -59,6 +59,7 @@ pub fn build_claude_args(
         effort: effort.filter(|_| spec.effort.is_some()).map(str::to_owned),
         bypass,
         resume: is_resume.then(|| Resume::ById(session_id.to_owned())),
+        extra_args: Vec::new(),
     };
     args.extend(build_args(spec, &opts)?);
     if !is_resume {

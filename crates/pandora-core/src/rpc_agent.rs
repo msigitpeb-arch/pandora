@@ -239,14 +239,14 @@ async fn handle_start(
         Err(resp) => return resp,
     };
     let resumed = params.opts.resume.is_some();
-    let cfg = AgentStartConfig {
-        agent: params.agent,
+    let cfg = build_start_config(
+        &store,
         cwd,
-        opts: params.opts,
-        cols: params.cols,
-        rows: params.rows,
-        env_overrides: BTreeMap::new(),
-    };
+        params.agent,
+        params.opts,
+        params.cols,
+        params.rows,
+    );
     match start_agent_pane(registry, pty, status, chat, cfg).await {
         Ok(pane_id) => Response::ok(req.id, json!({ "pane_id": pane_id, "resumed": resumed })),
         Err(err) => map_core_error(req.id, err),
@@ -286,12 +286,29 @@ fn parse_params<T: DeserializeOwned>(req: &Request) -> Result<T, Response> {
     })
 }
 
-pub(crate) fn resolve_agent_bypass(store: &Store, agent_id: &str) -> bool {
-    matches!(
-        store.get_setting(&format!("agent.bypass.{agent_id}")),
-        Ok(Some(serde_json::Value::Bool(true)))
-    )
+pub(crate) fn build_start_config(
+    store: &Store,
+    cwd: PathBuf,
+    agent: String,
+    mut opts: LaunchOptions,
+    cols: u16,
+    rows: u16,
+) -> AgentStartConfig {
+    opts.extra_args = resolve_agent_args(store, &agent);
+    let env_overrides = resolve_agent_env(store, &agent);
+    AgentStartConfig {
+        agent,
+        cwd,
+        opts,
+        cols,
+        rows,
+        env_overrides,
+    }
 }
+
+pub(crate) use crate::rpc_agent_settings::{
+    resolve_agent_args, resolve_agent_bypass, resolve_agent_env,
+};
 
 fn parse_start_params(store: &Store, req: &Request) -> Result<ParsedStartParams, Response> {
     let params: StartParams = parse_params(req)?;
@@ -317,6 +334,7 @@ fn parse_start_params(store: &Store, req: &Request) -> Result<ParsedStartParams,
             effort: params.effort,
             bypass,
             resume,
+            extra_args: Vec::new(),
         },
         cols,
         rows,

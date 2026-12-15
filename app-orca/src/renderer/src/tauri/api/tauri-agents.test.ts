@@ -196,7 +196,7 @@ describe('tauri agent integration (T2)', () => {
     const loaded = await settings.get()
 
     expect(loaded.agentPermissionDefault).toBe('ask')
-    expect(loaded.agentPermissionOverrides).toEqual({})
+    expect(loaded.agentPermissionOverrides).toEqual({ claude: 'full-access' })
     expect(loaded.agentWorkspaceTrustEnabled).toBe(false)
     expect(loaded.agentStatusHooksEnabled).toBe(false)
     expect(loaded.claudeOAuthUsageEnabled).toBe(false)

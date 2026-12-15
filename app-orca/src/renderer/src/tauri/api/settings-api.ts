@@ -2,6 +2,7 @@ import type { PreloadApi } from '../../../../preload/api-types'
 import { FEATURE_TIP_SEEN_IDS } from '../../../../shared/feature-education/feature-tips'
 import type { PersistedUIState } from '../../../../shared/orca-profiles/persisted-ui-state-types'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { syncCoreAgentSettings } from './tauri-agent-core-sync'
 import { getDefaultOnboardingState } from '../../../../shared/onboarding/onboarding-defaults'
 import {
   getDefaultSettings,
@@ -46,7 +47,6 @@ export const FORCED_SAFE_SETTINGS: Partial<GlobalSettings> = {
     existedBeforeTelemetryRelease: true
   },
   agentPermissionDefault: 'ask',
-  agentPermissionOverrides: {},
   agentWorkspaceTrustEnabled: false,
   agentStatusHooksEnabled: false,
   nativeChatResumeWorkOnRestart: false,
@@ -127,6 +127,12 @@ function applySafeSettings(settings: GlobalSettings): GlobalSettings {
   return { ...settings, ...FORCED_SAFE_SETTINGS }
 }
 
+function reconcileAgentSettingsOnStart(settings: GlobalSettings): void {
+  void syncCoreAgentSettings(settings, settings, {}, true).catch((err) => {
+    console.warn('[tauri-settings] startup agent settings sync failed', err)
+  })
+}
+
 function createTauriSessionApi(): PreloadApi['session'] {
   const readSession = (): Promise<WorkspaceSessionState> =>
     readCoreKv(CORE_KV_KEYS.SESSION, SESSION_STORAGE_KEY, getDefaultWorkspaceSession())
@@ -163,17 +169,27 @@ export function createTauriSettingsStateApi(
   safeSettings: GlobalSettings
 ): Pick<PreloadApi, 'settings' | 'ui' | 'onboarding' | 'session'> {
   const settingsListeners = new Set<(updates: Partial<GlobalSettings>) => void>()
+  let reconciledOnStart = false
 
   return {
     settings: {
-      get: async () =>
-        applySafeSettings(await readCoreKv(CORE_KV_KEYS.SETTINGS, SETTINGS_STORAGE_KEY, safeSettings)),
+      get: async () => {
+        const settings = applySafeSettings(
+          await readCoreKv(CORE_KV_KEYS.SETTINGS, SETTINGS_STORAGE_KEY, safeSettings)
+        )
+        if (!reconciledOnStart) {
+          reconciledOnStart = true
+          reconcileAgentSettingsOnStart(settings)
+        }
+        return settings
+      },
       getSync: () =>
         applySafeSettings(readCoreKvSync(CORE_KV_KEYS.SETTINGS, SETTINGS_STORAGE_KEY, safeSettings)),
       set: async (updates) => {
         const current = await readCoreKv(CORE_KV_KEYS.SETTINGS, SETTINGS_STORAGE_KEY, safeSettings)
         const next = applySafeSettings({ ...current, ...updates })
         await writeCoreKv(CORE_KV_KEYS.SETTINGS, SETTINGS_STORAGE_KEY, next)
+        await syncCoreAgentSettings(current, next, updates)
         for (const listener of settingsListeners) {
           listener(updates)
         }

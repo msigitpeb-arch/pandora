@@ -171,6 +171,14 @@ export function AgentPermissionMenu({
           )}
         </span>
       ) : null}
+      {permission.choice === 'full-access' ? (
+        <p className="text-[11px] leading-snug text-status-warning-text">
+          {t(
+            'settings.agents.fullAccessWarning',
+            'This agent can edit files and run commands without asking.'
+          )}
+        </p>
+      ) : null}
     </div>
   )
 }
