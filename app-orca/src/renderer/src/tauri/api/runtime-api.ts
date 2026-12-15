@@ -5,7 +5,11 @@ import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-co
 import type { StartupCommandDelivery } from '../../../../shared/agent-launch/startup/codex-startup-delivery'
 import { agentKindToTuiAgent } from '../../../../shared/agent-status/identity/agent-kind'
 import type { RuntimeRpcResponse } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
-import type { RuntimeStatus } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import {
+  UNPUBLISHED_WORKTREE_PUBLICATION_EPOCH,
+  type RuntimeMobileSessionTabsResult,
+  type RuntimeStatus
+} from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { AGENT_KIND_VALUES } from '../../../../shared/telemetry/schemas/telemetry-property-schemas'
 import { noopUnsubscribe } from '../../web/preload-api/web-storage'
 import {
@@ -83,6 +87,25 @@ function okRpc(id: string, result: unknown): RuntimeRpcResponse<unknown> {
   return { id, ok: true, result, _meta: TAURI_META }
 }
 
+function readWorktreeId(params: Record<string, unknown>): string {
+  const raw = readNonEmptyString(params, 'worktree') ?? ''
+  return raw.startsWith('id:') ? raw.slice(3) : raw
+}
+
+function handleSessionTabsList(params: unknown): RuntimeRpcResponse<unknown> {
+  const worktree = isRecord(params) ? readWorktreeId(params) : ''
+  const snapshot: RuntimeMobileSessionTabsResult = {
+    worktree,
+    publicationEpoch: UNPUBLISHED_WORKTREE_PUBLICATION_EPOCH,
+    snapshotVersion: 0,
+    activeGroupId: null,
+    activeTabId: null,
+    activeTabType: null,
+    tabs: []
+  }
+  return okRpc('tauri-session-tabs-list', snapshot)
+}
+
 function handleTerminalCreate(params: unknown): RuntimeRpcResponse<unknown> {
   if (!isRecord(params)) {
     return {
@@ -93,8 +116,7 @@ function handleTerminalCreate(params: unknown): RuntimeRpcResponse<unknown> {
   }
   const tabId = readNonEmptyString(params, 'tabId') ?? 'tab'
   const leafId = readNonEmptyString(params, 'leafId') ?? 'leaf'
-  const rawWorktree = readNonEmptyString(params, 'worktree') ?? ''
-  const worktreeId = rawWorktree.startsWith('id:') ? rawWorktree.slice(3) : rawWorktree
+  const worktreeId = readWorktreeId(params)
   const paneKey = `${tabId}:${leafId}`
   const env = readStringRecord(params.env)
   const envToDelete = readStringArray(params.envToDelete)
@@ -160,6 +182,9 @@ function handleLayoutApply(params: unknown): RuntimeRpcResponse<unknown> {
 }
 
 function handleRuntimeCall(args: { method: string; params?: unknown }): RuntimeRpcResponse<unknown> {
+  if (args.method === 'session.tabs.list') {
+    return handleSessionTabsList(args.params)
+  }
   if (args.method === 'session.tabs.listAll') {
     return okRpc('tauri-session-tabs-list-all', { snapshots: [], authoritative: true })
   }

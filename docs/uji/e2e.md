@@ -34,6 +34,8 @@ $env:CARGO_TARGET_DIR = "$env:TEMP\pandora-target-live"
 pnpm -C app dev
 ```
 
+`PANDORA_HOME` kini juga memisahkan endpoint IPC core (named pipe di Windows / socket di Unix) dengan akhiran hash dari path tersebut, sehingga core yang di-spawn app dev maupun `pandora-cli` dengan `PANDORA_HOME` yang sama terisolasi dan tidak menyentuh instance Pandora yang sedang dipakai user.
+
 2. Di terminal terpisah, jalankan skrip uji live (`app-orca/config/scripts/tauri-live-flow.mjs`):
 
 ```powershell
