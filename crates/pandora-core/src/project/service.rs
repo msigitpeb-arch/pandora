@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::git::git;
 pub use super::orch_create::CreateOrchOptions;
 use super::repo;
+use crate::fs_ops::guard::is_symlink_or_reparse;
 use crate::store::orchestrator::Orchestrator;
 use crate::store::project::Project;
 use crate::store::Store;
@@ -267,21 +268,6 @@ fn validate_worktree_delete_path(data_dir: &Path, wt_path: &Path) -> Result<Path
         ));
     }
     Ok(wt_canon)
-}
-
-fn is_symlink_or_reparse(meta: &std::fs::Metadata) -> bool {
-    if meta.file_type().is_symlink() {
-        return true;
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
-        if (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
-            return true;
-        }
-    }
-    false
 }
 
 fn is_not_git_worktree_err(msg: &str) -> bool {
