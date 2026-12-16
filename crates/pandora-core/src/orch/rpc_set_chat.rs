@@ -150,22 +150,22 @@ mod tests {
         assert_eq!(updated.agent, "agy");
         assert_eq!(updated.open_in, "chat");
         assert_eq!(
-            store.get_setting(&format!("orch.{}.model", orch.id)).unwrap(),
+            store
+                .get_setting(&format!("orch.{}.model", orch.id))
+                .unwrap(),
             Some(json!("gemini-4-hydrogen"))
         );
         assert_eq!(
-            store.get_setting(&format!("orch.{}.effort", orch.id)).unwrap(),
+            store
+                .get_setting(&format!("orch.{}.effort", orch.id))
+                .unwrap(),
             Some(json!("high"))
         );
         let ev = rx.recv().await.unwrap();
         assert_eq!(ev.topic, topics::ORCH_CHANGED);
         assert_eq!(ev.data["orchestrator"]["open_in"], "chat");
 
-        let again = Request::new(
-            3,
-            "orch.set_chat",
-            json!({ "id": orch.id, "agent": "agy" }),
-        );
+        let again = Request::new(3, "orch.set_chat", json!({ "id": orch.id, "agent": "agy" }));
         let again_resp = handle_orch_set_chat(&state, &again).await;
         let same: Orchestrator = serde_json::from_value(again_resp.result.unwrap()).unwrap();
         assert_eq!(same, updated);
