@@ -70,6 +70,11 @@ fn handle_spawn(pty: &PtyManager, store: &Store, req: &Request) -> Response {
         Ok(p) => p,
         Err(resp) => return resp,
     };
+    let mut args = params.args;
+    // Why: a default shell runs as a login shell so the user's profile (nvm, brew, ...) loads.
+    if cfg!(not(windows)) && params.command.is_none() && args.is_empty() {
+        args.push("-l".to_owned());
+    }
     let command = match resolve_spawn_command(params.command) {
         Ok(cmd) => cmd,
         Err(msg) => return invalid_resp(req.id, msg),
@@ -85,7 +90,7 @@ fn handle_spawn(pty: &PtyManager, store: &Store, req: &Request) -> Response {
     };
     let spec = SpawnSpec {
         command,
-        args: params.args,
+        args,
         cwd,
         cols,
         rows,
@@ -107,10 +112,7 @@ pub(crate) fn default_shell() -> String {
     }
     #[cfg(not(windows))]
     {
-        std::env::var("SHELL")
-            .ok()
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| "/bin/sh".to_owned())
+        crate::env::login_shell()
     }
 }
 
