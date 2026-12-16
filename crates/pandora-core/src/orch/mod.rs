@@ -3,6 +3,7 @@ pub mod inbox;
 pub mod prompt;
 pub mod rpc;
 mod rpc_create;
+mod rpc_set_chat;
 mod rpc_switch;
 mod rpc_task;
 pub mod switch;

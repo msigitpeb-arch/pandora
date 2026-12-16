@@ -35,6 +35,7 @@ pub async fn dispatch(
 ) -> Option<bool> {
     let resp = match req.method.as_str() {
         "orch.create" => rpc_create::handle_orch_create(state, req).await,
+        "orch.set_chat" => super::rpc_set_chat::handle_orch_set_chat(state, req).await,
         "orch.start" => handle_orch_start(state, req).await,
         _ => {
             if let Some(r) = rpc_switch::dispatch(state, req).await {

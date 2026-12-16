@@ -229,6 +229,21 @@ impl SessionManager {
         load_session_history(self, orch_id).await
     }
 
+    pub async fn has_running_session(&self, orch_id: i64) -> bool {
+        let session = self.sessions.lock().await.get(&orch_id).cloned();
+        let Some(session) = session else {
+            return false;
+        };
+        let st = *session.state.lock().await;
+        if matches!(
+            st,
+            SessionState::Starting | SessionState::Working | SessionState::Blocked
+        ) {
+            return true;
+        }
+        session.adapter.lock().await.is_some() && st != SessionState::Exited
+    }
+
     pub async fn stop_orchestrator(&self, orch_id: i64) {
         let session = self.sessions.lock().await.remove(&orch_id);
         if let Some(session) = session {

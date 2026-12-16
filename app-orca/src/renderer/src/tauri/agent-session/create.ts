@@ -1,0 +1,167 @@
+import type {
+  AgentSessionAttachResult,
+  AgentSessionMutationResult
+} from '../../../../shared/agent-session/agent-session-wire'
+import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import type { RuntimeRpcResponse } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
+import { coreCall } from '../core/core-client'
+import { toCoreAgentId, type CoreAgentId } from '../api/tauri-agent-catalog'
+import type { CoreOrch } from '../api/worktrees-mapping'
+import { errorMessage, isRecord, okAgentSessionRpc, readNonEmptyString } from './capabilities'
+import { epochForOrch, parseItemSeq, type CoreSessionHistory } from './core-types'
+import { buildHistoryPage } from './history'
+import { noteOrchSequence, registerSession, resolveOrchByWorktree } from './session-registry'
+
+type TuiAgent = Parameters<typeof toCoreAgentId>[0]
+type CreateReply = RuntimeRpcResponse<AgentSessionMutationResult<AgentSessionAttachResult>>
+
+function createRefusal(result: AgentSessionMutationResult<AgentSessionAttachResult>): CreateReply {
+  return okAgentSessionRpc('tauri-agent-session-create', result)
+}
+
+function extractFirstMessageText(firstMessage: unknown): {
+  clientMessageId: string
+  text: string
+} | null {
+  if (!isRecord(firstMessage)) return null
+  const clientMessageId = readNonEmptyString(firstMessage, 'clientMessageId')
+  const body = isRecord(firstMessage.body) ? firstMessage.body : null
+  if (!clientMessageId || !body || !Array.isArray(body.blocks)) return null
+  const text = body.blocks
+    .filter(
+      (block): block is { type: 'text'; text: string } =>
+        isRecord(block) && block.type === 'text' && typeof block.text === 'string'
+    )
+    .map((block) => block.text)
+    .join('\n')
+  return { clientMessageId, text }
+}
+
+function buildFirstSubmission(
+  clientMessageId: string,
+  providerItemId: string,
+  now: number
+): AgentJournalSubmission {
+  return {
+    clientMessageId,
+    fence: 1,
+    payloadFingerprint: '',
+    dispatchState: 'accepted',
+    providerItemId,
+    reason: null,
+    submittedAt: now,
+    resolvedAt: now
+  }
+}
+
+async function applyOrchChatMode(
+  orchId: number,
+  coreId: CoreAgentId,
+  options: unknown
+): Promise<CreateReply | null> {
+  const opts = isRecord(options) ? options : undefined
+  const model = opts ? readNonEmptyString(opts, 'model') : undefined
+  const effort = opts ? readNonEmptyString(opts, 'effort') : undefined
+  try {
+    await coreCall<CoreOrch>('orch.set_chat', {
+      id: orchId,
+      agent: coreId,
+      ...(model ? { model } : {}),
+      ...(effort ? { effort } : {})
+    })
+    return null
+  } catch (error) {
+    return createRefusal({
+      ok: false,
+      refusal: refuse(
+        'structured_agent_session_unsupported',
+        { reason: 'hostUnsupported', ownerVerdict: 'exited' },
+        errorMessage(error)
+      )
+    })
+  }
+}
+
+async function sendFirstMessage(
+  orchId: number,
+  firstMessage: unknown
+): Promise<{ submission?: AgentJournalSubmission; errorReply?: CreateReply }> {
+  const firstMsg = extractFirstMessageText(firstMessage)
+  if (!firstMsg) return {}
+  try {
+    const sent = await coreCall<{ item_id: string }>('session.send', {
+      orchestrator_id: orchId,
+      text: firstMsg.text
+    })
+    noteOrchSequence(orchId, parseItemSeq(sent.item_id))
+    return {
+      submission: buildFirstSubmission(firstMsg.clientMessageId, sent.item_id, Date.now())
+    }
+  } catch (error) {
+    return {
+      errorReply: createRefusal({
+        ok: false,
+        refusal: refuse(
+          'agent_session_operation_invalid',
+          { reason: 'providerRejected', ownerVerdict: 'exited' },
+          errorMessage(error)
+        )
+      })
+    }
+  }
+}
+
+export async function handleAgentSessionCreate(params: unknown): Promise<CreateReply> {
+  const record = isRecord(params) ? params : {}
+  const worktree = readNonEmptyString(record, 'worktree')
+  const agent = readNonEmptyString(record, 'agent')
+  const coreId = agent ? toCoreAgentId(agent as TuiAgent) : null
+  if (!worktree || !coreId) {
+    return createRefusal({
+      ok: false,
+      refusal: refuse(
+        'structured_agent_session_unsupported',
+        { reason: 'hostUnsupported', ownerVerdict: 'exited' },
+        'Agent does not support structured chat.'
+      )
+    })
+  }
+  const orch = await resolveOrchByWorktree(worktree)
+  if (!orch) {
+    return createRefusal({
+      ok: false,
+      refusal: refuse(
+        'agent_session_ownership_unknown',
+        { reason: 'recordMissing', ownerVerdict: 'exited' },
+        'Worktree is not a Pandora orchestrator.'
+      )
+    })
+  }
+  const setChatError = await applyOrchChatMode(orch.id, coreId, record.options)
+  if (setChatError) return setChatError
+
+  const envelope = isRecord(record.envelope) ? record.envelope : undefined
+  registerSession(orch.id, envelope ? readNonEmptyString(envelope, 'sessionId') : undefined)
+  const sessionId = String(orch.id)
+
+  const sent = await sendFirstMessage(orch.id, record.firstMessage)
+  if (sent.errorReply) return sent.errorReply
+
+  const hist = await coreCall<CoreSessionHistory>('session.history', { orchestrator_id: orch.id })
+  const submissions = sent.submission ? [sent.submission] : []
+  const page = buildHistoryPage(sessionId, orch.id, hist, Date.now(), submissions)
+  return okAgentSessionRpc('tauri-agent-session-create', {
+    ok: true,
+    replayed: false,
+    fence: 1,
+    cursor: { epoch: epochForOrch(orch.id), sequence: page.window.nextCursor.sequence },
+    value: {
+      sessionId,
+      fence: 1,
+      page,
+      unconfirmedClientMessageIds: [],
+      ...(sent.submission ? { firstMessage: sent.submission } : {})
+    }
+  })
+}

@@ -132,7 +132,7 @@ fn resolve_open_in(
     }
 }
 
-fn validate_chat_mode(state: &CoreState, agent: &str) -> Result<(), CoreError> {
+pub(super) fn validate_chat_mode(state: &CoreState, agent: &str) -> Result<(), CoreError> {
     if agent == NO_AGENT {
         return Err(CoreError::Invalid(
             "orchestrator without an agent cannot open in chat mode".into(),
@@ -187,7 +187,7 @@ async fn create_orch_record(
     .map_err(|e| CoreError::Invalid(e.to_string()))?
 }
 
-fn save_orch_prefs(
+pub(super) fn save_orch_prefs(
     store: &Store,
     orch_id: i64,
     model: Option<&str>,

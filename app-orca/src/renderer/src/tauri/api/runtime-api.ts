@@ -17,6 +17,9 @@ import {
 } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { AGENT_KIND_VALUES } from '../../../../shared/telemetry/schemas/telemetry-property-schemas'
 import { noopUnsubscribe } from '../../web/preload-api/web-storage'
+import { TAURI_AGENT_SESSION_CAPABILITIES } from '../agent-session/capabilities'
+import { dispatchAgentSessionCall } from '../agent-session/dispatch'
+import { subscribeAgentSession } from '../agent-session/subscribe'
 import {
   clearPaneWindowTabState,
   registerPendingWindowTabStart
@@ -30,7 +33,8 @@ function createUnavailableRuntimeStatus(): RuntimeStatus {
     authoritativeWindowId: null,
     liveTabCount: 0,
     liveLeafCount: 0,
-    hostPlatform: detectHostPlatform()
+    hostPlatform: detectHostPlatform(),
+    capabilities: [...TAURI_AGENT_SESSION_CAPABILITIES]
   }
 }
 
@@ -204,6 +208,10 @@ async function handleRuntimeCall(
   if (agentResult) {
     return agentResult
   }
+  const sessionResult = await dispatchAgentSessionCall(args.method, args.params)
+  if (sessionResult) {
+    return sessionResult
+  }
   return {
     id: 'tauri-unavailable',
     ok: false,
@@ -243,6 +251,9 @@ export function createTauriRuntimeApi(
           })
         })
       }
+      if (args.method === 'agentSession.subscribe') {
+        return subscribeAgentSession(args.params, callback)
+      }
       return { unsubscribe: noopUnsubscribe, sendBinary: () => {} }
     },
     getTerminalFitOverrides: () => Promise.resolve([]),
@@ -265,41 +276,6 @@ export function createTauriRuntimeApi(
   } as Partial<PreloadApi['runtime']> as PreloadApi['runtime']
 }
 
-export function createTauriRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironments'] {
-  return {
-    list: async () => [],
-    listRelayedWslHosts: async () => [],
-    getStatusSnapshots: async () => [],
-    onStatusChanged: () => noopUnsubscribe,
-    onCatalogChanged: () => noopUnsubscribe,
-    onRelayedWslHostListStale: () => noopUnsubscribe,
-    onSharedControlDiagnostics: () => noopUnsubscribe,
-    onWslAccountNotApplied: () => noopUnsubscribe,
-    onBrowserClientHostViewerChanged: () => noopUnsubscribe,
-    managedOrcad: {
-      listPendingMigrations: async () => []
-    } as Partial<NonNullable<PreloadApi['runtimeEnvironments']['managedOrcad']>> as NonNullable<
-      PreloadApi['runtimeEnvironments']['managedOrcad']
-    >,
-    portForwards: {
-      list: async () => [],
-      add: async () => {
-        throw new Error('Port forwarding is unavailable in Tauri.')
-      },
-      update: async () => {
-        throw new Error('Port forwarding is unavailable in Tauri.')
-      },
-      remove: async () => false,
-      ensure: async () => {
-        throw new Error('Port forwarding is unavailable in Tauri.')
-      },
-      wslHostSharesLoopback: async () => false,
-      endSession: async () => undefined,
-      takeRestoredMoves: async () => [],
-      onChanged: () => noopUnsubscribe
-    },
-    wslHosts: undefined
-  } as Partial<PreloadApi['runtimeEnvironments']> as PreloadApi['runtimeEnvironments']
-}
+export { createTauriRuntimeEnvironmentsApi } from './runtime-environments-api'
 
 export { createTauriBrowserMobileApi } from './browser-mobile-stub'
