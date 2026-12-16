@@ -39,3 +39,9 @@ idle = [
     '┃\s+Ask anything',
     '\bctrl\+p commands\b',
 ]
+
+[[desktop_apps]]
+name = "OpenCode"
+macos = ["/Applications/OpenCode.app", "~/Applications/OpenCode.app"]
+windows = ["%LOCALAPPDATA%\\Programs\\OpenCode\\OpenCode.exe"]
+linux = []

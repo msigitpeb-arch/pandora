@@ -37,6 +37,21 @@ pub struct StructuredSpec {
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
+pub struct DesktopAppSpec {
+    pub name: String,
+    #[serde(default)]
+    pub macos: Vec<String>,
+    #[serde(default)]
+    pub windows: Vec<String>,
+    #[serde(default)]
+    pub windows_msix: Vec<String>,
+    #[serde(default)]
+    pub linux: Vec<String>,
+    pub bundled_cli: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct AgentSpec {
     pub id: String,
     pub name: String,
@@ -62,6 +77,8 @@ pub struct AgentSpec {
     pub chat: ChatMode,
     #[serde(default)]
     pub status: StatusSpec,
+    #[serde(default)]
+    pub desktop_apps: Vec<DesktopAppSpec>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]

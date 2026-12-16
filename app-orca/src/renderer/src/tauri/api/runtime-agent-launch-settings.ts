@@ -30,6 +30,7 @@ export interface CoreAgentListItem {
     protocol: string
     models?: Array<{ id: string; name: string }>
     effort_values?: Array<{ id: string; name: string }>
+    model_efforts?: Record<string, Array<{ id: string; name: string }>>
   } | null
 }
 
@@ -115,15 +116,23 @@ export function mapCoreAgentEfforts(item: CoreAgentListItem): AgentSessionOption
 export function mapCoreAgentModels(item: CoreAgentListItem): AgentSessionModelOption[] {
   const models = item.chat?.models ?? []
   if (models.length === 0) return []
-  const efforts = mapCoreAgentEfforts(item)
-  const defaultEffort = efforts.find((e) => e.value === 'medium')?.value ?? efforts[0]?.value
-  return models.map((model, index) => ({
-    id: model.id,
-    label: model.name || model.id,
-    isDefault: index === 0,
-    ...(defaultEffort ? { defaultEffort } : {}),
-    efforts
-  }))
+  const globalEfforts = mapCoreAgentEfforts(item)
+  const modelEffortsMap = item.chat?.model_efforts
+  return models.map((model, index) => {
+    const perModel = modelEffortsMap?.[model.id]
+    const efforts =
+      perModel && perModel.length > 0
+        ? perModel.map((effort) => ({ value: effort.id, label: effort.name || effort.id }))
+        : globalEfforts
+    const defaultEffort = efforts.find((e) => e.value === 'medium')?.value ?? efforts[0]?.value
+    return {
+      id: model.id,
+      label: model.name || model.id,
+      isDefault: index === 0,
+      ...(defaultEffort ? { defaultEffort } : {}),
+      efforts
+    }
+  })
 }
 
 export async function readCoreAgentCatalogItem(

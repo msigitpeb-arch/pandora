@@ -19,6 +19,7 @@ import { createTauriGitApi } from './git-api'
 import { launchAgentPane } from './pty-agent-launch'
 import { createTauriRuntimeApi } from './runtime-api'
 import { createSafeDefaultSettings, createTauriSettingsStateApi } from './settings-api'
+import { mapCoreAgentModels } from './runtime-agent-launch-settings'
 import { syncCoreAgentSettings } from './tauri-agent-core-sync'
 
 describe('Tauri Settings > Agents (T2)', () => {
@@ -324,5 +325,40 @@ describe('Tauri Settings > Agents (T2)', () => {
     } finally {
       warnSpy.mockRestore()
     }
+  })
+
+  it('mapCoreAgentModels prefers per-model model_efforts and falls back to global efforts', () => {
+    const mapped = mapCoreAgentModels({
+      id: 'codex',
+      name: 'Codex',
+      effort_values: ['low', 'medium'],
+      chat: {
+        protocol: 'acp',
+        models: [
+          { id: 'gpt-5-codex', name: 'GPT-5 Codex' },
+          { id: 'o4-mini', name: 'o4-mini' }
+        ],
+        effort_values: [
+          { id: 'low', name: 'Low' },
+          { id: 'medium', name: 'Medium' }
+        ],
+        model_efforts: {
+          'gpt-5-codex': [
+            { id: 'minimal', name: 'Minimal' },
+            { id: 'high', name: 'High' }
+          ]
+        }
+      }
+    })
+    expect(mapped[0]?.efforts).toEqual([
+      { value: 'minimal', label: 'Minimal' },
+      { value: 'high', label: 'High' }
+    ])
+    expect(mapped[0]?.defaultEffort).toBe('minimal')
+    expect(mapped[1]?.efforts).toEqual([
+      { value: 'low', label: 'Low' },
+      { value: 'medium', label: 'Medium' }
+    ])
+    expect(mapped[1]?.defaultEffort).toBe('medium')
   })
 })

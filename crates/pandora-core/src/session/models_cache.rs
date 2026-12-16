@@ -130,6 +130,7 @@ mod tests {
             }),
             chat: ChatMode::Terminal,
             status: StatusSpec::default(),
+            desktop_apps: vec![],
         }
     }
 

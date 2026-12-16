@@ -44,7 +44,7 @@ impl SessionManager {
             .get(agent)
             .ok_or_else(|| CoreError::Invalid(format!("unknown agent: {agent}")))?;
         #[cfg(not(test))]
-        if which::which(&spec.binary).is_err() {
+        if crate::agents::resolve_binary(spec).is_none() {
             return Err(CoreError::Invalid(format!(
                 "agent '{}' tidak terpasang",
                 spec.id

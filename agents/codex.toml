@@ -42,3 +42,17 @@ idle = [
     '^\s*›\s*$',
     '^\s*\?\s+for shortcuts\b',
 ]
+
+[[desktop_apps]]
+name = "Codex"
+macos = ["/Applications/Codex.app", "~/Applications/Codex.app"]
+windows_msix = ["OpenAI.Codex_2p2nqsd0c76g0"]
+linux = []
+bundled_cli = "codex-cli/bin/codex"
+
+[[desktop_apps]]
+name = "ChatGPT"
+macos = ["/Applications/ChatGPT.app", "~/Applications/ChatGPT.app"]
+windows_msix = ["OpenAI.ChatGPT-Desktop_2p2nqsd0c76g0"]
+linux = []
+bundled_cli = "codex-cli/bin/codex"

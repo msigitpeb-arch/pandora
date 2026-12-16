@@ -60,3 +60,9 @@ idle = [
     '^>\s*$',
     '(manual mode on|auto mode)',
 ]
+
+[[desktop_apps]]
+name = "Claude Desktop"
+macos = ["/Applications/Claude.app", "~/Applications/Claude.app"]
+windows = ["%LOCALAPPDATA%\\AnthropicClaude\\claude.exe"]
+linux = []

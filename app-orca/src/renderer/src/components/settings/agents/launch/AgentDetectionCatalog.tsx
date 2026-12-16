@@ -12,6 +12,7 @@ import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui
 import { SettingsBadge } from '../../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { AGENTS_INSTALLED_SECTION_ID } from '../agents-search'
+import { refreshAllAgentModels } from '@/tauri/api/agent-install-info'
 
 export function AgentDetectionCatalog({
   detectedAgents,
@@ -35,6 +36,10 @@ export function AgentDetectionCatalog({
   getRowProps: (agent: AgentCatalogEntry, isDetected: boolean) => AgentCatalogRowProps
 }): React.JSX.Element {
   const t = useTranslate()
+  const handleRefresh = (): void => {
+    onRefresh()
+    void refreshAllAgentModels()
+  }
   const installedBody = useRef<HTMLDivElement>(null)
   const availableBody = useRef<HTMLDivElement>(null)
   const [hosts] = useState(() => new Map<TuiAgent, RowHost>())
@@ -82,7 +87,7 @@ export function AgentDetectionCatalog({
               'No agents detected. If one is installed, the probe may have timed out.'
             )}
           </span>
-          <RefreshButton isRefreshing={isRefreshing} onRefresh={onRefresh} />
+          <RefreshButton isRefreshing={isRefreshing} onRefresh={handleRefresh} />
         </div>
       )}
 
@@ -130,7 +135,7 @@ export function AgentDetectionCatalog({
                   type="button"
                   variant="ghost"
                   size="xs"
-                  onClick={onRefresh}
+                  onClick={handleRefresh}
                   disabled={isRefreshing}
                   title={
                     activeServerEnvironmentId
@@ -191,7 +196,7 @@ export function AgentDetectionCatalog({
             type="button"
             variant="ghost"
             size="xs"
-            onClick={onRefresh}
+            onClick={handleRefresh}
             className="h-6 shrink-0 gap-1.5 px-2 text-destructive hover:text-destructive"
           >
             <RefreshCw className="size-3" />
