@@ -1,5 +1,6 @@
 mod common;
 
+#[cfg(windows)]
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,6 +19,7 @@ use tokio::sync::{broadcast, watch};
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
 
+#[cfg(windows)]
 static EP_SEQ: AtomicU64 = AtomicU64::new(1);
 
 struct LiveServer {
@@ -31,9 +33,12 @@ struct LiveServer {
 impl LiveServer {
     async fn start(label: &str) -> Self {
         let env = TempOrchEnv::new(label);
-        let seq = EP_SEQ.fetch_add(1, Ordering::Relaxed);
         #[cfg(windows)]
-        let endpoint = format!("pandora-ev-test-{label}-{}-{seq}", std::process::id());
+        let endpoint = format!(
+            "pandora-ev-test-{label}-{}-{}",
+            std::process::id(),
+            EP_SEQ.fetch_add(1, Ordering::Relaxed)
+        );
         #[cfg(not(windows))]
         let endpoint = env.root.join("core.sock").to_string_lossy().into_owned();
 
