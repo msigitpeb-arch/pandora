@@ -72,7 +72,7 @@ The full rules are in [AGENTS.md](AGENTS.md).
 
 ## Developing
 
-Requirements: Rust stable (with `rustfmt` and `clippy`), Node.js 24, pnpm, and WebView2 on Windows.
+Requirements: Rust stable (with `rustfmt` and `clippy`), Node.js 24, pnpm, WebView2 on Windows, Xcode Command Line Tools on macOS, and the WebKitGTK packages from `.github/workflows/ci.yml` on Linux.
 
 ```sh
 pnpm -C app install
@@ -82,8 +82,8 @@ pnpm -C app dev
 
 | Task | Command |
 |---|---|
-| Full verification | `scripts/verify.cmd` |
-| Live e2e (app running with CDP) | `pnpm -C app e2e` |
+| Full verification | `scripts/verify.cmd` (Windows), `scripts/verify.sh` (macOS/Linux) |
+| Live e2e (Windows only: needs WebView2 CDP) | `pnpm -C app e2e` |
 | Installers | see [docs/build.md](docs/build.md) |
 
 Layout: `crates/` holds the Rust core, CLI and protocol; `app/` is the Tauri shell; `app-orca/` is the React UI.
