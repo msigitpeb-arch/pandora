@@ -1,7 +1,7 @@
 # Tiket <id>: <judul>
 
 - **Status:** doing | paused | blocked | done
-- **Branch:** fase/<n>-<nama>
+- **Branch:** feat/<id>-<nama>
 - **Mulai:** <tanggal>, <agent>
 - **Spek:** PLAN.md bagian <id>
 

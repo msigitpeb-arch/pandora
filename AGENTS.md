@@ -57,7 +57,8 @@ Plan end to end ada di `docs/plan/PLAN.md`. Status kerja hanya di `docs/plan/PRO
 **Saat mulai tiket baru:** salin `docs/plan/TICKET_TEMPLATE.md` ke `docs/plan/tickets/<id>.md`, ubah status tiket di `PROGRESS.md` jadi `doing`.
 
 **Branch dan commit:**
-- Satu branch per fase: `fase/<n>-<nama>` (mis. `fase/1-backend`), dibuat dari `main`. Merge ke `main` hanya atas perintah user.
+- `main` satu-satunya branch jangka panjang (keputusan user 16 Des 2026, mengikuti repo Orca). Kerja di branch pendek per tiket atau fitur dari `main`: `feat/<id>-<nama>` (mis. `feat/4.5-review-keamanan`). Merge ke `main` setelah CI hijau, atas perintah user. Setelah merge, branch dihapus dari remote.
+- Branch lama `fase/0..3` sudah digabung ke `main` dan dihapus dari GitHub; salinan lokal disimpan.
 - Pesan commit diawali id tiket: `[1.3] PTY manager: resize dan kill`. Commit setengah jadi diawali `[1.3][wip]`.
 - Setiap commit harus tetap build. Kalau belum bisa, simpan di commit `[wip]` dan tulis di "Belum jalan / gagal".
 

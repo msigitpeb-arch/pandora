@@ -6,7 +6,7 @@ Salinan di repo dari note vault `D:\Obsidian Vault\02 - Projects\Orca x herdr\Fa
 
 ## Posisi (16 Des 2026)
 
-- Branch `fase/3-orca-ui` (dari `fase/2-ui`), belum di-merge ke `main`. Repo publik `github.com/msigitpeb-arch/pandora` (remote `origin`): semua branch dan tag `v1.0.0-beta.1` di-push 16 Des.
+- Branch `main` satu-satunya di GitHub (16 Des: `fase/3-orca-ui` di-merge fast-forward, `fase/*` dihapus dari remote). Kerja baru di `feat/<id>-<nama>`. Repo publik `github.com/msigitpeb-arch/pandora` (MIT) dengan GitHub Release `v1.0.0-beta.1`.
 - Selesai: Fase 3 (3.1–3.7) dan 4.1–4.4. 3.7 menutup celah setelah beta 1: Blank terminal satu pane, Settings > Agents tersimpan + model + Full access per agent, avatar GitHub, chat agy/opencode lewat ACP, opt-in chat Claude dengan dialog risiko.
 - Installer 1.0.0-beta.1 dibangun ulang 16 Des dengan 3.7: `dist/windows` (NSIS) dan `dist/linux` (deb, AppImage), tidak di-commit. macOS (`.dmg`) dari artifact run `Release Bundles` untuk tag `v1.0.0-beta.1`.
 - Tiket berikutnya: 4.5 review keamanan, 4.6 paket dan onboarding, 4.7 rilis v1. TODO di luar tiket ada di `docs/plan/PROGRESS.md` bagian "TODO di luar tiket".
