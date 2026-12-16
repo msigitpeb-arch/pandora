@@ -110,6 +110,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-16, Claude Code, repo: macOS/Linux, agent dianggap belum terpasang karena app GUI cuma dapat PATH minimal. `fresh_env()` non-Windows sekarang mengambil PATH dari `$SHELL -ilc` (sekali, timeout 3 dtk, fallback env lama). Test `chat_history_ipc_returns_terminal_mode_for_non_claude_pane` sudah gagal di macOS sebelum perubahan ini.
 - 2026-12-16, Claude Code, repo: CI Linux/macOS gagal di Clippy `needless_bool` (diperbaiki `8cbfdc9e`), lalu `unused variable` di `tests/events.rs` dan test handoff yang selalu gagal di Linux: mtime file dari jam kernel kasar bisa 2 ms lebih awal dari `started_at`, sehingga handoff.md dianggap basi. Diberi toleransi 100 ms (`orch/handoff.rs`). Test Rust Linux 254/254 lewat Docker. Repo dibuat satu branch `main` seperti Orca: LICENSE MIT, README baru, SECURITY/CONTRIBUTING, template issue/PR, About + topics, GitHub Release `v1.0.0-beta.1` dari artifact `Release Bundles`. Aturan branch di AGENTS.md diganti `feat/*` ke `main`.
 - 2026-12-16, Claude Code: KNOWLEDGE.md, PROGRESS (TODO di luar tiket), docs/uji/e2e.md (port CDP), vault, dan memory diperbarui ke posisi setelah 3.7 dan push GitHub.
 - 2026-12-16, Claude Code: installer Windows/Linux dibangun ulang dengan 3.7. Repo dipush ke GitHub (publik, semua branch + tag `v1.0.0-beta.1` untuk build macOS). History dipindai: tidak ada secret (hanya nilai palsu di test).
