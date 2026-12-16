@@ -48,7 +48,7 @@ fn query_login_shell_path() -> Option<String> {
     use std::process::{Command, Stdio};
     use std::time::{Duration, Instant};
 
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_owned());
+    let shell = login_shell();
     let script = format!("printf '%s' \"{PATH_MARKER}${{PATH}}{PATH_MARKER}\"");
     let mut child = Command::new(shell)
         .args(["-ilc", &script])
@@ -68,6 +68,30 @@ fn query_login_shell_path() -> Option<String> {
     }
     let out = child.wait_with_output().ok()?;
     extract_marked_path(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// `$SHELL`, else the account's shell from the passwd database (GUI launches may lack `$SHELL`).
+#[cfg(not(windows))]
+pub fn login_shell() -> String {
+    if let Some(shell) = std::env::var("SHELL").ok().filter(|s| !s.trim().is_empty()) {
+        return shell;
+    }
+    passwd_shell().unwrap_or_else(|| "/bin/sh".to_owned())
+}
+
+#[cfg(not(windows))]
+fn passwd_shell() -> Option<String> {
+    // SAFETY: getpwuid returns null or a pointer to static storage; it is read before any other passwd call.
+    unsafe {
+        let pw = libc::getpwuid(libc::getuid());
+        if pw.is_null() || (*pw).pw_shell.is_null() {
+            return None;
+        }
+        let shell = std::ffi::CStr::from_ptr((*pw).pw_shell)
+            .to_string_lossy()
+            .into_owned();
+        (!shell.is_empty()).then_some(shell)
+    }
 }
 
 #[cfg(not(windows))]
@@ -316,7 +340,10 @@ mod tests {
             Some("/opt/homebrew/bin:/usr/bin")
         );
         assert_eq!(extract_marked_path("no marker"), None);
-        assert_eq!(extract_marked_path("__PANDORA_PATH____PANDORA_PATH__"), None);
+        assert_eq!(
+            extract_marked_path("__PANDORA_PATH____PANDORA_PATH__"),
+            None
+        );
     }
 
     #[cfg(windows)]

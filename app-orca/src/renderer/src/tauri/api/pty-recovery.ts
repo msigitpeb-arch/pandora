@@ -28,7 +28,7 @@ export interface TrackedPaneLaunch {
 
 export interface PtyRecoveryDeps {
   stream: PtyStreamManager
-  resolveDefaultShell: () => string
+  resolveDefaultShell: () => string | undefined
 }
 
 export interface PtyRecoveryManager {
@@ -224,7 +224,7 @@ export function createPtyRecoveryManager(deps: PtyRecoveryDeps): PtyRecoveryMana
   async function respawnShell(entry: TrackedPaneLaunch): Promise<string> {
     const shell = entry.shellOverride?.trim() || deps.resolveDefaultShell()
     const spawned = await coreCall<{ id: number }>('pane.spawn', {
-      command: shell,
+      ...(shell ? { command: shell } : {}),
       args: [],
       ...(entry.cwd ? { cwd: entry.cwd } : {}),
       cols: entry.cols,
