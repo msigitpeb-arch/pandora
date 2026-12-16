@@ -18,6 +18,8 @@ pub const HANDOFF_PROMPT: &str = "Pandora: agent orchestrator akan diganti. Tuli
 pub const NEW_ORCH_PROMPT: &str = "Kamu orchestrator baru untuk worktree ini. Baca .pandora/handoff.md lalu lanjutkan dari sana. Worker yang sedang jalan tetap berjalan.";
 pub const POLL_INTERVAL: Duration = Duration::from_millis(500);
 pub const STABLE_DURATION: Duration = Duration::from_secs(1);
+// Linux stamps mtime with a coarse kernel clock that can trail SystemTime::now() by a few ms.
+const MTIME_SLACK: Duration = Duration::from_millis(100);
 
 struct HandoffChannels {
     cancel_tx: watch::Sender<bool>,
@@ -195,6 +197,7 @@ pub async fn wait_for_stable_handoff(
     cancel_rx: &mut watch::Receiver<bool>,
     ready_rx: &mut watch::Receiver<bool>,
 ) -> HandoffWaitOutcome {
+    let started_at = started_at - MTIME_SLACK;
     let deadline = Instant::now() + timeout;
     let mut check = StabilityCheck::new(started_at, STABLE_DURATION);
     let mut ticker = tokio::time::interval(POLL_INTERVAL);
