@@ -26,7 +26,56 @@ pub fn fresh_env() -> Result<BTreeMap<String, String>, CoreError> {
 
 #[cfg(not(windows))]
 pub fn fresh_env() -> Result<BTreeMap<String, String>, CoreError> {
-    Ok(std::env::vars().collect())
+    let mut env: BTreeMap<String, String> = std::env::vars().collect();
+    if let Some(path) = login_shell_path() {
+        env.insert("PATH".to_owned(), path.clone());
+    }
+    Ok(env)
+}
+
+#[cfg(not(windows))]
+const PATH_MARKER: &str = "__PANDORA_PATH__";
+
+/// GUI launches on macOS/Linux get a minimal PATH; ask the user's login shell once.
+#[cfg(not(windows))]
+fn login_shell_path() -> Option<&'static String> {
+    static CACHE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(query_login_shell_path).as_ref()
+}
+
+#[cfg(not(windows))]
+fn query_login_shell_path() -> Option<String> {
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
+
+    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_owned());
+    let script = format!("printf '%s' \"{PATH_MARKER}${{PATH}}{PATH_MARKER}\"");
+    let mut child = Command::new(shell)
+        .args(["-ilc", &script])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while child.try_wait().ok()?.is_none() {
+        if Instant::now() > deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let out = child.wait_with_output().ok()?;
+    extract_marked_path(&String::from_utf8_lossy(&out.stdout))
+}
+
+#[cfg(not(windows))]
+fn extract_marked_path(output: &str) -> Option<String> {
+    let start = output.find(PATH_MARKER)? + PATH_MARKER.len();
+    let rest = &output[start..];
+    let path = &rest[..rest.find(PATH_MARKER)?];
+    (!path.is_empty()).then(|| path.to_owned())
 }
 
 #[cfg(windows)]
@@ -256,6 +305,18 @@ mod tests {
         ]);
         assert_eq!(changed_keys(&old, &new), vec!["ADD", "DEL", "MOD"]);
         assert_ne!(fingerprint(&old), fingerprint(&new));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn extract_marked_path_ignores_shell_noise() {
+        let out = "motd\n__PANDORA_PATH__/opt/homebrew/bin:/usr/bin__PANDORA_PATH__";
+        assert_eq!(
+            extract_marked_path(out).as_deref(),
+            Some("/opt/homebrew/bin:/usr/bin")
+        );
+        assert_eq!(extract_marked_path("no marker"), None);
+        assert_eq!(extract_marked_path("__PANDORA_PATH____PANDORA_PATH__"), None);
     }
 
     #[cfg(windows)]
