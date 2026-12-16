@@ -78,6 +78,9 @@ pub async fn dispatch(
         "agent.start" => handle_start(registry, pty, status, chat, store, req).await,
         "agent.status" => handle_status(status, req),
         "agent.status_list" => handle_status_list(status, req.id),
+        "agent.refresh_models" => {
+            crate::models_sync::rpc::handle_refresh(registry, store, req).await
+        }
         _ => return None,
     };
     Some(out_tx.send(Message::Response(resp)).await.is_ok())
@@ -107,7 +110,7 @@ async fn handle_list(registry: &Registry, store: &Store, req_id: u64) -> Respons
     }
 }
 
-fn read_structured_ack(store: &Store, agent_id: &str) -> bool {
+pub(crate) fn read_structured_ack(store: &Store, agent_id: &str) -> bool {
     matches!(
         store.get_setting(&format!("agent.structured_ack.{agent_id}")),
         Ok(Some(serde_json::Value::Bool(true)))
