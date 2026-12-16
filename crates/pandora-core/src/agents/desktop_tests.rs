@@ -74,8 +74,9 @@ fn parses_version_from_info_plist_xml() {
     assert_eq!(parse_plist_version(xml).as_deref(), Some("0.9.3"));
 }
 
+#[cfg(windows)]
 #[test]
-fn parses_msix_package_dir_and_bundled_cli() {
+fn parses_msix_package_dir() {
     let target = Path::new(
         "C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1.2_x64__2p2nqsd0c76g0\\app\\Codex.exe",
     );
@@ -85,7 +86,10 @@ fn parses_msix_package_dir_and_bundled_cli() {
         root,
         Path::new("C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1.2_x64__2p2nqsd0c76g0")
     );
+}
 
+#[test]
+fn resolves_bundled_cli_windows_layout() {
     let tmp = temp_dir("bundled-cli");
     let cli = tmp.join("app/resources/codex-cli/bin/codex.exe");
     std::fs::create_dir_all(cli.parent().unwrap()).unwrap();
