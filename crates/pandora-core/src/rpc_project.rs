@@ -9,6 +9,7 @@ use tokio::sync::{broadcast, mpsc};
 
 use crate::events::topics;
 use crate::project::{CreateOrchOptions, ProjectService};
+use crate::store::project::ProjectKind;
 use crate::store::Store;
 use crate::CoreError;
 
@@ -16,6 +17,8 @@ use crate::CoreError;
 struct AddProjectParams {
     path: PathBuf,
     name: Option<String>,
+    #[serde(default)]
+    kind: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -131,7 +134,11 @@ where
 
 async fn handle_add(store: &Arc<Store>, data_dir: &Path, req: &Request) -> Response {
     run_json(store, data_dir, req, |svc, p: AddProjectParams| {
-        svc.add_project_with_name(&p.path, p.name.as_deref())
+        let kind = match p.kind.as_deref() {
+            None => ProjectKind::Git,
+            Some(raw) => ProjectKind::parse(raw)?,
+        };
+        svc.add_project_with_kind(&p.path, p.name.as_deref(), kind)
     })
     .await
 }

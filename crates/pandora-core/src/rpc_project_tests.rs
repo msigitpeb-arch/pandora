@@ -225,3 +225,102 @@ async fn orch_remove_never_deletes_path_outside_worktrees_dir() {
         assert!(bad_path.join("keep.txt").exists());
     }
 }
+
+#[tokio::test]
+async fn folder_project_add_list_and_git_only_rpcs() {
+    let tmp = TempDir::new();
+    let folder = tmp.0.join("plain-folder");
+    let data = tmp.0.join("data");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::create_dir_all(&data).unwrap();
+    let store = Arc::new(Store::open_in_memory().unwrap());
+
+    let no_kind_resp = call(
+        &store,
+        &data,
+        Request::new(30, "project.add", json!({ "path": folder })),
+    )
+    .await;
+    let err = no_kind_resp.error.expect("expected git error");
+    assert_eq!(err.code, ErrorCode::InvalidMessage);
+    assert!(
+        err.message.contains("Not a valid git repository"),
+        "unexpected message: {}",
+        err.message
+    );
+
+    let bad_kind_resp = call(
+        &store,
+        &data,
+        Request::new(
+            31,
+            "project.add",
+            json!({ "path": folder, "kind": "mercurial" }),
+        ),
+    )
+    .await;
+    assert_eq!(bad_kind_resp.error.unwrap().code, ErrorCode::InvalidMessage);
+
+    let add_resp = call(
+        &store,
+        &data,
+        Request::new(
+            32,
+            "project.add",
+            json!({ "path": folder, "kind": "folder" }),
+        ),
+    )
+    .await;
+    let added = add_resp.result.expect("expected ok add");
+    assert_eq!(added["kind"], "folder");
+    let project_id = added["id"].as_i64().unwrap();
+
+    let list_resp = call(&store, &data, Request::new(33, "project.list", json!({}))).await;
+    let items = list_resp.result.unwrap();
+    let arr = items.as_array().unwrap();
+    assert_eq!(arr.len(), 1);
+    assert_eq!(arr[0]["kind"], "folder");
+    assert_eq!(arr[0]["branch"], "");
+    assert_eq!(arr[0]["dirty"], false);
+    assert_eq!(arr[0]["origin_url"], Value::Null);
+
+    let branches_resp = call(
+        &store,
+        &data,
+        Request::new(34, "project.branches", json!({ "project_id": project_id })),
+    )
+    .await;
+    let branches_err = branches_resp.error.expect("expected invalid error");
+    assert_eq!(branches_err.code, ErrorCode::InvalidMessage);
+    assert!(branches_err
+        .message
+        .contains("project is a folder, not a git repository"));
+
+    let orch_resp = call(
+        &store,
+        &data,
+        Request::new(
+            35,
+            "orch.create",
+            json!({ "project_id": project_id, "title": "test" }),
+        ),
+    )
+    .await;
+    let orch_err = orch_resp.error.expect("expected invalid error");
+    assert_eq!(orch_err.code, ErrorCode::InvalidMessage);
+    assert!(orch_err
+        .message
+        .contains("project is a folder, not a git repository"));
+
+    let wt_resp = call(
+        &store,
+        &data,
+        Request::new(
+            36,
+            "project.discovered_worktrees",
+            json!({ "project_id": project_id }),
+        ),
+    )
+    .await;
+    assert_eq!(wt_resp.result.unwrap()["groups"], json!([]));
+}

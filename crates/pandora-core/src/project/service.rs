@@ -5,9 +5,9 @@ use serde::{Deserialize, Serialize};
 use super::git::git;
 pub use super::orch_create::CreateOrchOptions;
 use super::repo;
-use crate::fs_ops::guard::is_symlink_or_reparse;
+use crate::fs_ops::guard::{canonical_path, is_symlink_or_reparse};
 use crate::store::orchestrator::Orchestrator;
-use crate::store::project::Project;
+use crate::store::project::{Project, ProjectKind};
 use crate::store::Store;
 use crate::CoreError;
 
@@ -16,6 +16,7 @@ pub struct ProjectInfo {
     pub id: i64,
     pub path: String,
     pub name: String,
+    pub kind: ProjectKind,
     pub created_at: i64,
     pub branch: String,
     pub dirty: bool,
@@ -47,42 +48,54 @@ impl<'a> ProjectService<'a> {
         path: &Path,
         name: Option<&str>,
     ) -> Result<Project, CoreError> {
-        let root = repo::repo_root(path)?;
-        let canon = canonical_path(&root)?;
+        self.add_project_with_kind(path, name, ProjectKind::Git)
+    }
+
+    pub fn add_project_with_kind(
+        &self,
+        path: &Path,
+        name: Option<&str>,
+        kind: ProjectKind,
+    ) -> Result<Project, CoreError> {
+        let target = match kind {
+            ProjectKind::Git => repo::repo_root(path)?,
+            ProjectKind::Folder => {
+                if !path.is_dir() {
+                    return Err(CoreError::Invalid("path is not a directory".into()));
+                }
+                path.to_path_buf()
+            }
+        };
+        let canon = canonical_path(&target)?;
         let path_str = path_to_str(&canon)?;
         if self.store.get_project_by_path(path_str)?.is_some() {
             return Err(CoreError::Invalid("project already registered".into()));
         }
-        let resolved_name = match name {
-            Some(n) => {
-                let trimmed = n.trim();
-                if trimmed.is_empty() {
-                    return Err(CoreError::Invalid("project name must not be empty".into()));
-                }
-                trimmed.to_owned()
-            }
-            None => canon
-                .file_name()
-                .and_then(|n| n.to_str())
-                .filter(|n| !n.is_empty())
-                .ok_or_else(|| CoreError::Invalid("cannot determine project name".into()))?
-                .to_owned(),
-        };
-        self.store.insert_project(path_str, &resolved_name)
+        let resolved_name = resolve_project_name(&canon, name)?;
+        self.store
+            .insert_project_with_kind(path_str, &resolved_name, kind)
     }
 
     pub fn list_projects(&self) -> Result<Vec<ProjectInfo>, CoreError> {
         let projects = self.store.list_projects()?;
         let mut out = Vec::with_capacity(projects.len());
         for p in projects {
-            let root = Path::new(&p.path);
-            let branch = repo::current_branch(root)?;
-            let dirty = repo::is_dirty(root)?;
-            let origin_url = repo::origin_url(root);
+            let (branch, dirty, origin_url) = match p.kind {
+                ProjectKind::Folder => (String::new(), false, None),
+                ProjectKind::Git => {
+                    let root = Path::new(&p.path);
+                    (
+                        repo::current_branch(root)?,
+                        repo::is_dirty(root)?,
+                        repo::origin_url(root),
+                    )
+                }
+            };
             out.push(ProjectInfo {
                 id: p.id,
                 path: p.path,
                 name: p.name,
+                kind: p.kind,
                 created_at: p.created_at,
                 branch,
                 dirty,
@@ -109,7 +122,7 @@ impl<'a> ProjectService<'a> {
     }
 
     pub fn list_branches(&self, project_id: i64) -> Result<ProjectBranches, CoreError> {
-        let project = self.require_project(project_id)?;
+        let project = self.require_git_project(project_id)?;
         let root = Path::new(&project.path);
         let branches = repo::list_branches(root)?;
         let current = repo::current_branch(root)?;
@@ -177,6 +190,34 @@ impl<'a> ProjectService<'a> {
         self.store
             .get_project(id)?
             .ok_or_else(|| CoreError::Invalid(format!("no such project: {id}")))
+    }
+
+    pub(super) fn require_git_project(&self, id: i64) -> Result<Project, CoreError> {
+        let project = self.require_project(id)?;
+        if project.kind == ProjectKind::Folder {
+            return Err(CoreError::Invalid(
+                "project is a folder, not a git repository".into(),
+            ));
+        }
+        Ok(project)
+    }
+}
+
+fn resolve_project_name(canon: &Path, name: Option<&str>) -> Result<String, CoreError> {
+    match name {
+        Some(n) => {
+            let trimmed = n.trim();
+            if trimmed.is_empty() {
+                return Err(CoreError::Invalid("project name must not be empty".into()));
+            }
+            Ok(trimmed.to_owned())
+        }
+        None => canon
+            .file_name()
+            .and_then(|n| n.to_str())
+            .filter(|n| !n.is_empty())
+            .map(str::to_owned)
+            .ok_or_else(|| CoreError::Invalid("cannot determine project name".into())),
     }
 }
 
@@ -273,21 +314,6 @@ fn validate_worktree_delete_path(data_dir: &Path, wt_path: &Path) -> Result<Path
 fn is_not_git_worktree_err(msg: &str) -> bool {
     let lower = msg.to_ascii_lowercase();
     lower.contains("not a git repository") || lower.contains("is not a working tree")
-}
-
-pub(super) fn canonical_path(path: &Path) -> Result<PathBuf, CoreError> {
-    let canon = std::fs::canonicalize(path)?;
-    #[cfg(windows)]
-    {
-        if let Some(s) = canon.to_str() {
-            if let Some(stripped) = s.strip_prefix(r"\\?\") {
-                if stripped.as_bytes().get(1) == Some(&b':') {
-                    return Ok(PathBuf::from(stripped));
-                }
-            }
-        }
-    }
-    Ok(canon)
 }
 
 pub(super) fn path_to_str(path: &Path) -> Result<&str, CoreError> {
