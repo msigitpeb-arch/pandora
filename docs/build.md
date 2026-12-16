@@ -76,7 +76,7 @@ pnpm -C app bundle --bundles dmg
 
 Hasil: `target/release/bundle/dmg/Pandora_<versi>_aarch64.dmg`. Untuk Mac Intel tambahkan `--target x86_64-apple-darwin` (perlu `rustup target add x86_64-apple-darwin`); hasil di `target/x86_64-apple-darwin/release/bundle/dmg/`.
 
-Kalau `pnpm` gagal dengan `Cannot find module .../pnpm.cjs`, corepack Anda lebih lama dari pnpm 12 (yang memakai `pnpm.mjs`). Perbarui corepack (`npm i -g corepack@latest`) atau pasang pnpm tanpa corepack.
+Kalau `pnpm` gagal dengan `Cannot find module .../pnpm.cjs`, corepack Anda lebih lama dari pnpm 12 (yang memakai `pnpm.mjs`). Corepack 0.37 pun masih gagal; pasang pnpm tanpa corepack: `corepack disable pnpm && npm i -g pnpm@12.18.0`.
 
 ## Catatan Installer Unsigned
 
