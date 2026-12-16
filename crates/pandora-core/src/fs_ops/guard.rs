@@ -29,19 +29,16 @@ pub fn canonical_path(path: &Path) -> Result<PathBuf, CoreError> {
     Ok(strip_windows_verbatim(canon))
 }
 
+#[cfg(windows)]
 pub fn is_symlink_or_reparse(meta: &std::fs::Metadata) -> bool {
-    if meta.file_type().is_symlink() {
-        return true;
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::MetadataExt;
-        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
-        if (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
-            return true;
-        }
-    }
-    false
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
+    meta.file_type().is_symlink() || (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+}
+
+#[cfg(not(windows))]
+pub fn is_symlink_or_reparse(meta: &std::fs::Metadata) -> bool {
+    meta.file_type().is_symlink()
 }
 
 pub fn allowed_roots(store: &Store) -> Result<Vec<PathBuf>, CoreError> {
