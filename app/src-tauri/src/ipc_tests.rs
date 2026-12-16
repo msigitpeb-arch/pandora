@@ -76,6 +76,12 @@ async fn bridge_calls_rpc_and_forwards_events() {
     let listener = listen(&ep).await.unwrap();
     let server = tokio::spawn(async move {
         let mut conn = listener.accept().await.unwrap();
+        handle_single_rpc(
+            &mut conn,
+            "status",
+            json!({ "version": env!("CARGO_PKG_VERSION") }),
+        )
+        .await;
         let sub = match conn.recv().await.unwrap().unwrap() {
             Message::Request(r) => r,
             _ => panic!("expected subscribe"),
@@ -289,4 +295,20 @@ async fn bridge_manual_reconnect_emits_after_restart_and_cancels_auto_recovery()
     bridge.disconnect().await;
     s1.await.unwrap();
     s2.await.unwrap();
+}
+
+#[tokio::test]
+async fn bridge_shutdown_core_without_active_connection_is_noop() {
+    let connector: ConnectFn = Arc::new(|_| Box::pin(async { Err("unused".into()) }));
+    let waiter: ConnectFn = Arc::new(|_| Box::pin(async { Err("unused".into()) }));
+    let bridge = CoreBridge::with_connectors(
+        None,
+        Duration::from_millis(10),
+        Duration::from_millis(20),
+        connector,
+        waiter,
+    );
+    tokio::time::timeout(Duration::from_millis(200), bridge.shutdown_core())
+        .await
+        .expect("shutdown_core should not hang");
 }

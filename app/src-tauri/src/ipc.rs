@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
@@ -35,6 +35,7 @@ struct BridgeInner {
     connect_lock: Mutex<()>,
     active: Arc<Mutex<Option<ActiveConn>>>,
     next_id: AtomicU64,
+    shutdown_sent: AtomicBool,
     recovery: Arc<RecoveryController>,
     backoff_initial: Duration,
     backoff_max: Duration,
@@ -103,6 +104,7 @@ impl CoreBridge {
                 connect_lock: Mutex::new(()),
                 active: Arc::new(Mutex::new(None)),
                 next_id: AtomicU64::new(1),
+                shutdown_sent: AtomicBool::new(false),
                 recovery: Arc::new(RecoveryController::new()),
                 backoff_initial,
                 backoff_max,
@@ -112,8 +114,26 @@ impl CoreBridge {
         }
     }
 
+    #[cfg(test)]
     pub fn shutdown(&self) {
         self.inner.recovery.shutdown();
+    }
+
+    pub async fn shutdown_core(&self) {
+        if self.inner.shutdown_sent.swap(true, Ordering::SeqCst) {
+            self.inner.recovery.shutdown();
+            return;
+        }
+        self.inner.recovery.shutdown();
+        if self.inner.active.lock().await.is_some() {
+            // Best-effort: abaikan error/timeout saat app sedang ditutup.
+            let _ = timeout(
+                Duration::from_millis(500),
+                self.inner.raw_call("shutdown", json!({})),
+            )
+            .await;
+            self.inner.clear_active_connection().await;
+        }
     }
 
     pub async fn ensure_connected(&self, sink: EventSink) -> Result<(), String> {
