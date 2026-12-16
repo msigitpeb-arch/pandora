@@ -16,7 +16,7 @@ mod unix {
         if std::env::var_os("TERM").is_some() {
             return;
         }
-        let shell = user_shell();
+        let shell = crate::env::login_shell();
         if let Some(vars) = capture(&shell) {
             for (key, val) in vars {
                 if !SKIP_KEYS.contains(&key.as_str()) {
@@ -25,46 +25,6 @@ mod unix {
             }
         }
         std::env::set_var("SHELL", shell);
-    }
-
-    fn user_shell() -> String {
-        if let Some(shell) = std::env::var("SHELL").ok().filter(|s| !s.trim().is_empty()) {
-            return shell;
-        }
-        let user = std::env::var("USER").or_else(|_| std::env::var("LOGNAME"));
-        user.ok()
-            .and_then(|u| shell_from_account(&u))
-            .unwrap_or_else(|| fallback_shell().to_owned())
-    }
-
-    #[cfg(target_os = "macos")]
-    fn shell_from_account(user: &str) -> Option<String> {
-        let out = Command::new("dscl")
-            .args([".", "-read", &format!("/Users/{user}"), "UserShell"])
-            .output()
-            .ok()?;
-        let text = String::from_utf8_lossy(&out.stdout);
-        let shell = text.trim().strip_prefix("UserShell:")?.trim();
-        (!shell.is_empty()).then(|| shell.to_owned())
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    fn shell_from_account(user: &str) -> Option<String> {
-        let out = Command::new("getent")
-            .args(["passwd", user])
-            .output()
-            .ok()?;
-        let text = String::from_utf8_lossy(&out.stdout);
-        let shell = text.trim().rsplit(':').next()?.trim();
-        (!shell.is_empty()).then(|| shell.to_owned())
-    }
-
-    fn fallback_shell() -> &'static str {
-        if cfg!(target_os = "macos") {
-            "/bin/zsh"
-        } else {
-            "/bin/sh"
-        }
     }
 
     fn capture(shell: &str) -> Option<Vec<(String, String)>> {

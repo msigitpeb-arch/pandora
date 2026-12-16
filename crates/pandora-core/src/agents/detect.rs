@@ -30,7 +30,7 @@ impl Detection {
 }
 
 pub fn detect(spec: &AgentSpec) -> Detection {
-    let Ok(path) = crate::env::which(&spec.binary) else {
+    let Ok(path) = which::which(&spec.binary) else {
         return Detection::missing();
     };
     let version = run_version(&path, &spec.version_args);
@@ -73,11 +73,7 @@ pub fn matches_pattern(spec: &AgentSpec, version: &str) -> bool {
 }
 
 fn run_version(path: &Path, args: &[String]) -> Option<String> {
-    let mut cmd = Command::new(path);
-    if let Some(search) = crate::env::search_path() {
-        cmd.env("PATH", search);
-    }
-    let mut child = cmd
+    let mut child = Command::new(path)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
