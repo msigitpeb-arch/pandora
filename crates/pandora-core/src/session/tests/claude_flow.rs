@@ -210,6 +210,28 @@ async fn claude_permission_allow_and_deny() {
 
     agent_task.await.unwrap();
     wait_for_idle(&mgr, orch_id).await;
+
+    let hist = mgr.history(orch_id).await.unwrap();
+    let perms: Vec<_> = hist
+        .items
+        .iter()
+        .filter_map(|it| match &it.kind {
+            ItemKind::Permission {
+                request_id,
+                status,
+                chosen,
+                ..
+            } => Some((request_id.as_str(), *status, chosen.as_deref())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        perms,
+        vec![
+            ("perm-1", PermissionStatus::Allowed, Some("allow")),
+            ("perm-2", PermissionStatus::Denied, Some("deny")),
+        ]
+    );
 }
 
 #[tokio::test]

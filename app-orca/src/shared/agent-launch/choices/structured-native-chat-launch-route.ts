@@ -52,6 +52,8 @@ export type StructuredNativeChatSupportInput = {
   reusesTerminal?: boolean
   /** Without host inventory, offer only Claude/Codex, which every structured host supports. */
   hostStructuredAgents?: readonly string[]
+  /** Tauri gates built-in agents behind host roster registration (`agentSession.agents`). */
+  requireHostRegistration?: boolean
 }
 
 /** An explicit per-agent choice wins over the global default surface. */
@@ -84,7 +86,7 @@ export function resolveStructuredNativeChatSupport(
   if (input.reusesTerminal === true) {
     return { supported: false, blocker: 'reused-terminal' }
   }
-  const builtInAgent = isAgentSessionHandleProvider(input.agent)
+  const builtInAgent = !input.requireHostRegistration && isAgentSessionHandleProvider(input.agent)
   if (!builtInAgent && !input.hostStructuredAgents?.includes(input.agent)) {
     return { supported: false, blocker: 'agent-without-structured-session' }
   }

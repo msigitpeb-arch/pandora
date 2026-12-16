@@ -1,9 +1,22 @@
+import type { RuntimeEnvironmentSubscriptionHandle } from '../../../../preload/api/runtime/runtime-api'
 import type { RuntimeRpcResponse } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
+import {
+  handleAgentSessionCancel,
+  handleAgentSessionHold,
+  handleAgentSessionRelease,
+  handleAgentSessionRespondToApproval
+} from './cancel-respond'
 import { okAgentSessionRpc } from './capabilities'
 import { handleAgentSessionCreate } from './create'
 import { handleAgentSessionHistory } from './history'
+import { handleAgentSessionOptions, handleAgentSessionSetOption } from './options'
 import { handleAgentSessionAgents, handleAgentSessionCreateSupport } from './roster'
 import { handleAgentSessionSend } from './send'
+import {
+  subscribeAgentSessionStatus,
+  subscribeAgentSessionTurnCompletions
+} from './status-stream'
+import { subscribeAgentSession } from './subscribe'
 
 export async function dispatchAgentSessionCall(
   method: string,
@@ -20,8 +33,37 @@ export async function dispatchAgentSessionCall(
       return handleAgentSessionSend(params)
     case 'agentSession.history':
       return handleAgentSessionHistory(params)
+    case 'agentSession.cancel':
+      return handleAgentSessionCancel(params)
+    case 'agentSession.respondToApproval':
+      return handleAgentSessionRespondToApproval(params)
+    case 'agentSession.options':
+      return handleAgentSessionOptions(params)
+    case 'agentSession.setOption':
+      return handleAgentSessionSetOption(params)
+    case 'agentSession.hold':
+      return handleAgentSessionHold()
+    case 'agentSession.release':
+      return handleAgentSessionRelease()
     case 'agentSession.close':
       return okAgentSessionRpc('tauri-agent-session-close', { ok: true })
+    default:
+      return null
+  }
+}
+
+export async function dispatchAgentSessionSubscribe(
+  method: string,
+  params: unknown,
+  callback: (response: RuntimeRpcResponse<unknown>) => void
+): Promise<RuntimeEnvironmentSubscriptionHandle | null> {
+  switch (method) {
+    case 'agentSession.subscribe':
+      return subscribeAgentSession(params, callback)
+    case 'agentSession.subscribeStatus':
+      return subscribeAgentSessionStatus(params, callback)
+    case 'agentSession.subscribeTurnCompletions':
+      return subscribeAgentSessionTurnCompletions(params, callback)
     default:
       return null
   }

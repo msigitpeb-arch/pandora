@@ -1,8 +1,42 @@
 import { coreCall, isTauriRuntime } from '../core/core-client'
+import type { CoreProject } from '../api/repos-api'
+import { toOrcaAgentId } from '../api/tauri-agent-catalog'
 import { type CoreOrch, normalizePath, parseWorktreeId } from '../api/worktrees-mapping'
+import type { CoreSessionItem, CoreSessionPermissionOption } from './core-types'
+
+const SESSION_ID_RE = /^[A-Za-z0-9-]{1,64}$/
+const ALIAS_SETTING_PREFIX = 'agent_session.alias.'
+const ORCH_ALIAS_SETTING_PREFIX = 'agent_session.orch_alias.'
+
+export function isValidSessionId(sessionId: string): boolean {
+  return SESSION_ID_RE.test(sessionId)
+}
+
+function aliasSettingKey(sessionId: string): string {
+  return `${ALIAS_SETTING_PREFIX}${sessionId}`
+}
+
+function orchAliasSettingKey(orchId: number): string {
+  return `${ORCH_ALIAS_SETTING_PREFIX}${orchId}`
+}
+
+export type CoreSessionMeta = {
+  workspaceId: string
+  agent: string
+}
+
+export type CorePermissionMeta = {
+  requestId: string
+  options: CoreSessionPermissionOption[]
+  status: Extract<CoreSessionItem, { kind: 'permission' }>['status']
+  chosen: string | null
+}
 
 const sessionToOrchId = new Map<string, number>()
+const orchToAliasSessionId = new Map<number, string>()
+const sessionMetaByOrch = new Map<number, CoreSessionMeta>()
 const revisionsByOrch = new Map<number, Map<string, number>>()
+const permissionsByOrch = new Map<number, Map<string, CorePermissionMeta>>()
 const maxSeqByOrch = new Map<number, number>()
 
 function cleanPath(p: string): string {
@@ -31,21 +65,142 @@ export async function resolveOrchByWorktree(worktreeSelector: string): Promise<C
   )
 }
 
-export function registerSession(orchId: number, aliasSessionId?: string): void {
+export function registerSession(
+  orchId: number,
+  aliasSessionId?: string,
+  meta?: Partial<CoreSessionMeta>
+): void {
   sessionToOrchId.set(String(orchId), orchId)
-  if (aliasSessionId && aliasSessionId.trim().length > 0) {
+  if (aliasSessionId && isValidSessionId(aliasSessionId)) {
     sessionToOrchId.set(aliasSessionId, orchId)
+    if (parseNumericOrchId(aliasSessionId) === null) {
+      orchToAliasSessionId.set(orchId, aliasSessionId)
+    }
+  }
+  if (meta) {
+    const prev = sessionMetaByOrch.get(orchId)
+    sessionMetaByOrch.set(orchId, {
+      workspaceId: meta.workspaceId ?? prev?.workspaceId ?? '',
+      agent: meta.agent ?? prev?.agent ?? 'antigravity'
+    })
   }
 }
 
-export function resolveOrchId(sessionId: string): number | null {
+/** Persist forward and reverse sessionId aliases to core KV settings. */
+export async function persistSessionAlias(sessionId: string, orchId: number): Promise<void> {
+  if (!isValidSessionId(sessionId)) {
+    throw new Error('Invalid sessionId.')
+  }
+  await coreCall('setting.set', { key: aliasSettingKey(sessionId), value: orchId })
+  await coreCall('setting.set', { key: orchAliasSettingKey(orchId), value: sessionId })
+}
+
+export function getCachedAliasSessionId(orchId: number): string | undefined {
+  return orchToAliasSessionId.get(orchId)
+}
+
+export function hasSessionMeta(orchId: number): boolean {
+  return sessionMetaByOrch.has(orchId)
+}
+
+export function getSessionMeta(orchId: number): CoreSessionMeta | undefined {
+  return sessionMetaByOrch.get(orchId)
+}
+
+function parseNumericOrchId(sessionId: string): number | null {
+  if (!/^\d+$/.test(sessionId)) return null
+  const parsed = Number(sessionId)
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
+}
+
+async function readAliasOrchId(sessionId: string): Promise<number | null> {
+  try {
+    const res = await coreCall<{ value?: unknown }>('setting.get', {
+      key: aliasSettingKey(sessionId)
+    })
+    const value = res?.value
+    return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 ? value : null
+  } catch {
+    return null
+  }
+}
+
+export async function readPersistedOrchAlias(orchId: number): Promise<string | null> {
+  try {
+    const res = await coreCall<{ value?: unknown }>('setting.get', {
+      key: orchAliasSettingKey(orchId)
+    })
+    const value = res?.value
+    if (
+      typeof value === 'string' &&
+      isValidSessionId(value) &&
+      parseNumericOrchId(value) === null
+    ) {
+      orchToAliasSessionId.set(orchId, value)
+      sessionToOrchId.set(value, orchId)
+      return value
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+export async function resolveAliasSessionId(orchId: number): Promise<string> {
+  return (
+    orchToAliasSessionId.get(orchId) ?? (await readPersistedOrchAlias(orchId)) ?? String(orchId)
+  )
+}
+
+export async function listChatOrches(): Promise<CoreOrch[]> {
+  if (!isTauriRuntime()) return []
+  try {
+    const projects = await coreCall<CoreProject[]>('project.list', {})
+    if (!Array.isArray(projects) || projects.length === 0) return []
+    const lists = await Promise.all(
+      projects
+        .filter((p) => typeof p?.id === 'number' && Number.isSafeInteger(p.id) && p.id > 0)
+        .map((p) => coreCall<CoreOrch[]>('orch.list', { project_id: p.id }).catch(() => []))
+    )
+    return lists
+      .flat()
+      .filter((orch): orch is CoreOrch => Boolean(orch && orch.open_in === 'chat'))
+  } catch {
+    return []
+  }
+}
+
+async function findChatOrchById(orchId: number): Promise<CoreOrch | null> {
+  const orches = await listChatOrches()
+  return orches.find((orch) => orch.id === orchId) ?? null
+}
+
+export function buildOrchMeta(orch: CoreOrch): Partial<CoreSessionMeta> | undefined {
+  const orcaAgent = orch.agent ? (toOrcaAgentId(orch.agent) ?? orch.agent) : undefined
+  const workspaceId =
+    typeof orch.project_id === 'number' &&
+    typeof orch.worktree_path === 'string' &&
+    orch.worktree_path.length > 0
+      ? `${orch.project_id}::${orch.worktree_path}`
+      : undefined
+  if (!workspaceId && !orcaAgent) return undefined
+  return {
+    ...(workspaceId ? { workspaceId } : {}),
+    ...(orcaAgent ? { agent: orcaAgent } : {})
+  }
+}
+
+/** Resolve a sessionId via memory cache, numeric orchId, or persisted alias, verifying chat ownership. */
+export async function resolveOrchId(sessionId: string): Promise<number | null> {
+  if (!isValidSessionId(sessionId)) return null
   const mapped = sessionToOrchId.get(sessionId)
   if (mapped !== undefined) return mapped
-  if (/^\d+$/.test(sessionId)) {
-    const parsed = Number(sessionId)
-    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
-  }
-  return null
+  const candidate = parseNumericOrchId(sessionId) ?? (await readAliasOrchId(sessionId))
+  if (candidate === null) return null
+  const orch = await findChatOrchById(candidate)
+  if (!orch) return null
+  registerSession(orch.id, sessionId, buildOrchMeta(orch))
+  return orch.id
 }
 
 function getOrCreateRevisionMap(orchId: number): Map<string, number> {
@@ -82,8 +237,41 @@ export function getOrchSequence(orchId: number): number {
   return maxSeqByOrch.get(orchId) ?? 0
 }
 
+export function recordPermissionItem(
+  orchId: number,
+  item: Extract<CoreSessionItem, { kind: 'permission' }>
+): void {
+  let map = permissionsByOrch.get(orchId)
+  if (!map) {
+    map = new Map()
+    permissionsByOrch.set(orchId, map)
+  }
+  map.set(item.item_id, {
+    requestId: item.request_id,
+    options: item.options,
+    status: item.status,
+    chosen: item.chosen ?? null
+  })
+}
+
+export function getPermissionItem(orchId: number, itemId: string): CorePermissionMeta | null {
+  return permissionsByOrch.get(orchId)?.get(itemId) ?? null
+}
+
+export function markPermissionResolved(orchId: number, itemId: string, optionId: string): void {
+  const existing = permissionsByOrch.get(orchId)?.get(itemId)
+  if (existing) {
+    const kind = existing.options.find((opt) => opt.id === optionId)?.kind
+    existing.status = kind === 'reject_once' || kind === 'reject_always' ? 'denied' : 'allowed'
+    existing.chosen = optionId
+  }
+}
+
 export function resetAgentSessionRegistryForTests(): void {
   sessionToOrchId.clear()
+  orchToAliasSessionId.clear()
+  sessionMetaByOrch.clear()
   revisionsByOrch.clear()
+  permissionsByOrch.clear()
   maxSeqByOrch.clear()
 }

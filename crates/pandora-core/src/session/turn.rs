@@ -7,7 +7,7 @@ use tokio::sync::broadcast;
 
 use super::adapter::AdapterEvent;
 pub(crate) use super::item::{emit_item, emit_state, persist_item};
-use super::item::{ItemKind, PermissionStatus, SessionItem, SessionState};
+use super::item::{ItemKind, PermissionOption, PermissionStatus, SessionItem, SessionState};
 use crate::store::Store;
 use crate::CoreError;
 
@@ -247,12 +247,14 @@ impl TurnBuffer {
             .position(|(_, id)| id == request_id)
         {
             let (idx, _) = self.pending_perms.remove(pos);
-            if let ItemKind::Permission { status, chosen, .. } = &mut self.items[idx].kind {
-                *status = if option_id.is_some() {
-                    PermissionStatus::Allowed
-                } else {
-                    PermissionStatus::Cancelled
-                };
+            if let ItemKind::Permission {
+                options,
+                status,
+                chosen,
+                ..
+            } = &mut self.items[idx].kind
+            {
+                *status = permission_status_for(options, option_id);
                 *chosen = option_id.map(str::to_owned);
             }
             let item = self.items[idx].clone();
@@ -289,5 +291,20 @@ impl TurnBuffer {
         let idx = self.items.len();
         self.items.push(SessionItem { item_id, seq, kind });
         idx
+    }
+}
+
+fn permission_status_for(
+    options: &[PermissionOption],
+    option_id: Option<&str>,
+) -> PermissionStatus {
+    let Some(id) = option_id else {
+        return PermissionStatus::Cancelled;
+    };
+    let kind = options.iter().find(|o| o.id == id).map(|o| o.kind.as_str());
+    if matches!(kind, Some("reject_once" | "reject_always")) {
+        PermissionStatus::Denied
+    } else {
+        PermissionStatus::Allowed
     }
 }

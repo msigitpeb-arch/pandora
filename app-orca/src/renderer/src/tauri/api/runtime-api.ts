@@ -18,8 +18,10 @@ import {
 import { AGENT_KIND_VALUES } from '../../../../shared/telemetry/schemas/telemetry-property-schemas'
 import { noopUnsubscribe } from '../../web/preload-api/web-storage'
 import { TAURI_AGENT_SESSION_CAPABILITIES } from '../agent-session/capabilities'
-import { dispatchAgentSessionCall } from '../agent-session/dispatch'
-import { subscribeAgentSession } from '../agent-session/subscribe'
+import {
+  dispatchAgentSessionCall,
+  dispatchAgentSessionSubscribe
+} from '../agent-session/dispatch'
 import {
   clearPaneWindowTabState,
   registerPendingWindowTabStart
@@ -251,8 +253,9 @@ export function createTauriRuntimeApi(
           })
         })
       }
-      if (args.method === 'agentSession.subscribe') {
-        return subscribeAgentSession(args.params, callback)
+      const agentSub = await dispatchAgentSessionSubscribe(args.method, args.params, callback)
+      if (agentSub) {
+        return agentSub
       }
       return { unsubscribe: noopUnsubscribe, sendBinary: () => {} }
     },

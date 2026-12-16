@@ -8,6 +8,7 @@ import {
 import type { TuiAgent } from '../../../../../../shared/agent-launch/catalog/tui-agent'
 import type { WorkspaceLaunchKind } from '../../../../../../shared/agent-launch/contracts/workspace-launch-kind'
 import type { NativeChatLaunchPromptDelivery } from '@/lib/agent-session/launch/prompt/native-chat-launch-prompt-delivery'
+import { isTauriRuntime } from '@/tauri/core/core-client'
 
 export type AgentLaunchRoute = 'structured-native-chat' | 'terminal-tui'
 
@@ -56,7 +57,8 @@ export function structuredAgentLaunchSupport(input: Omit<AgentLaunchRoutingInput
     projectExecutionKind: input.projectExecutionKind,
     projectRuntime: input.projectRuntime,
     startsOutsideWorkspaceRoot: input.startsOutsideWorkspaceRoot,
-    ...(input.hostStructuredAgents ? { hostStructuredAgents: input.hostStructuredAgents } : {})
+    ...(input.hostStructuredAgents ? { hostStructuredAgents: input.hostStructuredAgents } : {}),
+    ...(isTauriRuntime() ? { requireHostRegistration: true } : {})
   })
 }
 
