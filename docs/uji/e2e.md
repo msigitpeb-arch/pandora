@@ -34,6 +34,8 @@ $env:CARGO_TARGET_DIR = "$env:TEMP\pandora-target-live"
 pnpm -C app dev
 ```
 
+Kalau port `9222` tidak pernah terbuka, cek `netsh int ipv4 show excludedportrange protocol=tcp`: setelah reboot Windows (Hyper-V/WinNAT) bisa mencadangkan rentang yang memuatnya. Pakai port lain, mis. `--remote-debugging-port=9333`, dan set `$env:PANDORA_CDP_URL = "http://127.0.0.1:9333"` untuk skrip uji live.
+
 `PANDORA_HOME` kini juga memisahkan endpoint IPC core (named pipe di Windows / socket di Unix) dengan akhiran hash dari path tersebut, sehingga core yang di-spawn app dev maupun `pandora-cli` dengan `PANDORA_HOME` yang sama terisolasi dan tidak menyentuh instance Pandora yang sedang dipakai user.
 
 2. Di terminal terpisah, jalankan skrip uji live (`app-orca/config/scripts/tauri-live-flow.mjs`):

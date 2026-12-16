@@ -6,7 +6,7 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** tidak ada. **3.7 `done`**: blank terminal, settings agent/model/Full access, avatar GitHub, chat agy/opencode lewat ACP, Claude chat opt-in dengan dialog risiko. Tindak lanjut ada di "Verifikasi akhir" tiket 3.7.
+- **Tiket aktif:** tidak ada. **3.7 `done`**: blank terminal, settings agent/model/Full access, avatar GitHub, chat agy/opencode lewat ACP, Claude chat opt-in dengan dialog risiko. **Tiket berikutnya: 4.5 review keamanan** (lalu 4.6, 4.7). Sebelum itu cek hasil run GitHub Actions `Release Bundles` (macOS) dan `CI` untuk push 16 Des. TODO di luar tiket ada di bagian "TODO di luar tiket" di bawah.
 - **Branch:** `fase/3-orca-ui` (dibuat dari `fase/2-ui`, karena core Rust yang dibutuhkan ada di sana). Belum di-merge.
 - **Langkah berikutnya:** user mengecek installer yang dibangun ulang 16 Des setelah 3.7 (`dist/windows`, `dist/linux`, tidak di-commit; cara build di `docs/build.md`). Repo publik `github.com/msigitpeb-arch/pandora` (remote `origin`, semua branch dan tag `v1.0.0-beta.1` sudah di-push 16 Des); `.dmg` macOS diunduh dari artifact run `Release Bundles` untuk tag itu. Baca `KNOWLEDGE.md` dulu.
 - **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
@@ -78,6 +78,22 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 4.6 | Paket dan onboarding | todo | | |
 | 4.7 | Rilis v1 | todo | | |
 
+## TODO di luar tiket
+
+Temuan yang belum masuk tiket mana pun. Pindahkan ke tiket saat dikerjakan, hapus dari sini saat selesai.
+
+- [ ] Tombol "+" per project di sidebar ("Create new worktree for <project>") tidak membuka dialog; tombol "New workspace" jalan. (3.7)
+- [ ] Override command agent di Settings > Agents tersimpan tapi belum dipakai saat launch. (3.7 T2)
+- [ ] Settings > Agents "Available to install" menampilkan `orca.cmd claude-teams` (merek Orca, AGENTS.md §2). (3.7)
+- [ ] Uji live ganti model di tengah chat. (3.7 T4)
+- [ ] Uji Gemini dan Codex dengan CLI asli (aturan status dari dokumentasi). (4.2)
+- [ ] OpenCode menahan folder worktree (`opencode serve --service`, os error 32 saat hapus worktree). (4.1)
+- [ ] Uji GUI Linux (deb/AppImage) dan installer macOS dari artifact `Release Bundles`. (beta 1)
+- [ ] Cek hasil GitHub Actions `CI` dan `Release Bundles` untuk push 16 Des (run pertama di GitHub).
+- [ ] Skrip `perf-soak.mjs` masih memakai port CDP 9222 tetap (tanpa env); `tauri-live-flow.mjs` sudah bisa `PANDORA_CDP_URL`.
+- [ ] Kandidat split (target 300 baris): `pty-api.test.ts`, `worktrees-api.test.ts`, `crates/pandora-core/src/session/manager.rs` (356), `session/turn.rs` (307). `fs-stub-api.ts` tidak dipakai.
+- [ ] Temuan cek visual 2.12–2.15 yang masih relevan di UI Orca perlu dicek ulang (lihat "Catatan fase sebelumnya").
+
 ## Keputusan selama pengerjaan
 
 Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tanggal, tiket, keputusan, alasan.
@@ -95,6 +111,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-16, Claude Code: KNOWLEDGE.md, PROGRESS (TODO di luar tiket), docs/uji/e2e.md (port CDP), vault, dan memory diperbarui ke posisi setelah 3.7 dan push GitHub.
 - 2026-12-16, Claude Code: installer Windows/Linux dibangun ulang dengan 3.7. Repo dipush ke GitHub (publik, semua branch + tag `v1.0.0-beta.1` untuk build macOS). History dipindai: tidak ada secret (hanya nilai palsu di test).
 - 2026-12-16, Claude Code (e2g) + agy, 3.7 selesai: T4 chat agy/opencode (`cd037053`, `cba7206b`, 2 revisi: alias sesi, Stop, status izin), T5 opt-in chat Claude dengan dialog risiko (`7458457a`). Uji live dengan core terpisah termasuk chat Claude, verify OK. Debug port WebView2 pindah ke 9333 (9222 dicadangkan Windows).
 - 2026-12-16, Claude Code (e2g, mode tidur) + agy, 3.7: T1 pane tunggal Blank (`3bc8c990`), T2 settings agent + model + Full access per agent (`6d686857`), T3 avatar GitHub lewat core (`0c8748b8`). Semua diuji live dengan core terpisah, verify OK. T4/T5 belum.
