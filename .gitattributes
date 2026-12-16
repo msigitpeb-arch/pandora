@@ -4,3 +4,5 @@
 *.png binary
 *.ico binary
 *.icns binary
+design/** linguist-documentation
+docs/** linguist-documentation
