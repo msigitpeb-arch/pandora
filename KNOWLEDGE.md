@@ -69,6 +69,8 @@ Semua dari root repo `D:\WorkStation\Personal Project\Orca x Herdr`.
 1. Jalankan app dengan `PANDORA_HOME` terisolasi, `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`, `CARGO_TARGET_DIR` terpisah, lalu `pnpm -C app dev` (atau alias lama `pnpm -C app tauri:orca`, Vite di port 5174).
 2. `PANDORA_LIVE_REPO=<repo uji> PANDORA_LIVE_AGENT=claude pnpm -C app e2e` (menjalankan `check:tauri-live` di `app-orca/`, langkah a–i: boot, add project, create worktree, menu klik kanan, settings, terminal, agent, files/changes, delete worktree).
 3. Probe manual: Playwright `connectOverCDP('http://127.0.0.1:9222')`, panggil core dari halaman dengan `window.__TAURI_INTERNALS__.invoke('core_call', {method, params})`.
+   Kalau port debug tidak pernah terbuka padahal argumen WebView2 benar, cek `netsh int ipv4 show excludedportrange protocol=tcp`: Windows (Hyper-V/WinNAT) bisa mencadangkan rentang yang memuat 9222 setelah reboot. Pakai port lain (mis. 9333) di argumen dan di skrip.
+   Saat uji, pilih project uji secara eksplisit: dialog workspace baru memakai project aktif, yang bisa saja repo asli user.
 4. Reset sebelum ulang: hentikan app, hapus folder `PANDORA_HOME`, `git worktree prune` dan hapus branch `live-wt-1` di repo uji.
 
 Hasil terakhir (3.5): live 8/9; vitest 88; typecheck, build, boot check, verify lulus; core 137 test.

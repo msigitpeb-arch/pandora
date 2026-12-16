@@ -6,7 +6,7 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** **3.7 `doing`**: T1–T3 selesai (blank terminal, settings agent/model/Full access, avatar GitHub). Berikutnya T4 chat agy/opencode, lalu T5 Claude opt-in. Lihat "Titik jeda" di tiket.
+- **Tiket aktif:** tidak ada. **3.7 `done`**: blank terminal, settings agent/model/Full access, avatar GitHub, chat agy/opencode lewat ACP, Claude chat opt-in dengan dialog risiko. Tindak lanjut ada di "Verifikasi akhir" tiket 3.7.
 - **Branch:** `fase/3-orca-ui` (dibuat dari `fase/2-ui`, karena core Rust yang dibutuhkan ada di sana). Belum di-merge.
 - **Langkah berikutnya:** user mengecek installer (`dist/windows`, `dist/linux`, tidak di-commit; cara build di `docs/build.md`). macOS menunggu user membuat repo GitHub dan push, lalu menjalankan workflow `Release Bundles`. Baca `KNOWLEDGE.md` dulu.
 - **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
@@ -69,7 +69,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 3.4 | git dan fs (panel kanan, diff, editor) | done | a8bd3b14 | |
 | 3.5 | Default aman dan fitur belum tersedia | done | c8c13e83 | |
 | 3.6 | Pensiunkan UI Svelte, e2e UI baru | done | 0861ec67 | 2026-12-15 |
-| 3.7 | Celah UI Orca di Tauri setelah beta 1 | doing | | blank terminal, settings agent, avatar, chat |
+| 3.7 | Celah UI Orca di Tauri setelah beta 1 | done | 7458457a | blank terminal, settings agent, avatar, chat |
 | 4.1 | Alur end to end | done | fb2f7f57 | 2026-12-15 |
 | 4.2 | Agent gelombang 2 | done | a1a71e64 | Gemini/Codex dari docs, belum diuji |
 | 4.3 | Resume dan pemulihan | done | e1eb878d | live 11/11 termasuk kill core |
@@ -95,6 +95,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-16, Claude Code (e2g) + agy, 3.7 selesai: T4 chat agy/opencode (`cd037053`, `cba7206b`, 2 revisi: alias sesi, Stop, status izin), T5 opt-in chat Claude dengan dialog risiko (`7458457a`). Uji live dengan core terpisah termasuk chat Claude, verify OK. Debug port WebView2 pindah ke 9333 (9222 dicadangkan Windows).
 - 2026-12-16, Claude Code (e2g, mode tidur) + agy, 3.7: T1 pane tunggal Blank (`3bc8c990`), T2 settings agent + model + Full access per agent (`6d686857`), T3 avatar GitHub lewat core (`0c8748b8`). Semua diuji live dengan core terpisah, verify OK. T4/T5 belum.
 - 2026-12-15, Claude Code (e2g) + agy, 3.7 jeda: T1 sebagian (`c295eb60`, blank terminal + core terpisah per home). T1 rev2 (pane ganda) menunggu kuota agy.
 - 2026-12-15, Claude Code (e2g) + agy, installer 1.0.0-beta.1: split terminal jalan (`d5d3b0f1`), tab dan split pulih setelah reload (`3122c0ce`), installer Windows NSIS + Linux deb/AppImage dibuild dan diuji, workflow macOS dibuat (`612cb07d`). Folder data pindah ke `app.pandora.desktop`.
