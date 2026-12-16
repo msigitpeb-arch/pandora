@@ -4,11 +4,12 @@ Pengetahuan kerja Fase 3 Pandora: cara UI Orca (React, MIT) dijalankan di webvie
 
 Salinan di repo dari note vault `D:\Obsidian Vault\02 - Projects\Orca x herdr\Fase 3 - UI Orca di Tauri.md`. Perbarui keduanya saat tiket selesai.
 
-## Posisi (15 Des 2026)
+## Posisi (16 Des 2026)
 
-- Branch `fase/3-orca-ui` (dari `fase/2-ui`), belum di-merge, belum di-push.
-- Selesai: 3.1 boot dan merek, 3.2 namespace inti, 3.3 terminal dan agent, 3.4 git dan fs, 3.5 default aman, 3.6 UI Svelte dihapus (`app/` tinggal shell Tauri, `pnpm -C app dev` / `pnpm -C app e2e`).
-- Fase 4: 4.1 alur end to end selesai (`fb2f7f57`), 4.2 agent gelombang 2 selesai (`a1a71e64`), 4.3 resume dan pemulihan selesai (`e1eb878d`), 4.4 performa selesai (`1dd0d4f4`, soak 1 jam tanpa kebocoran, `docs/uji/performa.md`). Installer 1.0.0-beta.1 dibuat (`612cb07d`, `docs/build.md`): Windows NSIS dan Linux deb/AppImage sudah dibuild dan diuji, macOS lewat `.github/workflows/release.yml` setelah user push. Sisa tiket: 4.5 review keamanan, 4.6 paket dan onboarding, 4.7 rilis v1.
+- Branch `fase/3-orca-ui` (dari `fase/2-ui`), belum di-merge ke `main`. Repo publik `github.com/msigitpeb-arch/pandora` (remote `origin`): semua branch dan tag `v1.0.0-beta.1` di-push 16 Des.
+- Selesai: Fase 3 (3.1–3.7) dan 4.1–4.4. 3.7 menutup celah setelah beta 1: Blank terminal satu pane, Settings > Agents tersimpan + model + Full access per agent, avatar GitHub, chat agy/opencode lewat ACP, opt-in chat Claude dengan dialog risiko.
+- Installer 1.0.0-beta.1 dibangun ulang 16 Des dengan 3.7: `dist/windows` (NSIS) dan `dist/linux` (deb, AppImage), tidak di-commit. macOS (`.dmg`) dari artifact run `Release Bundles` untuk tag `v1.0.0-beta.1`.
+- Tiket berikutnya: 4.5 review keamanan, 4.6 paket dan onboarding, 4.7 rilis v1. TODO di luar tiket ada di `docs/plan/PROGRESS.md` bagian "TODO di luar tiket".
 
 ## Arsitektur
 
@@ -28,6 +29,8 @@ Method yang belum punya adapter jatuh ke `web/preload-api/web-fallback-api.ts` d
 - **Terminal dan agent (3.3):** pane PTY core; `agent.start` tanpa flag bypass; status `status_changed` dipetakan ke `agentStatus` (working → working, blocked → blocked, idle → done). Hapus worktree mematikan pane dulu lalu `orch.remove`; core hanya membersihkan folder di bawah `data_dir/worktrees`.
 - **File (3.4):** `fs.read_dir/read_file/write_file` (dengan `expectedMtimeMs` → Conflict), `stat`, `exists`, `create_file/dir`, `rename`, `delete`, `list_files`, `search` (git grep), `watch/unwatch` (crate `notify` 8, debounce) → event `fs_changed`.
 - **Git (3.4):** `git.status` (porcelain v2), `diff`, `stage/unstage/discard/commit`, `check_ignored`, `upstream_status`, `branch_compare`, `history`, `fetch/pull/push` → event `git_changed`.
+- **Agent dan settings (3.7):** `agent.list` (installed, models, `chat {protocol, models, ack_required, ack}`), `setting.get/set` untuk `agent.bypass.<id>`, `agent.args.<id>`, `agent.env.<id>`, `agent.structured_ack.claude`. `project.avatar` mengembalikan data URL avatar pemilik repo GitHub.
+- **Chat (3.7):** `orch.set_chat {id, agent, model?, effort?}` mengubah worktree yang sudah ada ke mode chat (Claude ditolak tanpa ack; ditolak bila pane terminal atau sesi chat masih hidup). `session.send/history/cancel/permission/set_model`, event `session_item` (item utuh per `item_id`) dan `session_state` (idle/starting/working/blocked/exited).
 - **Penjaga root:** `fs_ops/guard.rs`. Path hanya boleh di project terdaftar dan worktree orchestrator, dikanonikalisasi; ditolak bila symlink/`..` keluar root, menyentuh `.git`, atau relatif.
 
 ### Pola penting
@@ -35,6 +38,9 @@ Method yang belum punya adapter jatuh ke `web/preload-api/web-fallback-api.ts` d
 - **Editor dibuka lokal:** di Tauri `layout.apply` untuk perintah editor ditolak, supaya renderer membuka tab sendiri (`layout-apply-send.ts`, `preview-tab-promotion.ts`).
 - **Refresh Changes dari luar UI:** `git_changed` dan `fs_changed` yang menyentuh `.git/HEAD`, `.git/index`, `refs/*`, `packed-refs` (debounce 200 ms) serta perubahan file kerja di worktree (debounce 300 ms; `.git/objects` dan `.git/logs` diabaikan) diteruskan ke `onGitStatusMetadataChanged` (`git-change-signal.ts`). Commit dan file baru dari terminal/agent tampil di panel dalam ±0,3 detik.
 - **Pemulihan core (4.3):** shell Tauri menyalakan ulang core setelah putus (backoff 250 ms sampai 5 s). Renderer melanjutkan pane agent lewat `agent.start` `resume:"last"` (flag resmi, mis. `claude --continue`) di tab yang sama, membuka ulang shell di cwd yang sama, atau menampilkan overlay Restart (reason `core-restart`). Renderer tidak pernah mengirim `bypass`; core memakai setelan `agent.bypass.<id>`.
+- **Adapter chat (3.7, `tauri/agent-session/`):** menerjemahkan `agentSession.*` Orca ke `session.*` core. `getStatus` mengumumkan `agent-session.structured.v1`, `...registered-agents.v1`, dan capability stop (`agent-session.conversation-stop.v1` dkk.; tanpa itu tombol Stop tidak muncul). Orca memakai sessionId UUID dari envelope; alias `agent_session.alias.<sessionId>` dan `agent_session.orch_alias.<orchId>` disimpan di setting core sehingga chat bisa dibuka lagi setelah reload/restart. `close` tidak pernah memanggil `orch.remove`. Izin hanya dijawab dari klik user. Di Tauri Claude/Codex tidak otomatis punya Chat: picker memakai roster `agentSession.agents`, Claude masuk roster hanya bila `agent.structured_ack.claude` true (switch "Chat mode" + dialog risiko di Settings > Agents).
+- **Izin per CLI:** agy tidak meminta izin untuk menulis file di workspace tapi meminta untuk perintah shell; Claude tidak meminta izin untuk perintah baca (`git status`) tapi meminta untuk menulis file. Pandora tidak menjawab izin otomatis dan tidak mengirim flag bypass kecuali Full access dinyalakan user.
+- **Endpoint core per `PANDORA_HOME`:** nama pipe/socket diberi hash FNV-1a dari `PANDORA_HOME` (`crates/pandora-proto/src/endpoint.rs`). Sebelumnya app dev dengan home lain menyambung ke core Pandora terpasang milik user.
 - **OpenCode menahan folder worktree:** `opencode serve --service` hidup terus setelah TUI ditutup dan menjalankan server MCP ber-cwd di worktree, sehingga worktree itu tidak bisa dihapus (os error 32).
 - **Deteksi shim agent (4.2):** `agent.list` menurunkan `verified` dan mengisi `unverified_reason` bila output `--version` tidak cocok `version_pattern`. Di PC uji, `gemini` adalah shim Antigravity, bukan Gemini CLI. Aturan status Gemini/Codex dari dokumentasi, OpenCode idle dari layar asli.
 - **Watcher core:** `orch.remove` melepas watcher worktree; `watch` mengganti entri yang task-nya sudah mati; `unwatch` tetap bisa melepas folder yang sudah terhapus (4.1). Sebelumnya worktree yang dibuat ulang di path sama tidak pernah mengirim `fs_changed`.
@@ -66,14 +72,14 @@ Semua dari root repo `D:\WorkStation\Personal Project\Orca x Herdr`.
 | Core | `cargo test -p pandora-core` |
 
 **Uji live di app sungguhan:**
-1. Jalankan app dengan `PANDORA_HOME` terisolasi, `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222`, `CARGO_TARGET_DIR` terpisah, lalu `pnpm -C app dev` (atau alias lama `pnpm -C app tauri:orca`, Vite di port 5174).
-2. `PANDORA_LIVE_REPO=<repo uji> PANDORA_LIVE_AGENT=claude pnpm -C app e2e` (menjalankan `check:tauri-live` di `app-orca/`, langkah a–i: boot, add project, create worktree, menu klik kanan, settings, terminal, agent, files/changes, delete worktree).
-3. Probe manual: Playwright `connectOverCDP('http://127.0.0.1:9222')`, panggil core dari halaman dengan `window.__TAURI_INTERNALS__.invoke('core_call', {method, params})`.
+1. Jalankan app dengan `PANDORA_HOME` terisolasi, `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333`, `CARGO_TARGET_DIR` terpisah, lalu `pnpm -C app dev` (atau alias lama `pnpm -C app tauri:orca`, Vite di port 5174).
+2. `PANDORA_CDP_URL=http://127.0.0.1:9333 PANDORA_LIVE_REPO=<repo uji> PANDORA_LIVE_AGENT=claude pnpm -C app e2e` (menjalankan `check:tauri-live` di `app-orca/`, langkah a–i: boot, add project, create worktree, menu klik kanan, settings, terminal, agent, files/changes, delete worktree).
+3. Probe manual: Playwright `connectOverCDP('http://127.0.0.1:9333')`, panggil core dari halaman dengan `window.__TAURI_INTERNALS__.invoke('core_call', {method, params})`.
    Kalau port debug tidak pernah terbuka padahal argumen WebView2 benar, cek `netsh int ipv4 show excludedportrange protocol=tcp`: Windows (Hyper-V/WinNAT) bisa mencadangkan rentang yang memuat 9222 setelah reboot. Pakai port lain (mis. 9333) di argumen dan di skrip.
    Saat uji, pilih project uji secara eksplisit: dialog workspace baru memakai project aktif, yang bisa saja repo asli user.
 4. Reset sebelum ulang: hentikan app, hapus folder `PANDORA_HOME`, `git worktree prune` dan hapus branch `live-wt-1` di repo uji.
 
-Hasil terakhir (3.5): live 8/9; vitest 88; typecheck, build, boot check, verify lulus; core 137 test.
+Hasil terakhir (3.7, 16 Des): vitest tauri 152; typecheck, verify lulus; core 168 unit test + integrasi. Uji live 3.7: chat agy/opencode/Claude (kirim, streaming, reload, Allow/Deny, Stop, model), dialog opt-in Claude, Full access, avatar, Blank terminal.
 
 ## Jebakan yang sudah ditemui
 
@@ -90,11 +96,19 @@ Hasil terakhir (3.5): live 8/9; vitest 88; typecheck, build, boot check, verify 
 - **Folder data:** default `data_local_dir/app.pandora.desktop` sejak beta 1. Dulu `%LOCALAPPDATA%\Pandora`, yang sama dengan folder pasang NSIS. Data dev lama tidak dipindah.
 - **Sidecar:** hanya lewat `pnpm -C app bundle` (`tauri.release.conf.json`). `externalBin` di `tauri.conf.json` utama memecah dev, test, dan CI. Host triple PC ini `x86_64-pc-windows-gnullvm`.
 - **Build Linux Docker** jangan dijalankan bersamaan dengan build Windows (tar menyalin repo yang sedang berubah).
-- **agy (e2g):** `AGY_MODELS` dipisah spasi, bukan koma. Kuota 429 berarti tunggu atau pakai model cadangan.
+- **`process` tidak ada di webview Tauri.** Kode `tauri/` renderer pakai `tauri/host-platform.ts`. Vitest (Node) tidak menangkapnya, jadi uji live wajib.
+- **StrictMode memasang komponen dua kali**: aksi yang memanggil core di mount (mis. `attachPane`) harus digabung bila sedang berjalan, kalau tidak muncul dua PTY.
+- **Uji live menyentuh repo asli:** project user (mis. Scraping-webapp) bisa ikut terdaftar di core dev bila user memakai app dev. Skrip harus memeriksa project yang terpilih di dialog sebelum membuat workspace; worktree dan branch salah buat dihapus lewat `orch.remove` + `git branch -d`.
+- **agy (e2g):** `AGY_MODELS` dipisah spasi, bukan koma. Kuota 429 berarti tunggu atau pakai model cadangan. Run yang terhenti di tengah bisa meninggalkan perubahan parsial: spec revisi berikutnya harus menyuruh melanjutkan, bukan mulai ulang. Proses `agy -p` dan `vitest` bisa tertinggal setelah run selesai; cek dan hentikan.
 
 ## Tindak lanjut terbuka
 
-- `pty-api.ts` 304 baris, `pty-api.test.ts` 391, `worktrees-api.test.ts` 381: kandidat split.
-- `fs-stub-api.ts` tidak dipakai.
-- File vendor di atas 400 baris setelah 3.5 (AppRail, SidebarBotsSection, MobilePage, TabBarCreateEntry, SettingsSidebar): dikecualikan, dicatat saja.
-- Peringatan konsol yang tersisa: `layout stream` tidak tersedia di Tauri, `agent-cli-update` (runtime tidak tersedia). Bukan error.
+Daftar lengkap ada di `docs/plan/PROGRESS.md` bagian "TODO di luar tiket". Ringkasnya:
+
+- Tombol "+" per project di sidebar tidak membuka dialog buat worktree.
+- Override command agent tersimpan tapi belum dipakai saat launch.
+- Settings > Agents "Available to install" masih menampilkan `orca.cmd claude-teams` (merek Orca).
+- Belum diuji live: ganti model di tengah chat, Gemini/Codex, GUI Linux/AppImage, installer macOS.
+- OpenCode menahan folder worktree (os error 32).
+- Kandidat split: `pty-api.test.ts`, `worktrees-api.test.ts`, `manager.rs` (356), `turn.rs` (307). `fs-stub-api.ts` tidak dipakai. File vendor di atas 400 baris dikecualikan, dicatat saja.
+- Peringatan konsol yang tersisa: `layout stream`, `agent-cli-update` (runtime tidak tersedia). Bukan error.
