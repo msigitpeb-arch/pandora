@@ -1,0 +1,41 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Pandora version
+      placeholder: 1.0.0-beta.1
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [Windows, macOS (Apple Silicon), macOS (Intel), Linux (.deb), Linux (AppImage)]
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent and CLI version
+      placeholder: claude 2.x, agy 1.x, opencode 0.x
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Remove tokens, keys and private paths before pasting.
+      render: text
