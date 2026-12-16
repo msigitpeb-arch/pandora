@@ -8,6 +8,7 @@ vi.mock('../core/core-client', () => ({
 import { getDefaultWorkspaceSession } from '../../../../shared/orca-profiles/constants'
 import { AcknowledgedWorkspaceSessionEntries } from '../../lib/workspace/persistence/workspace-session-acknowledged-entries'
 import { sendHostEntries } from '../../lib/workspace/persistence/workspace-session-host-entries-write'
+import { detectHostPlatform } from '../host-platform'
 import { createTauriAgentStatusApi } from './agent-status-api'
 import { consumePendingWindowTabStart, resetWindowTabStartRegistry } from './pty-window-tab-registry'
 import { createTauriRuntimeApi } from './runtime-api'
@@ -87,7 +88,7 @@ describe('tauri session, runtime, agentStatus, and worktree mapping', () => {
   it('runtime.subscribe refuses layout.subscribe with method_not_found and reports hostPlatform', async () => {
     const runtime = createTauriRuntimeApi()
     const status = await runtime.getStatus()
-    expect(status.hostPlatform).toBe('win32')
+    expect(status.hostPlatform).toBe(detectHostPlatform())
 
     const responses: unknown[] = []
     await runtime.subscribe({ method: 'layout.subscribe', params: {} }, (res) => {

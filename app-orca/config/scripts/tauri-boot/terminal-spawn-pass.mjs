@@ -66,11 +66,14 @@ async function installPtySpies(page) {
   })
 }
 
-async function triggerPowerShellSpawn(page) {
+// Why: the PowerShell entry only exists when the host is Windows; other hosts get a plain entry.
+async function triggerTerminalSpawn(page) {
   await page.locator('[data-contextual-tour-target="tab-create-menu"]').first().click()
   const psItem = page.locator('button[aria-label="New Terminal: PowerShell"]').first()
-  await psItem.waitFor({ state: 'visible', timeout: 5_000 })
-  await psItem.click()
+  const plainItem = page.locator('button[aria-label="New Terminal"]').first()
+  await psItem.or(plainItem).first().waitFor({ state: 'visible', timeout: 5_000 })
+  const usedPowerShell = await psItem.isVisible()
+  await (usedPowerShell ? psItem : plainItem).click()
   await page
     .waitForFunction(
       () =>
@@ -82,7 +85,7 @@ async function triggerPowerShellSpawn(page) {
       { timeout: BOOT_TIMEOUT_MS }
     )
     .catch(() => {})
-  return page.evaluate(() => ({
+  const info = await page.evaluate(() => ({
     spyCalls: window.__PTY_SPAWN_SPY__,
     attachCalls: window.__PTY_ATTACH_SPY__,
     runtimeCalls: window.__RUNTIME_CALLS__,
@@ -90,6 +93,7 @@ async function triggerPowerShellSpawn(page) {
     tabCount: document.querySelectorAll('[data-tab-strip-slot], [role="tab"]').length,
     xtermCount: document.querySelectorAll('.xterm-helper-textarea').length
   }))
+  return { ...info, usedPowerShell }
 }
 
 function logSpawnFailure(collectors, prefix, detail) {
@@ -111,7 +115,7 @@ export async function runTerminalSpawnPass(browser, url) {
       return false
     }
     await installPtySpies(page)
-    const info = await triggerPowerShellSpawn(page)
+    const info = await triggerTerminalSpawn(page)
     console.log(
       `tauri-boot-check[terminal-spawn] tabs=${info.tabCount} xterm=${info.xtermCount} spyCalls=${info.spyCalls.length} attachCalls=${info.attachCalls.length} runtimeCalls=${JSON.stringify(info.runtimeCalls.map((c) => c.method))} shell=${info.spyCalls[0]?.shellOverride ?? 'none'} cwd=${info.coreSpawnCalls[0]?.cwd ?? 'none'}`
     )
@@ -123,7 +127,7 @@ export async function runTerminalSpawnPass(browser, url) {
       info.tabCount > 0 &&
       info.xtermCount > 0 &&
       info.spyCalls.length > 0 &&
-      info.spyCalls[0]?.shellOverride === 'powershell.exe' &&
+      (!info.usedPowerShell || info.spyCalls[0]?.shellOverride === 'powershell.exe') &&
       info.coreSpawnCalls.length > 0 &&
       !hasForbiddenConsoleError(collectors.consoleErrors) &&
       collectors.pageErrors.length === 0 &&

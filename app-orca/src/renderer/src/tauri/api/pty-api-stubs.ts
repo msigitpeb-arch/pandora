@@ -53,7 +53,9 @@ export function createTauriPtyStubs(): Partial<PtyApi> {
     getPtyDataListenerCount: () => 0,
     publishTerminalViewAttributes: () => {},
     management: {
-      asyncIoHealth: async () => ({ state: 'unsupported' })
+      asyncIoHealth: async () => ({ state: 'unsupported' }),
+      // Why: Pandora has no PTY daemon to attribute macOS TCC grants to; 'unknown' keeps the banner hidden.
+      macTccAttribution: async () => ({ health: 'unknown', folderAccessMismatch: null })
     } as Partial<PtyApi['management']> as PtyApi['management']
   }
 }

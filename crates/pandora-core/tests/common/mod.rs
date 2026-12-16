@@ -23,7 +23,9 @@ impl TestEnv {
     pub fn new(label: &str) -> Self {
         let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
         let pid = std::process::id();
-        let home = std::env::temp_dir().join(format!("pandora-core-test-{label}-{pid}-{seq}"));
+        // macOS caps unix socket paths at 104 bytes and its temp dir is long: keep the dir name short.
+        let short: String = label.chars().take(8).collect();
+        let home = std::env::temp_dir().join(format!("pct-{short}-{pid}-{seq}"));
         let _ = std::fs::create_dir_all(&home);
         #[cfg(windows)]
         let endpoint = format!("pandora-test-{label}-{pid}-{seq}");
