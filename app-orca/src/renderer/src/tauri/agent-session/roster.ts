@@ -53,7 +53,7 @@ export async function handleAgentSessionAgents(): Promise<
     for (const entry of entries) {
       if (!isCoreAgentChatEligible(entry)) continue
       const orcaId = toOrcaAgentId(entry.id)
-      if (!orcaId || orcaId === 'claude' || orcaId === 'codex') continue
+      if (!orcaId || orcaId === 'codex') continue
       agents.push({ agent: orcaId, capabilities: MINIMAL_AGENT_CAPABILITIES })
     }
     return okAgentSessionRpc('tauri-agent-session-agents', { agents })

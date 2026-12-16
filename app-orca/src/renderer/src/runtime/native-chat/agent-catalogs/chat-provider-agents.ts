@@ -7,6 +7,7 @@ import {
   subscribeHostStructuredAgents,
   type HostStructuredAgentsStatuses
 } from '@/runtime/native-chat/agent-catalogs/host-structured-agents'
+import { isTauriRuntime } from '@/tauri/core/core-client'
 
 const BUILT_IN_CHAT_AGENTS: readonly TuiAgent[] = ['claude', 'codex']
 
@@ -18,7 +19,7 @@ export function chatProviderAgents(
   const registered = readHostStructuredAgents(executionHostId, statuses) ?? []
   return [
     ...new Set([
-      ...BUILT_IN_CHAT_AGENTS,
+      ...(isTauriRuntime() ? [] : BUILT_IN_CHAT_AGENTS),
       ...registered.map((row) => row.agent).filter((agent) => isTuiAgent(agent))
     ])
   ]

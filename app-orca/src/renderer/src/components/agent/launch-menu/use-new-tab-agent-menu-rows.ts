@@ -47,6 +47,7 @@ import { resolveAgentMenuSelection } from '@/lib/agent-session/launch/routing/ag
 import { useHostAgentMenuSettings } from '@/runtime/agent-launch-settings/use-host-agent-launch-preferences'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { AgentLaunchSurface } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
+import { isTauriRuntime } from '@/tauri/core/core-client'
 
 /** `detectionTarget` is the workspace's agent-inventory host, resolved by the caller. */
 export function useNewTabAgentMenuRows(
@@ -141,8 +142,7 @@ export function useAgentMenuObservation(
     readHostStructuredAgents(facts.executionHostId, hostStatuses)?.map(({ agent }) => agent)
   const chatAgents = [
     ...new Set([
-      'claude',
-      'codex',
+      ...(isTauriRuntime() ? [] : ['claude', 'codex']),
       ...(localCatalog ?? []),
       ...(hostCatalog ?? []),
       ...Object.keys(settings?.nativeChatProviders ?? {})

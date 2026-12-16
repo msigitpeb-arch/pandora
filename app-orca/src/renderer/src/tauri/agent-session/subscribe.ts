@@ -23,6 +23,7 @@ import {
   getOrchSequence,
   nextItemRevision,
   noteOrchSequence,
+  recordPermissionItem,
   resolveOrchId
 } from './session-registry'
 
@@ -70,6 +71,9 @@ function createEmitter(
   }
   const emitItem = (item: CoreSessionItem, observedAt: number): void => {
     const seq = noteOrchSequence(orchId, item.seq)
+    if (item.kind === 'permission') {
+      recordPermissionItem(orchId, item)
+    }
     const rendered = mapSessionItem(item, nextItemRevision(orchId, item.item_id), observedAt)
     emit({
       type: 'batch',
@@ -150,7 +154,7 @@ export async function subscribeAgentSession(
 ): Promise<RuntimeEnvironmentSubscriptionHandle> {
   const record = isRecord(params) ? params : {}
   const sessionId = readNonEmptyString(record, 'sessionId')
-  const orchId = sessionId ? resolveOrchId(sessionId) : null
+  const orchId = sessionId ? await resolveOrchId(sessionId) : null
   if (!sessionId || orchId === null) {
     queueMicrotask(() => {
       callback(

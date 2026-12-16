@@ -86,7 +86,7 @@ export async function handleAgentSessionSend(params: unknown): Promise<SendReply
   const sessionId =
     readNonEmptyString(record, 'sessionId') ??
     (envelope ? readNonEmptyString(envelope, 'sessionId') : undefined)
-  const orchId = sessionId ? resolveOrchId(sessionId) : null
+  const orchId = sessionId ? await resolveOrchId(sessionId) : null
   if (!sessionId || orchId === null) {
     return sendFailure({
       ok: false,

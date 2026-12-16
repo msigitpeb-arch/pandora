@@ -1,6 +1,7 @@
 import { MessageSquare, SquareTerminal } from 'lucide-react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslate } from '@/i18n/use-translate'
+import { isTauriRuntime } from '@/tauri/core/core-client'
 import { chatUnavailableLabel, entrySetupLabel } from './launch-menu/agent-menu-row-presentation'
 import {
   agentPickerButtonOrder,
@@ -34,10 +35,18 @@ export function AgentLaunchOpenIn({
   }
   const unavailable = entry.rows.find((row) => row.kind === 'chat-unavailable')
   // Why this place refuses a chat the agent has; a disabled segment can't show it on hover.
-  const chatRefused =
-    !entry.surfaces.includes('chat') && unavailable?.kind === 'chat-unavailable'
-      ? chatUnavailableLabel(unavailable.reason, t)
+  const tauriClaudeOptInHint =
+    isTauriRuntime() &&
+    entry.agent === 'claude' &&
+    !entry.surfaces.includes('chat') &&
+    (!unavailable || unavailable.reason === 'not-on-host')
+      ? t('agentPicker.claudeChatOptInHint', 'Enable Claude chat in Settings > Agents')
       : undefined
+  const chatRefused =
+    tauriClaudeOptInHint ??
+    (!entry.surfaces.includes('chat') && unavailable?.kind === 'chat-unavailable'
+      ? chatUnavailableLabel(unavailable.reason, t)
+      : undefined)
   const label = (next: AgentPickerSurface) =>
     next === 'chat'
       ? t('agentPicker.surfaceChat', 'Chat')

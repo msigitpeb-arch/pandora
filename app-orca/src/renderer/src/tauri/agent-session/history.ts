@@ -18,6 +18,7 @@ import {
   ensureItemRevision,
   getOrchSequence,
   noteOrchSequence,
+  recordPermissionItem,
   resolveOrchId
 } from './session-registry'
 
@@ -31,6 +32,9 @@ export function buildHistoryPage(
   const epoch = epochForOrch(orchId)
   const items = hist.items.map((item) => {
     noteOrchSequence(orchId, item.seq)
+    if (item.kind === 'permission') {
+      recordPermissionItem(orchId, item)
+    }
     return mapSessionItem(item, ensureItemRevision(orchId, item.item_id), observedAt)
   })
   const firstSeq = items[0]?.sequence ?? null
@@ -78,7 +82,7 @@ export async function handleAgentSessionHistory(
 ): Promise<RuntimeRpcResponse<AgentSessionHistoryResult>> {
   const record = isRecord(params) ? params : {}
   const sessionId = readNonEmptyString(record, 'sessionId')
-  const orchId = sessionId ? resolveOrchId(sessionId) : null
+  const orchId = sessionId ? await resolveOrchId(sessionId) : null
   if (!sessionId || orchId === null) {
     return errAgentSessionRpc(
       'tauri-agent-session-history',

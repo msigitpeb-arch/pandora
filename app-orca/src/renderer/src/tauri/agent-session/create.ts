@@ -11,7 +11,13 @@ import type { CoreOrch } from '../api/worktrees-mapping'
 import { errorMessage, isRecord, okAgentSessionRpc, readNonEmptyString } from './capabilities'
 import { epochForOrch, parseItemSeq, type CoreSessionHistory } from './core-types'
 import { buildHistoryPage } from './history'
-import { noteOrchSequence, registerSession, resolveOrchByWorktree } from './session-registry'
+import {
+  isValidSessionId,
+  noteOrchSequence,
+  persistSessionAlias,
+  registerSession,
+  resolveOrchByWorktree
+} from './session-registry'
 
 type TuiAgent = Parameters<typeof toCoreAgentId>[0]
 type CreateReply = RuntimeRpcResponse<AgentSessionMutationResult<AgentSessionAttachResult>>
@@ -112,10 +118,61 @@ async function sendFirstMessage(
   }
 }
 
+function buildAttachReply(
+  sessionId: string,
+  orchId: number,
+  hist: CoreSessionHistory,
+  submission?: AgentJournalSubmission
+): CreateReply {
+  const submissions = submission ? [submission] : []
+  const page = buildHistoryPage(sessionId, orchId, hist, Date.now(), submissions)
+  return okAgentSessionRpc('tauri-agent-session-create', {
+    ok: true,
+    replayed: false,
+    fence: 1,
+    cursor: { epoch: epochForOrch(orchId), sequence: page.window.nextCursor.sequence },
+    value: {
+      sessionId,
+      fence: 1,
+      page,
+      unconfirmedClientMessageIds: [],
+      ...(submission ? { firstMessage: submission } : {})
+    }
+  })
+}
+
+async function saveSessionAlias(
+  envelopeSessionId: string | undefined,
+  orchId: number
+): Promise<CreateReply | null> {
+  if (!envelopeSessionId) return null
+  try {
+    await persistSessionAlias(envelopeSessionId, orchId)
+    return null
+  } catch (error) {
+    return createRefusal({
+      ok: false,
+      refusal: refuse(
+        'agent_session_operation_invalid',
+        { reason: 'providerRejected', ownerVerdict: 'exited' },
+        errorMessage(error)
+      )
+    })
+  }
+}
+
 export async function handleAgentSessionCreate(params: unknown): Promise<CreateReply> {
   const record = isRecord(params) ? params : {}
   const worktree = readNonEmptyString(record, 'worktree')
   const agent = readNonEmptyString(record, 'agent')
+  const envelope = isRecord(record.envelope) ? record.envelope : undefined
+  const envelopeSessionId = envelope ? readNonEmptyString(envelope, 'sessionId') : undefined
+  if (envelopeSessionId && !isValidSessionId(envelopeSessionId)) {
+    return createRefusal({
+      ok: false,
+      refusal: refuse('agent_session_operation_invalid', { reason: 'requestMalformed' }, 'Invalid sessionId.')
+    })
+  }
   const coreId = agent ? toCoreAgentId(agent as TuiAgent) : null
   if (!worktree || !coreId) {
     return createRefusal({
@@ -140,28 +197,14 @@ export async function handleAgentSessionCreate(params: unknown): Promise<CreateR
   }
   const setChatError = await applyOrchChatMode(orch.id, coreId, record.options)
   if (setChatError) return setChatError
+  const aliasError = await saveSessionAlias(envelopeSessionId, orch.id)
+  if (aliasError) return aliasError
 
-  const envelope = isRecord(record.envelope) ? record.envelope : undefined
-  registerSession(orch.id, envelope ? readNonEmptyString(envelope, 'sessionId') : undefined)
+  registerSession(orch.id, envelopeSessionId, { workspaceId: worktree, agent })
   const sessionId = String(orch.id)
-
   const sent = await sendFirstMessage(orch.id, record.firstMessage)
   if (sent.errorReply) return sent.errorReply
 
   const hist = await coreCall<CoreSessionHistory>('session.history', { orchestrator_id: orch.id })
-  const submissions = sent.submission ? [sent.submission] : []
-  const page = buildHistoryPage(sessionId, orch.id, hist, Date.now(), submissions)
-  return okAgentSessionRpc('tauri-agent-session-create', {
-    ok: true,
-    replayed: false,
-    fence: 1,
-    cursor: { epoch: epochForOrch(orch.id), sequence: page.window.nextCursor.sequence },
-    value: {
-      sessionId,
-      fence: 1,
-      page,
-      unconfirmedClientMessageIds: [],
-      ...(sent.submission ? { firstMessage: sent.submission } : {})
-    }
-  })
+  return buildAttachReply(sessionId, orch.id, hist, sent.submission)
 }

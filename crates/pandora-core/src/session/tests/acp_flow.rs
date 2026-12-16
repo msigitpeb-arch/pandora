@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::super::item::{ItemKind, ToolStatus};
+use super::super::item::{ItemKind, PermissionStatus, ToolStatus};
 use super::{split_acp_pair, wait_for_blocked, wait_for_idle};
 
 #[tokio::test]
@@ -68,6 +68,62 @@ async fn permission_request_and_reply_selected() {
         .unwrap();
     agent_task.await.unwrap();
     wait_for_idle(&mgr, orch_id).await;
+
+    let hist = mgr.history(orch_id).await.unwrap();
+    assert!(hist.items.iter().any(|it| matches!(
+        &it.kind,
+        ItemKind::Permission {
+            status: PermissionStatus::Allowed,
+            chosen: Some(c),
+            ..
+        } if c == "allow_once"
+    )));
+}
+
+#[tokio::test]
+async fn permission_deny_persists_denied_status() {
+    let (mgr, orch_id, cr, cw, mut agent) = split_acp_pair("agy");
+    let agent_task = tokio::spawn(async move {
+        agent.handshake("sess-perm-deny").await;
+        let prompt = agent.read_rpc().await;
+        agent
+            .write_rpc(json!({
+                "jsonrpc": "2.0",
+                "id": 100,
+                "method": "session/request_permission",
+                "params": {
+                    "toolCall": { "title": "Delete file" },
+                    "options": [
+                        { "optionId": "allow_once", "name": "Allow", "kind": "allow_once" },
+                        { "optionId": "reject_always", "name": "Always deny", "kind": "reject_always" }
+                    ]
+                }
+            }))
+            .await;
+        let perm_resp = agent.read_rpc().await;
+        assert_eq!(perm_resp["id"], 100);
+        assert_eq!(perm_resp["result"]["outcome"]["optionId"], "reject_always");
+        agent.end_turn(&prompt["id"], "end_turn").await;
+    });
+
+    mgr.attach_duplex(orch_id, cr, cw).await.unwrap();
+    mgr.send(orch_id, "rm".into()).await.unwrap();
+    let req_id = wait_for_blocked(&mgr, orch_id).await;
+    mgr.permission(orch_id, &req_id, Some("reject_always"))
+        .await
+        .unwrap();
+    agent_task.await.unwrap();
+    wait_for_idle(&mgr, orch_id).await;
+
+    let hist = mgr.history(orch_id).await.unwrap();
+    assert!(hist.items.iter().any(|it| matches!(
+        &it.kind,
+        ItemKind::Permission {
+            status: PermissionStatus::Denied,
+            chosen: Some(c),
+            ..
+        } if c == "reject_always"
+    )));
 }
 
 #[tokio::test]

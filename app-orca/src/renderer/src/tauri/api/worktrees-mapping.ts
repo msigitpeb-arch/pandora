@@ -17,6 +17,7 @@ export type CoreOrch = {
   slug?: string
   name?: string
   agent?: string | null
+  open_in?: string | null
   worktree_path: string
   branch?: string | null
   title?: string | null
