@@ -27,8 +27,9 @@ impl TestEnv {
         let _ = std::fs::create_dir_all(&home);
         #[cfg(windows)]
         let endpoint = format!("pandora-test-{label}-{pid}-{seq}");
+        // macOS TMPDIR is long enough to overflow sun_path (104 bytes).
         #[cfg(not(windows))]
-        let endpoint = home.join("core.sock").to_string_lossy().into_owned();
+        let endpoint = format!("/tmp/pandora-t-{pid}-{seq}.sock");
         Self { home, endpoint }
     }
 

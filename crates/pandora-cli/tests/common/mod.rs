@@ -26,7 +26,7 @@ impl CliHarness {
         let pid = std::process::id();
         let root = std::env::temp_dir().join(format!("pandora-cli-test-{label}-{pid}-{id}"));
         let (home, repo) = prepare_test_dirs(&root);
-        let socket = unique_socket(&root, label, pid, id);
+        let socket = unique_socket(label, pid, id);
         let core = spawn_core(&home, &socket);
         let h = Self {
             root,
@@ -141,11 +141,11 @@ pub fn run_cli_with_env(home: &Path, socket: &str, args: &[&str], envs: &[(&str,
     cmd.output().expect("run pandora cli")
 }
 
-fn unique_socket(root: &Path, label: &str, pid: u32, id: u64) -> String {
+fn unique_socket(label: &str, pid: u32, id: u64) -> String {
     if cfg!(windows) {
         format!("pandora-cli-test-{label}-{pid}-{id}")
     } else {
-        root.join("core.sock").to_string_lossy().into_owned()
+        format!("/tmp/pandora-cli-{pid}-{id}.sock")
     }
 }
 

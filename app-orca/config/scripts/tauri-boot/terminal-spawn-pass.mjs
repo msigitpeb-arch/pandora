@@ -66,9 +66,13 @@ async function installPtySpies(page) {
   })
 }
 
-async function triggerPowerShellSpawn(page) {
+// Windows lists one entry per shell; macOS and Linux show a single New Terminal entry.
+const IS_WINDOWS = process.platform === 'win32'
+const TERMINAL_ITEM_LABEL = IS_WINDOWS ? 'New Terminal: PowerShell' : 'New Terminal'
+
+async function triggerTerminalSpawn(page) {
   await page.locator('[data-contextual-tour-target="tab-create-menu"]').first().click()
-  const psItem = page.locator('button[aria-label="New Terminal: PowerShell"]').first()
+  const psItem = page.locator(`button[aria-label="${TERMINAL_ITEM_LABEL}"]`).first()
   await psItem.waitFor({ state: 'visible', timeout: 5_000 })
   await psItem.click()
   await page
@@ -111,7 +115,7 @@ export async function runTerminalSpawnPass(browser, url) {
       return false
     }
     await installPtySpies(page)
-    const info = await triggerPowerShellSpawn(page)
+    const info = await triggerTerminalSpawn(page)
     console.log(
       `tauri-boot-check[terminal-spawn] tabs=${info.tabCount} xterm=${info.xtermCount} spyCalls=${info.spyCalls.length} attachCalls=${info.attachCalls.length} runtimeCalls=${JSON.stringify(info.runtimeCalls.map((c) => c.method))} shell=${info.spyCalls[0]?.shellOverride ?? 'none'} cwd=${info.coreSpawnCalls[0]?.cwd ?? 'none'}`
     )
@@ -123,7 +127,7 @@ export async function runTerminalSpawnPass(browser, url) {
       info.tabCount > 0 &&
       info.xtermCount > 0 &&
       info.spyCalls.length > 0 &&
-      info.spyCalls[0]?.shellOverride === 'powershell.exe' &&
+      (!IS_WINDOWS || info.spyCalls[0]?.shellOverride === 'powershell.exe') &&
       info.coreSpawnCalls.length > 0 &&
       !hasForbiddenConsoleError(collectors.consoleErrors) &&
       collectors.pageErrors.length === 0 &&
