@@ -64,6 +64,20 @@ Cara memicu:
 
 - **Lokasi hasil:** Unduh artifact `pandora-macos-arm64` dan `pandora-macos-x64` (`.dmg`) dari halaman run GitHub Actions. Workflow ini tidak membuat GitHub Release otomatis dan tidak melakukan signing.
 
+### Build lokal di Mac
+
+Diuji 16 Des 2026 di Apple Silicon (Node 26, pnpm 12.26, Rust 1.99). Butuh Xcode Command Line Tools.
+
+```bash
+pnpm -C app install --frozen-lockfile
+pnpm -C app-orca install --frozen-lockfile
+pnpm -C app bundle --bundles dmg
+```
+
+Hasil: `target/release/bundle/dmg/Pandora_<versi>_aarch64.dmg`. Untuk Mac Intel tambahkan `--target x86_64-apple-darwin` (perlu `rustup target add x86_64-apple-darwin`); hasil di `target/x86_64-apple-darwin/release/bundle/dmg/`.
+
+Kalau `pnpm` gagal dengan `Cannot find module .../pnpm.cjs`, corepack Anda lebih lama dari pnpm 12 (yang memakai `pnpm.mjs`). Perbarui corepack (`npm i -g corepack@latest`) atau pasang pnpm tanpa corepack.
+
 ## Catatan Installer Unsigned
 
 Karena seluruh installer berstatus **unsigned**:
