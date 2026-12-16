@@ -76,6 +76,7 @@ export function clearWorktreeRepoPathCache(): void {
 async function registerProjectWorktreePaths(project: CoreProject): Promise<void> {
   const repoId = String(project.id)
   registerWorktreeRepoPath(project.path, repoId)
+  if (project.kind === 'folder') return
   const [orches, discovered] = await Promise.all([
     coreCall<CoreOrch[]>('orch.list', { project_id: project.id }).catch(() => []),
     coreCall<CoreDiscoveredResult>('project.discovered_worktrees', {

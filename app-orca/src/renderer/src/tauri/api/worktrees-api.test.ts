@@ -120,6 +120,41 @@ describe('worktrees-api', () => {
     })
   })
 
+  it('returns only main folder worktree and skips git discovery for folder projects', async () => {
+    mockState.coreCall.mockImplementation(async (method: string) => {
+      if (method === 'project.list') {
+        return [
+          {
+            id: 2,
+            path: 'D:/plain-folder',
+            name: 'plain-folder',
+            created_at: 1700000000,
+            kind: 'folder',
+            branch: ''
+          }
+        ]
+      }
+      if (method === 'setting.get') return { value: '{}' }
+      throw new Error(`Unexpected coreCall: ${method}`)
+    })
+
+    const api = createTauriWorktreesApi()
+    const res = await api.listDetected({ repoId: '2' })
+
+    expect(res.repoKind).toBe('folder')
+    expect(res.worktrees).toHaveLength(1)
+    expect(res.worktrees[0]).toMatchObject({
+      id: '2::D:/plain-folder',
+      path: 'D:/plain-folder',
+      isMainWorktree: true,
+      branch: '',
+      ownership: 'orca-managed'
+    })
+    const calledMethods = mockState.coreCall.mock.calls.map((c) => c[0])
+    expect(calledMethods).not.toContain('orch.list')
+    expect(calledMethods).not.toContain('project.discovered_worktrees')
+  })
+
   it('creates worktree via orch.create without agent', async () => {
     mockState.coreCall.mockImplementation(async (method: string) => {
       if (method === 'orch.create') {

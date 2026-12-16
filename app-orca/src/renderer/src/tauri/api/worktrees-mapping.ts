@@ -117,7 +117,7 @@ function appendMainWorktree(
   const record = buildWorktreeRecord({
     repoId,
     path: project.path,
-    branch: project.branch,
+    branch: project.kind === 'folder' ? '' : project.branch,
     isMainWorktree: true,
     createdAt: project.created_at * 1000,
     defaultDisplayName: project.name,
@@ -178,16 +178,24 @@ function appendDiscoveredWorktrees(
 
 export async function fetchDetectedList(repoId: string): Promise<DetectedWorktreeListResult> {
   const projectId = Number(repoId)
-  const [projects, orches, discovered, metaStore] = await Promise.all([
+  const [projects, metaStore] = await Promise.all([
     coreCall<CoreProject[]>('project.list', {}),
-    coreCall<CoreOrch[]>('orch.list', { project_id: projectId }),
-    coreCall<CoreDiscoveredResult>('project.discovered_worktrees', { project_id: projectId }),
     readMetaBlob<WorktreeMetaStore>(META_KEYS.WORKTREES, DEFAULT_WORKTREE_META)
   ])
 
+  const project = projects.find((p) => String(p.id) === repoId)
   const seen = new Set<string>()
   const worktrees: DetectedWorktree[] = []
-  appendMainWorktree(repoId, projects.find((p) => String(p.id) === repoId), metaStore, seen, worktrees)
+  appendMainWorktree(repoId, project, metaStore, seen, worktrees)
+
+  if (project?.kind === 'folder') {
+    return { repoId, repoKind: 'folder', authoritative: true, source: 'git', worktrees }
+  }
+
+  const [orches, discovered] = await Promise.all([
+    coreCall<CoreOrch[]>('orch.list', { project_id: projectId }),
+    coreCall<CoreDiscoveredResult>('project.discovered_worktrees', { project_id: projectId })
+  ])
   appendOrchWorktrees(repoId, orches, metaStore, seen, worktrees)
   appendDiscoveredWorktrees(repoId, discovered, metaStore, seen, worktrees)
   return { repoId, repoKind: 'git', authoritative: true, source: 'git', worktrees }
