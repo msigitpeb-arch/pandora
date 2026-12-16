@@ -52,10 +52,17 @@ export function createTauriPtyStubs(): Partial<PtyApi> {
     resetInputModes: () => {},
     getPtyDataListenerCount: () => 0,
     publishTerminalViewAttributes: () => {},
+    // Why: these inspect Orca's own PTY daemon, which the Rust core replaces; same answers as the web build.
     management: {
       asyncIoHealth: async () => ({ state: 'unsupported' }),
-      // Why: the Rust core has no Orca daemon pid record; 'unknown' keeps the macOS TCC banner hidden.
-      macTccAttribution: async () => ({ health: 'unknown', folderAccessMismatch: null })
-    } as Partial<PtyApi['management']> as PtyApi['management']
+      listSessions: async () => ({ sessions: [], degraded: false }),
+      killAll: async () => ({ killedCount: 0, remainingCount: 0, killedSessionIds: [] }),
+      killOne: async () => ({ success: false }),
+      restart: async () => ({ success: false }),
+      macTccAttribution: async () => ({ health: 'unknown', folderAccessMismatch: null }),
+      resetFolderAccess: async () => ({ outcome: 'unsupported' }),
+      severedDaemon: async () => ({ severed: null }),
+      restartSeveredDaemon: async () => ({ status: 'refused', reason: 'not-severed' })
+    } satisfies PtyApi['management']
   }
 }
