@@ -8,7 +8,7 @@ Agent berikutnya mulai dari sini.
 
 - **Tiket aktif:** tidak ada. **3.7 `done`**: blank terminal, settings agent/model/Full access, avatar GitHub, chat agy/opencode lewat ACP, Claude chat opt-in dengan dialog risiko. Tindak lanjut ada di "Verifikasi akhir" tiket 3.7.
 - **Branch:** `fase/3-orca-ui` (dibuat dari `fase/2-ui`, karena core Rust yang dibutuhkan ada di sana). Belum di-merge.
-- **Langkah berikutnya:** user mengecek installer (`dist/windows`, `dist/linux`, tidak di-commit; cara build di `docs/build.md`). macOS menunggu user membuat repo GitHub dan push, lalu menjalankan workflow `Release Bundles`. Baca `KNOWLEDGE.md` dulu.
+- **Langkah berikutnya:** user mengecek installer yang dibangun ulang 16 Des setelah 3.7 (`dist/windows`, `dist/linux`, tidak di-commit; cara build di `docs/build.md`). Repo publik `github.com/msigitpeb-arch/pandora` (remote `origin`, semua branch dan tag `v1.0.0-beta.1` sudah di-push 16 Des); `.dmg` macOS diunduh dari artifact run `Release Bundles` untuk tag itu. Baca `KNOWLEDGE.md` dulu.
 - **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
 
 ### Catatan fase sebelumnya
@@ -95,6 +95,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-16, Claude Code: installer Windows/Linux dibangun ulang dengan 3.7. Repo dipush ke GitHub (publik, semua branch + tag `v1.0.0-beta.1` untuk build macOS). History dipindai: tidak ada secret (hanya nilai palsu di test).
 - 2026-12-16, Claude Code (e2g) + agy, 3.7 selesai: T4 chat agy/opencode (`cd037053`, `cba7206b`, 2 revisi: alias sesi, Stop, status izin), T5 opt-in chat Claude dengan dialog risiko (`7458457a`). Uji live dengan core terpisah termasuk chat Claude, verify OK. Debug port WebView2 pindah ke 9333 (9222 dicadangkan Windows).
 - 2026-12-16, Claude Code (e2g, mode tidur) + agy, 3.7: T1 pane tunggal Blank (`3bc8c990`), T2 settings agent + model + Full access per agent (`6d686857`), T3 avatar GitHub lewat core (`0c8748b8`). Semua diuji live dengan core terpisah, verify OK. T4/T5 belum.
 - 2026-12-15, Claude Code (e2g) + agy, 3.7 jeda: T1 sebagian (`c295eb60`, blank terminal + core terpisah per home). T1 rev2 (pane ganda) menunggu kuota agy.
