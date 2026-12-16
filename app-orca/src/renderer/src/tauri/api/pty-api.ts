@@ -23,7 +23,8 @@ interface CorePaneInfo {
   status: 'running' | { exited: { code: number | null } }
 }
 
-function resolveDefaultShell(): string {
+// Why: off Windows the core picks the user's login shell, so no command is sent.
+function resolveDefaultShell(): string | undefined {
   if (typeof navigator !== 'undefined') {
     const ua = navigator.userAgent ?? ''
     const plat = navigator.platform ?? ''
@@ -31,7 +32,7 @@ function resolveDefaultShell(): string {
       return 'powershell.exe'
     }
   }
-  return '/bin/bash'
+  return undefined
 }
 
 async function listPanes(): Promise<CorePaneInfo[]> {
@@ -102,7 +103,7 @@ export function createTauriPtyApi(): Partial<PtyApi> {
   async function spawnShellPane(opts: PtySpawnOptions): Promise<PtySpawnResult> {
     const shell = opts.shellOverride?.trim() || resolveDefaultShell()
     const spawned = await coreCall<{ id: number }>('pane.spawn', {
-      command: shell,
+      ...(shell ? { command: shell } : {}),
       args: [],
       ...(opts.cwd ? { cwd: opts.cwd } : {}),
       cols: opts.cols,

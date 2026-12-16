@@ -2610,6 +2610,7 @@ dependencies = [
  "calamine",
  "csv",
  "dirs 6.0.0",
+ "libc",
  "notify",
  "pandora-proto",
  "portable-pty",
