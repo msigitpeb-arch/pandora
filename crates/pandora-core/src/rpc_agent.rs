@@ -365,7 +365,7 @@ fn resolve_agent_cwd(
 
 pub(crate) async fn find_binary_core(agent_id: &str, binary: &str) -> Result<PathBuf, CoreError> {
     let bin = binary.to_owned();
-    match tokio::task::spawn_blocking(move || which::which(&bin)).await {
+    match tokio::task::spawn_blocking(move || crate::env::which(&bin)).await {
         Ok(Ok(path)) => Ok(path),
         Ok(Err(_)) => Err(CoreError::Invalid(format!(
             "agent '{agent_id}' is not installed"

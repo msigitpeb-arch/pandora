@@ -33,6 +33,20 @@ pub fn fresh_env() -> Result<BTreeMap<String, String>, CoreError> {
     Ok(env)
 }
 
+/// PATH that agent lookups and probes use: the login-shell PATH off Windows, else the process PATH.
+pub fn search_path() -> Option<std::ffi::OsString> {
+    #[cfg(not(windows))]
+    if let Some(path) = login_shell_path() {
+        return Some(path.into());
+    }
+    std::env::var_os("PATH")
+}
+
+pub fn which(binary: &str) -> Result<std::path::PathBuf, which::Error> {
+    let cwd = std::env::current_dir().unwrap_or_default();
+    which::which_in(binary, search_path(), cwd)
+}
+
 #[cfg(not(windows))]
 const PATH_MARKER: &str = "__PANDORA_PATH__";
 
