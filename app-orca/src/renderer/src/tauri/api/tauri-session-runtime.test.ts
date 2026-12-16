@@ -85,8 +85,10 @@ describe('tauri session, runtime, agentStatus, and worktree mapping', () => {
   })
 
   it('runtime.subscribe refuses layout.subscribe with method_not_found and reports hostPlatform', async () => {
+    vi.stubGlobal('navigator', { platform: 'Win32', userAgent: 'Mozilla/5.0' })
     const runtime = createTauriRuntimeApi()
     const status = await runtime.getStatus()
+    vi.unstubAllGlobals()
     expect(status.hostPlatform).toBe('win32')
 
     const responses: unknown[] = []
