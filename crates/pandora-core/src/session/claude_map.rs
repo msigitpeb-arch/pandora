@@ -359,12 +359,12 @@ fn default_perm_options() -> Vec<PermissionOption> {
     vec![
         PermissionOption {
             id: "allow".into(),
-            name: "Izinkan".into(),
+            name: "Allow".into(),
             kind: "allow_once".into(),
         },
         PermissionOption {
             id: "deny".into(),
-            name: "Tolak".into(),
+            name: "Deny".into(),
             kind: "reject_once".into(),
         },
     ]
