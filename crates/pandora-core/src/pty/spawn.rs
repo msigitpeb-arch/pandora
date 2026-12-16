@@ -36,6 +36,13 @@ pub(super) fn build_child_env(
     overrides: &BTreeMap<String, String>,
 ) -> Result<BTreeMap<String, String>, CoreError> {
     let mut env = crate::env::fresh_env()?;
+    #[cfg(unix)]
+    {
+        env.entry("TERM".into())
+            .or_insert_with(|| "xterm-256color".into());
+        env.entry("COLORTERM".into())
+            .or_insert_with(|| "truecolor".into());
+    }
     for (key, val) in overrides {
         #[cfg(windows)]
         if let Some(prev) = env.keys().find(|k| k.eq_ignore_ascii_case(key)).cloned() {

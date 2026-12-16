@@ -5,10 +5,9 @@
 
 use std::process::ExitCode;
 
-use pandora_core::{cli, log, paths, run, CoreError, Exit};
+use pandora_core::{cli, log, login_env, paths, run, CoreError, Exit};
 
-#[tokio::main]
-async fn main() -> ExitCode {
+fn main() -> ExitCode {
     let cmd = match cli::parse_args() {
         Ok(Some(cmd)) => cmd,
         Ok(None) => return ExitCode::SUCCESS,
@@ -17,6 +16,23 @@ async fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    if matches!(cmd, cli::CliCommand::Run(_)) {
+        login_env::apply();
+    }
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(rt) => rt,
+        Err(err) => {
+            eprintln!("pandora-core: runtime gagal dibuat: {err}");
+            return ExitCode::from(1);
+        }
+    };
+    runtime.block_on(async_main(cmd))
+}
+
+async fn async_main(cmd: cli::CliCommand) -> ExitCode {
     let opts = match cmd {
         cli::CliCommand::Run(opts) => opts,
         cli::CliCommand::HookRelay { agent } => {

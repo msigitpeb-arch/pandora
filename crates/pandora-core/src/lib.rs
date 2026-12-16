@@ -23,6 +23,7 @@ pub mod git_ops;
 pub mod hook;
 pub mod lock;
 pub mod log;
+pub mod login_env;
 pub mod orch;
 pub mod paths;
 pub mod project;
