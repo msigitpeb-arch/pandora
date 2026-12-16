@@ -6,6 +6,8 @@
       "command(git log --oneline -10)",
       "command(scripts\\verify.cmd)",
       "command(scripts\\commit.cmd)",
+      "command(scripts/verify.sh)",
+      "command(scripts/commit.sh)",
       "command(cargo fmt --all)",
       "command(pnpm -C app install)",
       "read_file(D:\\Obsidian Vault\\02 - Projects\\Orca x herdr)",
