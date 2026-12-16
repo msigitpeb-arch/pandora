@@ -73,6 +73,8 @@ import {
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
 import { useTranslate } from '@/i18n/use-translate'
 import { chatProgramInstalled } from '../../../../../../shared/agent-launch/picker/agent-launch-picker-rows'
+import { isTauriRuntime } from '@/tauri/core/core-client'
+import { ClaudeChatModeControl } from '@/tauri/agent-session/ClaudeChatModeControl'
 
 export type AgentPermissionsRenderer = (props: AgentPermissionsSettingProps) => React.ReactNode
 
@@ -322,6 +324,8 @@ export function AgentLaunchSettingsCatalog({
           })
         : undefined,
       reserveOpensAsSlot: Boolean(local),
+      chatModeControl:
+        local && agent.id === 'claude' && isTauriRuntime() ? <ClaudeChatModeControl /> : undefined,
       chatRuntime:
         chatAgents.includes(agent.id) &&
         (managedChatAgents.has(agent.id) || chatUnavailableOnThisDesktop(agent.id)) &&
