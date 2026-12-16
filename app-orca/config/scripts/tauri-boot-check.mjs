@@ -46,6 +46,9 @@ async function runBootPasses(browser, page, url) {
     const pageSafetyOk = logSafetyAudit('boot-session', pageSafety)
     const terminalSpawnOk = await runTerminalSpawnPass(browser, url)
     const editorOpenOk = await runEditorOpenPass(browser, url)
+    console.log(
+      `tauri-boot-check[summary] ${JSON.stringify({ cleanOk, cleanSettings: cleanSettings.ok, returningOk, returningSettings: returningSettings.ok, settingsOk, onboardingOk, pageSafetyOk, terminalSpawnOk, editorOpenOk })}`
+    )
 
     return (
       cleanOk &&
