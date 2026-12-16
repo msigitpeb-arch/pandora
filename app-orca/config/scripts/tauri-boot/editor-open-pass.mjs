@@ -103,7 +103,7 @@ async function verifyMonacoAndSave(page) {
   if (await viewLines.isVisible().catch(() => false)) {
     await viewLines.click()
     await page.keyboard.type('!')
-    await page.keyboard.press('Control+s')
+    await page.keyboard.press('ControlOrMeta+s')
     await page
       .waitForFunction(() => Array.isArray(window.__EDITOR_WRITE_CALLS__) && window.__EDITOR_WRITE_CALLS__.length > 0, null, { timeout: 5_000 })
       .catch(() => {})

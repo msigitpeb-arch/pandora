@@ -53,7 +53,9 @@ export function createTauriPtyStubs(): Partial<PtyApi> {
     getPtyDataListenerCount: () => 0,
     publishTerminalViewAttributes: () => {},
     management: {
-      asyncIoHealth: async () => ({ state: 'unsupported' })
+      asyncIoHealth: async () => ({ state: 'unsupported' }),
+      // Why: the Rust core has no Orca daemon pid record; 'unknown' keeps the macOS TCC banner hidden.
+      macTccAttribution: async () => ({ health: 'unknown', folderAccessMismatch: null })
     } as Partial<PtyApi['management']> as PtyApi['management']
   }
 }
