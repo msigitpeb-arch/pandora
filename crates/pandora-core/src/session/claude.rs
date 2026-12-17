@@ -215,10 +215,7 @@ fn build_initial_caps(
         .map(|s| {
             s.models
                 .iter()
-                .map(|m| ModelOption {
-                    id: m.id.clone(),
-                    name: m.name.clone(),
-                })
+                .map(|m| ModelOption::new(m.id.clone(), m.name.clone()))
                 .collect()
         })
         .unwrap_or_default();
@@ -228,10 +225,7 @@ fn build_initial_caps(
         .map(|e| {
             e.values
                 .iter()
-                .map(|v| ModelOption {
-                    id: v.clone(),
-                    name: v.clone(),
-                })
+                .map(|v| ModelOption::new(v.clone(), v.clone()))
                 .collect()
         })
         .unwrap_or_default();

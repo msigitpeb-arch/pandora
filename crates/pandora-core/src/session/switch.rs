@@ -4,7 +4,8 @@ use serde_json::json;
 use super::adapter::SessionCapabilities;
 use super::item::SessionState;
 use super::lifecycle::stop_session_handles;
-use super::manager::SessionManager;
+use super::manager::{ensure_model_available, SessionManager};
+use super::models_cache::read_models_cache;
 use crate::agents::spec::Protocol;
 use crate::events::topics;
 use crate::CoreError;
@@ -23,6 +24,11 @@ impl SessionManager {
         self.ensure_not_busy(&session).await?;
         if orch.agent == agent {
             return self.set_model(orch_id, model, effort).await;
+        }
+        if let Some(m) = model {
+            if let Some(cache) = read_models_cache(&self.store, agent) {
+                ensure_model_available(&cache.models, m)?;
+            }
         }
         stop_session_handles(&session).await;
         *session.caps.lock().await = SessionCapabilities::default();

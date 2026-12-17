@@ -104,10 +104,7 @@ async fn agy_config_options_apply_saved_effort_and_complete_turn() {
     let hist = mgr.history(orch_id).await.unwrap();
     assert_eq!(
         hist.models,
-        vec![ModelOption {
-            id: "gemini-4-hydrogen".into(),
-            name: "Gemini 4 Hydrogen".into()
-        }]
+        vec![ModelOption::new("gemini-4-hydrogen", "Gemini 4 Hydrogen")]
     );
     assert_eq!(hist.current_model.as_deref(), Some("gemini-4-hydrogen"));
     assert_eq!(hist.current_effort.as_deref(), Some("medium"));
@@ -128,30 +125,15 @@ async fn agy_history_uses_config_options_models_and_effort_names() {
     let hist = mgr.history(orch_id).await.unwrap();
     assert_eq!(
         hist.models,
-        vec![ModelOption {
-            id: "gemini-4-hydrogen".into(),
-            name: "Gemini 4 Hydrogen".into()
-        }]
+        vec![ModelOption::new("gemini-4-hydrogen", "Gemini 4 Hydrogen")]
     );
     assert_eq!(
         hist.effort_values,
         vec![
-            ModelOption {
-                id: "low".into(),
-                name: "Low".into()
-            },
-            ModelOption {
-                id: "medium".into(),
-                name: "Medium".into()
-            },
-            ModelOption {
-                id: "high".into(),
-                name: "High".into()
-            },
-            ModelOption {
-                id: "xhigh".into(),
-                name: "Extra".into()
-            },
+            ModelOption::new("low", "Low"),
+            ModelOption::new("medium", "Medium"),
+            ModelOption::new("high", "High"),
+            ModelOption::new("xhigh", "Extra"),
         ]
     );
     assert_eq!(hist.current_effort.as_deref(), Some("high"));
@@ -271,5 +253,44 @@ fn relativize_tool_title_normalizes_worktree_paths() {
     assert_eq!(
         relativize_tool_title("/C:/Users/x/wt2/a.py", wt),
         "/C:/Users/x/wt2/a.py"
+    );
+}
+
+#[tokio::test]
+async fn set_model_rejects_unavailable_model_without_saving_or_sending() {
+    let (store, registry, events, orch_id) = super::setup_chat_env("claude");
+    let cache = json!({
+        "models": [
+            { "id": "sonnet", "name": "Sonnet 5" },
+            {
+                "id": "cc-update-required-1",
+                "name": "Opus 5.5",
+                "unavailable": "Update to 2.1.280+ to use Opus 5.5"
+            }
+        ],
+        "effort_values": []
+    });
+    store
+        .set_setting("agent.claude.models_cache", &cache)
+        .unwrap();
+    let mgr = SessionManager::new(Arc::clone(&store), registry, events);
+
+    let err = mgr
+        .set_model(orch_id, Some("cc-update-required-1"), None)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "Opus 5.5 needs a newer CLI: Update to 2.1.280+ to use Opus 5.5"
+    );
+    assert_eq!(
+        store.get_setting(&format!("orch.{orch_id}.model")).unwrap(),
+        None
+    );
+
+    mgr.set_model(orch_id, Some("sonnet"), None).await.unwrap();
+    assert_eq!(
+        store.get_setting(&format!("orch.{orch_id}.model")).unwrap(),
+        Some(json!("sonnet"))
     );
 }

@@ -51,10 +51,7 @@ pub fn parse_opencode_plain(output: &str) -> Result<ProbeResult, String> {
             continue;
         }
         if seen.insert(id.to_owned()) {
-            models.push(ModelOption {
-                id: id.to_owned(),
-                name: id.to_owned(),
-            });
+            models.push(ModelOption::new(id, id));
         }
     }
     if models.is_empty() {
@@ -84,10 +81,7 @@ pub fn parse_opencode_verbose(output: &str) -> Result<ProbeResult, String> {
         }
         let meta = meta_json.and_then(|raw| serde_json::from_str::<Value>(&raw).ok());
         let name = resolve_verbose_name(id, meta.as_ref());
-        result.models.push(ModelOption {
-            id: id.to_owned(),
-            name,
-        });
+        result.models.push(ModelOption::new(id, name));
         if let Some(efforts) = meta.as_ref().and_then(extract_variants_efforts) {
             result.model_efforts.insert(id.to_owned(), efforts);
         }
@@ -164,10 +158,7 @@ fn extract_variants_efforts(meta: &Value) -> Option<Vec<ModelOption>> {
         .chain(std::iter::once("default"))
     {
         if seen.insert(key.to_owned()) {
-            out.push(ModelOption {
-                id: key.to_owned(),
-                name: format_variant_label(key),
-            });
+            out.push(ModelOption::new(key, format_variant_label(key)));
         }
     }
     Some(out)
@@ -239,18 +230,9 @@ anthropic/claude-sonnet-4
         assert_eq!(
             efforts,
             &vec![
-                ModelOption {
-                    id: "high".into(),
-                    name: "High".into()
-                },
-                ModelOption {
-                    id: "low_effort".into(),
-                    name: "Low Effort".into()
-                },
-                ModelOption {
-                    id: "default".into(),
-                    name: "Default".into()
-                },
+                ModelOption::new("high", "High"),
+                ModelOption::new("low_effort", "Low Effort"),
+                ModelOption::new("default", "Default"),
             ]
         );
         assert!(!res.model_efforts.contains_key("openai/gpt-5"));

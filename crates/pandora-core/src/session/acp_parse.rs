@@ -38,10 +38,7 @@ fn parse_model_option(v: &Value) -> Option<ModelOption> {
         .or_else(|| v.get("id"))
         .and_then(|s| s.as_str())?;
     let name = v.get("name").and_then(|s| s.as_str()).unwrap_or(id);
-    Some(ModelOption {
-        id: id.to_owned(),
-        name: name.to_owned(),
-    })
+    Some(ModelOption::new(id, name))
 }
 
 fn apply_config_option(opt: &Value, caps: &mut SessionCapabilities, ids: &mut AcpConfigIds) {
@@ -87,10 +84,7 @@ fn apply_model_config(
 fn parse_config_choice(v: &Value) -> Option<ModelOption> {
     let id = v.get("value").and_then(|s| s.as_str())?;
     let name = v.get("name").and_then(|s| s.as_str()).unwrap_or(id);
-    Some(ModelOption {
-        id: id.to_owned(),
-        name: name.to_owned(),
-    })
+    Some(ModelOption::new(id, name))
 }
 
 pub(crate) fn parse_session_update(params: &Value, is_loading: bool) -> Option<AdapterEvent> {

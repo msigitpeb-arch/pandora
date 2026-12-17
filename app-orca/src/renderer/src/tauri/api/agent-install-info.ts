@@ -23,6 +23,7 @@ export interface AgentModelsSyncInfo {
   count: number
   syncedAtUnix?: number
   source: string
+  updateHint?: string
 }
 
 export interface AgentInstallInfo {
@@ -71,7 +72,8 @@ export function mapAgentInstallInfoResponse(raw: unknown): AgentInstallInfo[] {
         count: typeof modelsRaw.count === 'number' ? modelsRaw.count : 0,
         syncedAtUnix:
           typeof modelsRaw.synced_at_unix === 'number' ? modelsRaw.synced_at_unix : undefined,
-        source: typeof modelsRaw.source === 'string' ? modelsRaw.source : 'builtin'
+        source: typeof modelsRaw.source === 'string' ? modelsRaw.source : 'builtin',
+        updateHint: asOptionalString(modelsRaw.update_hint)
       }
     })
   }

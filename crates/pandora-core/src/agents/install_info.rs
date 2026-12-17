@@ -4,7 +4,9 @@ use serde::Serialize;
 use super::desktop::{detect_desktop_apps, DesktopAppInfo};
 use super::{detect, AgentSpec, Registry};
 use crate::models_sync::sync::ModelsMeta;
-use crate::session::models_cache::{read_models_cache, ModelsCache};
+use crate::session::models_cache::{
+    available_model_count, read_models_cache, read_update_hint, ModelsCache,
+};
 use crate::store::Store;
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -22,6 +24,8 @@ pub struct ModelsInstallInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub synced_at_unix: Option<u64>,
     pub source: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub update_hint: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -78,26 +82,30 @@ pub fn build_agent_install_info(spec: &AgentSpec, models: ModelsInstallInfo) -> 
 pub fn build_models_info(store: &Store, spec: &AgentSpec) -> ModelsInstallInfo {
     let cache = read_models_cache(store, &spec.id);
     let meta = read_models_meta(store, &spec.id);
-    resolve_models_info(spec, cache.as_ref(), meta.as_ref())
+    let update_hint = read_update_hint(store, &spec.id);
+    resolve_models_info(spec, cache.as_ref(), meta.as_ref(), update_hint)
 }
 
 fn resolve_models_info(
     spec: &AgentSpec,
     cache: Option<&ModelsCache>,
     meta: Option<&ModelsMeta>,
+    update_hint: Option<String>,
 ) -> ModelsInstallInfo {
     if let Some(meta) = meta {
         return ModelsInstallInfo {
-            count: cache.map(|c| c.models.len()).unwrap_or(0),
+            count: cache.map(|c| available_model_count(&c.models)).unwrap_or(0),
             synced_at_unix: Some(meta.synced_at_unix),
             source: meta.source.clone(),
+            update_hint,
         };
     }
     if let Some(cached) = cache.filter(|c| !c.models.is_empty()) {
         return ModelsInstallInfo {
-            count: cached.models.len(),
+            count: available_model_count(&cached.models),
             synced_at_unix: None,
             source: "session".to_owned(),
+            update_hint,
         };
     }
     let builtin_count = spec
@@ -109,6 +117,7 @@ fn resolve_models_info(
         count: builtin_count,
         synced_at_unix: None,
         source: "builtin".to_owned(),
+        update_hint,
     }
 }
 
@@ -133,14 +142,8 @@ mod tests {
 
         let cache = ModelsCache {
             models: vec![
-                ModelOption {
-                    id: "m1".into(),
-                    name: "Model 1".into(),
-                },
-                ModelOption {
-                    id: "m2".into(),
-                    name: "Model 2".into(),
-                },
+                ModelOption::new("m1", "Model 1"),
+                ModelOption::new("m2", "Model 2"),
             ],
             ..ModelsCache::default()
         };
@@ -189,5 +192,59 @@ mod tests {
         let claude = list.iter().find(|x| x["id"] == "claude").unwrap();
         assert_eq!(claude["models"]["source"], "builtin");
         assert!(claude["models"]["count"].as_u64().unwrap() >= 1);
+        assert!(claude["models"].get("update_hint").is_none());
+    }
+
+    #[test]
+    fn models_info_excludes_unavailable_from_count_and_serializes_update_hint() {
+        let reg = Registry::builtin().unwrap();
+        let store = Store::open_in_memory().unwrap();
+        let spec = reg.get("claude").unwrap();
+
+        let cache = ModelsCache {
+            models: vec![
+                ModelOption::new("sonnet", "Sonnet 5"),
+                ModelOption {
+                    id: "cc-update-required-1".into(),
+                    name: "Opus 5.5".into(),
+                    unavailable: Some("Update to 2.1.280+ to use Opus 5.5".into()),
+                },
+            ],
+            ..ModelsCache::default()
+        };
+        store
+            .set_setting(
+                "agent.claude.models_cache",
+                &serde_json::to_value(&cache).unwrap(),
+            )
+            .unwrap();
+        store
+            .set_setting(
+                "agent.claude.models_meta",
+                &json!({
+                    "cli_version": "2.1.250",
+                    "synced_at_unix": 1_700_000_000_u64,
+                    "source": "cli"
+                }),
+            )
+            .unwrap();
+        store
+            .set_setting(
+                "agent.claude.update_hint",
+                &json!("Update to 2.1.280+ to use Opus 5.5"),
+            )
+            .unwrap();
+
+        let info = build_models_info(&store, spec);
+        assert_eq!(info.count, 1);
+        assert_eq!(
+            info.update_hint.as_deref(),
+            Some("Update to 2.1.280+ to use Opus 5.5")
+        );
+        let serialized = serde_json::to_value(&info).unwrap();
+        assert_eq!(
+            serialized["update_hint"],
+            "Update to 2.1.280+ to use Opus 5.5"
+        );
     }
 }
