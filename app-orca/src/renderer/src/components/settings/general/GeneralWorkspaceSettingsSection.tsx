@@ -9,6 +9,7 @@ import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { WorkspaceDirectorySetting } from './WorkspaceDirectorySetting'
 import { useTranslate } from '@/i18n/use-translate'
+import { isTauriRuntime } from '@/tauri/core/core-client'
 import { GlobalWorktreeVisibilitySourcesSetting } from './GlobalWorktreeVisibilitySourcesSetting'
 import { GLOBAL_WORKTREE_VISIBILITY_SETTINGS_TARGET_ID } from '@/components/settings/navigation/settings-navigation-types'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
@@ -63,30 +64,32 @@ export function GeneralWorkspaceSettingsSection({
       {page === 'folder' ? (
         <div>
           <WorkspaceDirectorySetting settings={settings} updateSettings={updateSettings} />
-          <SearchableSetting
-            id={GENERAL_SETTING_ANCHORS.nesting}
-            title={t('settings.general.folder.perProject', 'Folder per project')}
-            description={t(
-              'auto.components.settings.GeneralWorkspaceSettingsSection.4fbf910ded',
-              'Create workspaces inside a repo-named subfolder.'
-            )}
-            keywords={getGeneralWorkspaceSettingKeywords(GENERAL_SETTING_ANCHORS.nesting)}
-          >
-            <SettingsSwitchRow
-              label={t('settings.general.folder.perProject', 'Folder per project')}
-              description={
-                nestWorkspaces.setting.state === 'unsupported'
-                  ? getHostSettingUnsupportedNote(hostLabel, t)
-                  : t(
-                      'auto.components.settings.GeneralWorkspaceSettingsSection.4fbf910ded',
-                      'Create workspaces inside a repo-named subfolder.'
-                    )
-              }
-              checked={nested}
-              disabled={nestWorkspaces.setting.state !== 'ready' || !hostScope.available}
-              onChange={() => void nestWorkspaces.update(!nested)}
-            />
-          </SearchableSetting>
+          {!isTauriRuntime() && (
+            <SearchableSetting
+              id={GENERAL_SETTING_ANCHORS.nesting}
+              title={t('settings.general.folder.perProject', 'Folder per project')}
+              description={t(
+                'auto.components.settings.GeneralWorkspaceSettingsSection.4fbf910ded',
+                'Create workspaces inside a repo-named subfolder.'
+              )}
+              keywords={getGeneralWorkspaceSettingKeywords(GENERAL_SETTING_ANCHORS.nesting)}
+            >
+              <SettingsSwitchRow
+                label={t('settings.general.folder.perProject', 'Folder per project')}
+                description={
+                  nestWorkspaces.setting.state === 'unsupported'
+                    ? getHostSettingUnsupportedNote(hostLabel, t)
+                    : t(
+                        'auto.components.settings.GeneralWorkspaceSettingsSection.4fbf910ded',
+                        'Create workspaces inside a repo-named subfolder.'
+                      )
+                }
+                checked={nested}
+                disabled={nestWorkspaces.setting.state !== 'ready' || !hostScope.available}
+                onChange={() => void nestWorkspaces.update(!nested)}
+              />
+            </SearchableSetting>
+          )}
         </div>
       ) : page === 'worktrees' ? (
         <div

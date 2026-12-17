@@ -26,6 +26,8 @@ import {
   type HostSettingScope
 } from '../workspaces/directory/host-scoped-setting-scope'
 import { useTranslate } from '@/i18n/use-translate'
+import { isTauriRuntime } from '@/tauri/core/core-client'
+import { usePandoraWorktreesDir } from './use-pandora-worktrees-dir'
 
 type WorkspaceDirectorySettingProps = {
   settings: GlobalSettings
@@ -37,6 +39,8 @@ export function WorkspaceDirectorySetting({
   updateSettings
 }: WorkspaceDirectorySettingProps): React.JSX.Element {
   const t = useTranslate()
+  const tauri = isTauriRuntime()
+  const pandoraWorktreesDir = usePandoraWorktreesDir()
   const { hostOptions } = useSidebarHostScopeOptions()
   const [scope, setScope] = useState<HostSettingScope>(CLIENT_DEFAULT_SCOPE)
   const inputId = useId()
@@ -144,7 +148,7 @@ export function WorkspaceDirectorySetting({
   }
 
   // Match sidebar multi-host gating; local-only users need no scope picker.
-  const showScopePicker = hostOptions.some((host) => host.id !== LOCAL_EXECUTION_HOST_ID)
+  const showScopePicker = !tauri && hostOptions.some((host) => host.id !== LOCAL_EXECUTION_HOST_ID)
 
   return (
     <SearchableSetting
@@ -191,44 +195,52 @@ export function WorkspaceDirectorySetting({
       <div className="flex gap-2">
         <Input
           id={inputId}
-          value={draftValue}
+          value={tauri ? (pandoraWorktreesDir ?? '') : draftValue}
+          disabled={tauri}
           onChange={(e) => {
+            if (tauri) return
             setDraft(e.target.value)
           }}
-          onBlur={handleBlur}
-          onKeyDown={(e) => {
-            // IME candidate-confirming Enter must not commit; wait for a noncomposition Enter.
-            if (isImeCompositionKeyDown(e)) {
-              return
-            }
-            if (e.key === 'Enter') {
-              skipNextBlurCommitRef.current = true
-              commitDraftValue()
-              e.currentTarget.blur()
-              return
-            }
-            if (e.key === 'Escape') {
-              skipNextBlurCommitRef.current = true
-              resetDraftValue()
-              e.currentTarget.blur()
-            }
-          }}
+          onBlur={tauri ? undefined : handleBlur}
+          onKeyDown={
+            tauri
+              ? undefined
+              : (e) => {
+                  // IME candidate-confirming Enter must not commit; wait for a noncomposition Enter.
+                  if (isImeCompositionKeyDown(e)) {
+                    return
+                  }
+                  if (e.key === 'Enter') {
+                    skipNextBlurCommitRef.current = true
+                    commitDraftValue()
+                    e.currentTarget.blur()
+                    return
+                  }
+                  if (e.key === 'Escape') {
+                    skipNextBlurCommitRef.current = true
+                    resetDraftValue()
+                    e.currentTarget.blur()
+                  }
+                }
+          }
           className="flex-1 text-xs"
         />
-        <Button
-          variant="outline"
-          size="sm"
-          onPointerDown={() => {
-            skipNextBlurCommitRef.current = true
-          }}
-          onClick={() => void handleBrowse()}
-          className="shrink-0 gap-1.5"
-        >
-          <FolderOpen className="size-3.5" />
-          {t('auto.components.settings.GeneralWorkspaceSettingsSection.5567191a6e', 'Browse')}
-        </Button>
+        {!tauri && (
+          <Button
+            variant="outline"
+            size="sm"
+            onPointerDown={() => {
+              skipNextBlurCommitRef.current = true
+            }}
+            onClick={() => void handleBrowse()}
+            className="shrink-0 gap-1.5"
+          >
+            <FolderOpen className="size-3.5" />
+            {t('auto.components.settings.GeneralWorkspaceSettingsSection.5567191a6e', 'Browse')}
+          </Button>
+        )}
       </div>
-      {editingHost && (
+      {!tauri && editingHost && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground">
             {hasOverride
@@ -256,13 +268,22 @@ export function WorkspaceDirectorySetting({
         </div>
       )}
       {/* Describe only the client-default resolver; host creation semantics differ. */}
-      {!editingHost && (
+      {tauri ? (
         <p className="text-xs text-muted-foreground">
           {t(
-            'auto.components.settings.WorkspaceDirectorySetting.6f7a8b9cad',
-            'Use a relative path (e.g. .orca/worktrees) for a per-project location, or an absolute path for one shared folder.'
+            'auto.components.settings.WorkspaceDirectorySetting.help.pandora',
+            "Pandora keeps workspaces in its data folder. Changing this location isn't supported yet."
           )}
         </p>
+      ) : (
+        !editingHost && (
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'auto.components.settings.WorkspaceDirectorySetting.6f7a8b9cad',
+              'Use a relative path (e.g. .orca/worktrees) for a per-project location, or an absolute path for one shared folder.'
+            )}
+          </p>
+        )
       )}
     </SearchableSetting>
   )
