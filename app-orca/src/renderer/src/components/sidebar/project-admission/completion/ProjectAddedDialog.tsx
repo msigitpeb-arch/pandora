@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useAppStore } from '@/store/index'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import { isFolderRepo } from '../../../../../../shared/repository/repo-kind'
-import { finishProjectAddWithDefaultCheckout } from './project-added-default-checkout'
+import { finishProjectAddWithComposer } from './project-added-composer'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { appStoreActions } from '@/store/actions'
 
@@ -97,11 +97,7 @@ export default function ProjectAddedDialog(): null {
         // Fall back to loaded worktree state so compatibility failures cannot strand stale modals.
       }
       if (!cancelled && handoffRunRef.current === runId) {
-        await finishProjectAddWithDefaultCheckout({
-          repoId,
-          source: 'project_added_compat',
-          closeModal
-        })
+        await finishProjectAddWithComposer({ repoId, closeModal, getState: useAppStore.getState })
       }
     })()
     return () => {

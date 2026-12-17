@@ -107,16 +107,7 @@ impl<'a> ProjectService<'a> {
 
     pub fn remove_project(&self, id: i64) -> Result<(), CoreError> {
         self.require_project(id)?;
-        let has_worktrees = self
-            .store
-            .list_orchestrators(id)?
-            .into_iter()
-            .any(|o| o.worktree_path.is_some());
-        if has_worktrees {
-            return Err(CoreError::Invalid(
-                "project still has orchestrators with worktrees".into(),
-            ));
-        }
+        // Like Orca, removing only forgets the project; worktrees stay on disk.
         self.store.delete_project(id)?;
         Ok(())
     }
@@ -150,7 +141,11 @@ impl<'a> ProjectService<'a> {
             .get_orchestrator(id)?
             .ok_or_else(|| CoreError::Invalid(format!("no such orchestrator: {id}")))?;
         let project = self.require_project(orch.project_id)?;
-        if let Some(wt_str) = orch.worktree_path.as_deref() {
+        let worktree = orch
+            .worktree_path
+            .as_deref()
+            .filter(|_| project.kind == ProjectKind::Git);
+        if let Some(wt_str) = worktree {
             remove_worktree(
                 Path::new(&project.path),
                 self.data_dir,

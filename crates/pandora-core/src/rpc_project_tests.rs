@@ -306,11 +306,9 @@ async fn folder_project_add_list_and_git_only_rpcs() {
         ),
     )
     .await;
-    let orch_err = orch_resp.error.expect("expected invalid error");
-    assert_eq!(orch_err.code, ErrorCode::InvalidMessage);
-    assert!(orch_err
-        .message
-        .contains("project is a folder, not a git repository"));
+    let orch = orch_resp.result.expect("expected folder orchestrator");
+    assert_eq!(orch["worktree_path"], added["path"]);
+    assert_eq!(orch["branch"], Value::Null);
 
     let wt_resp = call(
         &store,

@@ -7,7 +7,7 @@ import {
   shouldTrackAddRepoExistingWorkspacesDetected
 } from '../dialog/add-repo-existing-workspaces-telemetry'
 import { compareWorktreeDisplayName } from '../../../../../../shared/worktree/display-name-order'
-import { finishProjectAddWithDefaultCheckout } from './project-added-default-checkout'
+import { finishProjectAddWithComposer } from './project-added-composer'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 
@@ -67,12 +67,7 @@ export function useCompleteGitRepoAdd({
         await finishProjectAdd(repoId, source, executionHostId, outcome)
         return
       }
-      await finishProjectAddWithDefaultCheckout({
-        repoId,
-        source,
-        executionHostId,
-        closeModal
-      })
+      await finishProjectAddWithComposer({ repoId, closeModal, getState: useAppStore.getState })
     },
     [closeModal, finishProjectAdd]
   )

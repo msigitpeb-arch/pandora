@@ -22,7 +22,7 @@ import { adoptFromEndpoint } from '../host-catalog/endpoint-catalog-adoption'
 import { mergeProjectCompatibilityForHostRepoChange } from './repo-catalog-identity'
 import { warnIfProjectKnownInAnotherProfile } from '../projects/project-profile-presence'
 import { warnIfProjectCrossesWslFilesystemBoundary } from '../projects/project-wsl-filesystem-boundary-advisory'
-import { selectWorktreesByRepo } from '../workspaces/catalog/workspace-record-fields'
+import { openComposerForAddedProject } from '@/components/sidebar/project-admission/completion/project-added-composer'
 import {
   clearPendingRuntimeRepoRemoval,
   runExclusiveForRuntimeEnvironment
@@ -241,13 +241,11 @@ export function createRepoAddActions(
 
     addNonGitFolder: async (path, options) => {
       try {
-        const hadProjectBeforeAdd = get().repos.length > 0
         const repo = await get().addRepoPath(path, 'folder', options)
         if (!repo) {
           return null
         }
-        const onboardingBeforeAdd = await markOnboardingProjectAdded('addedFolder')
-        // Why: focus the new folder so the add is visible; lazy-import worktree-activation to avoid a circular module load (it imports the store root).
+        await markOnboardingProjectAdded('addedFolder')
         const executionHostId =
           options?.runtimeEnvironmentId === undefined
             ? undefined
@@ -255,29 +253,7 @@ export function createRepoAddActions(
               ? toRuntimeExecutionHostId(options.runtimeEnvironmentId)
               : LOCAL_EXECUTION_HOST_ID
         await get().fetchWorktrees(repo.id, executionHostId ? { executionHostId } : undefined)
-        const folderWorktree = selectWorktreesByRepo(get())[repo.id]?.find(
-          (worktree) => executionHostId === undefined || worktree.hostId === executionHostId
-        )
-        if (folderWorktree) {
-          // Why: lazy-import to avoid a circular module load (the launch graph imports the store root).
-          const {
-            resolveDismissedOnboardingFolderAgentLaunch,
-            revealOnboardingFolderWithAgentLaunch
-          } = await import('@/components/onboarding/onboarding-folder-agent-launch')
-          // Why: adding the first folder from Landing skips onboarding's completeRepo hook; carry the default agent into the first terminal here.
-          const launch = await resolveDismissedOnboardingFolderAgentLaunch({
-            worktreeId: folderWorktree.id,
-            store: get(),
-            onboarding: onboardingBeforeAdd,
-            hasExistingProject: hadProjectBeforeAdd,
-            executionHostId: executionHostId ?? LOCAL_EXECUTION_HOST_ID
-          })
-          await revealOnboardingFolderWithAgentLaunch({
-            worktreeId: folderWorktree.id,
-            executionHostId,
-            launch
-          })
-        }
+        openComposerForAddedProject(get(), repo.id)
         return repo
       } catch (err) {
         console.error('Failed to add folder:', err)
