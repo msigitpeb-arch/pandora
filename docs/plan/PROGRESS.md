@@ -6,7 +6,7 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** tidak ada. **3.7 `done`**: blank terminal, settings agent/model/Full access, avatar GitHub, chat agy/opencode lewat ACP, Claude chat opt-in dengan dialog risiko. **Tiket berikutnya: 4.5 review keamanan** (lalu 4.6, 4.7). TODO di luar tiket ada di bagian "TODO di luar tiket" di bawah.
+- **Tiket aktif:** 3.8 mode orchestrator (`doing`, branch `feat/3.8-orchestrator-mode`, lihat `tickets/3.8.md`). Sebelumnya: **3.7 `done`**: blank terminal, settings agent/model/Full access, avatar GitHub, chat agy/opencode lewat ACP, Claude chat opt-in dengan dialog risiko. **Tiket berikutnya: 4.5 review keamanan** (lalu 4.6, 4.7). TODO di luar tiket ada di bagian "TODO di luar tiket" di bawah.
 - **Branch:** `main` (16 Des: `fase/3-orca-ui` di-merge fast-forward ke `main`, branch `fase/*` dihapus dari GitHub; salinan lokal tetap). Tiket berikutnya dikerjakan di `feat/<id>-<nama>` dari `main` (AGENTS.md §4–5).
 - **Langkah berikutnya:** user mengecek installer yang dibangun ulang 16 Des setelah 3.7 (`dist/windows`, `dist/linux`, tidak di-commit; cara build di `docs/build.md`). Rilis terbaru `v1.0.0-beta.2` (17 Des, GitHub Release prerelease, 5 installer). Minta teman dengan Mac mengetes `.dmg` beta.2 (terminal, warna, core lama). Baca `KNOWLEDGE.md` dulu.
 - **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
@@ -70,6 +70,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 3.5 | Default aman dan fitur belum tersedia | done | c8c13e83 | |
 | 3.6 | Pensiunkan UI Svelte, e2e UI baru | done | 0861ec67 | 2026-12-15 |
 | 3.7 | Celah UI Orca di Tauri setelah beta 1 | done | 7458457a | blank terminal, settings agent, avatar, chat |
+| 3.8 | Mode orchestrator dan workspace di folder | doing | | tiket `tickets/3.8.md` |
 | 4.1 | Alur end to end | done | fb2f7f57 | 2026-12-15 |
 | 4.2 | Agent gelombang 2 | done | a1a71e64 | Gemini/Codex dari docs, belum diuji |
 | 4.3 | Resume dan pemulihan | done | e1eb878d | live 11/11 termasuk kill core |
