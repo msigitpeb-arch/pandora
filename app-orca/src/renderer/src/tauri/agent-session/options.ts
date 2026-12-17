@@ -19,23 +19,32 @@ import {
 import { epochForOrch, type CoreSessionHistory } from './core-types'
 import { getOrchSequence, resolveOrchId } from './session-registry'
 
-function buildOptionsResult(hist: CoreSessionHistory): AgentSessionOptionsResult {
+// The CLI reports the resolved id (claude-opus-5) while its list names the alias "Opus 5".
+function resolveListedModelId(hist: CoreSessionHistory): string | undefined {
+  const current = hist.current_model ?? undefined
+  if (!current || (hist.models ?? []).some((model) => model.id === current)) return current
+  const label = claudeListedModelLabel(current)
+  return (hist.models ?? []).find((model) => model.name === label)?.id ?? current
+}
+
+export function buildOptionsResult(hist: CoreSessionHistory): AgentSessionOptionsResult {
   const efforts: AgentSessionOptionChoice[] = (hist.effort_values ?? []).map((effort) => ({
     value: effort.id,
     label: effort.name || effort.id
   }))
   const defaultEffort = hist.current_effort ?? efforts[0]?.value
+  const currentId = resolveListedModelId(hist)
   const models: AgentSessionModelOption[] = (hist.models ?? []).map((model) => ({
     id: model.id,
     label: model.name || model.id,
-    isDefault: hist.current_model ? model.id === hist.current_model : false,
+    isDefault: currentId ? model.id === currentId : false,
     ...(defaultEffort ? { defaultEffort } : {}),
     efforts
   }))
-  if (hist.current_model && !models.some((model) => model.id === hist.current_model)) {
+  if (currentId && !models.some((model) => model.id === currentId)) {
     models.unshift({
-      id: hist.current_model,
-      label: claudeListedModelLabel(hist.current_model),
+      id: currentId,
+      label: claudeListedModelLabel(currentId),
       isDefault: true,
       ...(defaultEffort ? { defaultEffort } : {}),
       efforts
@@ -45,7 +54,7 @@ function buildOptionsResult(hist: CoreSessionHistory): AgentSessionOptionsResult
     models,
     listedModelIds: models.map((model) => model.id),
     current: {
-      ...(hist.current_model ? { model: hist.current_model } : {}),
+      ...(currentId ? { model: currentId } : {}),
       ...(hist.current_effort ? { effort: hist.current_effort } : {})
     },
     conversationCommands: ['clear'],
