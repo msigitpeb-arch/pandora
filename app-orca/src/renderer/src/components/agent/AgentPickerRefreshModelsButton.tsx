@@ -1,15 +1,48 @@
 import { useEffect, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import {
+  formatSyncErrorMessage,
+  refreshAgentModels,
+  reloadAgentInstallInfo
+} from '@/tauri/api/agent-install-info'
+import { toCoreAgentId } from '@/tauri/api/tauri-agent-catalog'
+import { isTauriRuntime } from '@/tauri/core/core-client'
 import { retryAgentPickerCatalog } from './agent-launch-picker-acquisition'
 import { keepsRicherAgentModelListing } from '../../../../shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
 import type { AgentPickerEntry } from '../../../../shared/agent-launch/picker/agent-launch-picker'
 
 // A fast answer still spins long enough to read as a refresh.
 const MIN_SPIN_MS = 400
+
+function canRefreshAgentPickerModels(entry: AgentPickerEntry): boolean {
+  if (!entry.ownerKey || !entry.surfaces.length || entry.catalogRead === 'unsupported') {
+    return false
+  }
+  if (isTauriRuntime()) {
+    return entry.surfaces.includes('chat') && toCoreAgentId(entry.agent) !== null
+  }
+  return keepsRicherAgentModelListing(entry.agent)
+}
+
+async function syncTauriAgentModels(
+  ownerKey: string,
+  agent: AgentPickerEntry['agent']
+): Promise<void> {
+  const coreId = toCoreAgentId(agent)
+  if (!coreId) return
+  try {
+    await refreshAgentModels(coreId)
+    void reloadAgentInstallInfo().catch(() => {})
+    retryAgentPickerCatalog(ownerKey, agent, true)
+  } catch (error) {
+    toast.error(`Sync failed: ${formatSyncErrorMessage(error)}`)
+  }
+}
 
 /** Has the host list the agent's models again, for a list that came back short or stale. */
 export function AgentPickerRefreshModelsButton({
@@ -21,24 +54,27 @@ export function AgentPickerRefreshModelsButton({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const [clicked, setClicked] = useState(false)
+  const [syncing, setSyncing] = useState(false)
   const spin = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(spin.current), [])
-  const { ownerKey } = entry
-  if (
-    !ownerKey ||
-    !entry.surfaces.length ||
-    entry.catalogRead === 'unsupported' ||
-    !keepsRicherAgentModelListing(entry.agent)
-  ) {
+  if (!canRefreshAgentPickerModels(entry)) {
     return null
   }
-  const refreshing = clicked || entry.catalogRead === 'pending'
+  const ownerKey = entry.ownerKey!
+  const refreshing = clicked || syncing || entry.catalogRead === 'pending'
   const label = t('agentPicker.refreshModels', 'Refresh models')
   const refresh = () => {
     setClicked(true)
     clearTimeout(spin.current)
     spin.current = setTimeout(() => setClicked(false), MIN_SPIN_MS)
-    retryAgentPickerCatalog(ownerKey, entry.agent, true)
+    if (!isTauriRuntime()) {
+      retryAgentPickerCatalog(ownerKey, entry.agent, true)
+      return
+    }
+    setSyncing(true)
+    void syncTauriAgentModels(ownerKey, entry.agent).finally(() => {
+      setSyncing(false)
+    })
   }
   return (
     <Tooltip>
