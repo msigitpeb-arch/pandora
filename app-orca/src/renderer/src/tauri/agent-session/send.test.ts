@@ -8,6 +8,7 @@ vi.mock('../core/core-client', () => ({
 }))
 
 import { dispatchAgentSessionCall } from './dispatch'
+import { mapSessionItem } from './item-mapping'
 import { handleAgentSessionSend } from './send'
 import {
   getSessionMeta,
@@ -147,5 +148,60 @@ describe('agent-session target selection and send', () => {
     })
     expect(coreCallMock.mock.calls.map((c) => c[0])).toEqual(['session.switch_agent'])
     expect(getSessionMeta(1)?.agent).toBe('antigravity')
+  })
+
+  it('forwards image-ref and file attachments in session.send', async () => {
+    coreCallMock.mockResolvedValue({ item_id: 'item-5' })
+
+    const res = await handleAgentSessionSend({
+      envelope: {
+        sessionId: '1',
+        clientOperationId: 'op-att',
+        expectedRuntimeFence: 1,
+        payloadFingerprint: 'fp-att'
+      },
+      body: {
+        kind: 'message',
+        role: 'user',
+        blocks: [
+          { type: 'text', text: 'check this' },
+          { type: 'image-ref', path: '/tmp/pic.png' },
+          { type: 'file', path: '/tmp/doc.pdf' }
+        ]
+      }
+    })
+
+    expect(res).toMatchObject({ ok: true, result: { ok: true } })
+    expect(coreCallMock).toHaveBeenCalledWith('session.send', {
+      orchestrator_id: 1,
+      text: 'check this',
+      client_message_id: 'op-att',
+      attachments: [
+        { path: '/tmp/pic.png', mime: 'image/png' },
+        { path: '/tmp/doc.pdf' }
+      ]
+    })
+  })
+
+  it('maps user history item attachments back to image-ref blocks', () => {
+    const mapped = mapSessionItem(
+      {
+        item_id: 'item-6',
+        seq: 6,
+        kind: 'user',
+        text: 'look',
+        attachments: [{ path: '/data/attachments/1/paste-1.png', mime: 'image/png' }]
+      },
+      1,
+      1000
+    )
+    expect(mapped.body).toEqual({
+      kind: 'message',
+      role: 'user',
+      blocks: [
+        { type: 'text', text: 'look' },
+        { type: 'image-ref', path: '/data/attachments/1/paste-1.png' }
+      ]
+    })
   })
 })

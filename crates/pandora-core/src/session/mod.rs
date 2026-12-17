@@ -2,6 +2,7 @@ pub mod acp;
 mod acp_config;
 mod acp_parse;
 pub mod adapter;
+pub mod attachments;
 mod cancel;
 pub mod claude;
 mod claude_auth;
@@ -26,6 +27,7 @@ mod turn_items;
 #[cfg(test)]
 mod tests;
 
+pub use attachments::SendAttachment;
 pub use history::SessionHistory;
 pub use item::{
     ItemKind, PermissionOption, PermissionStatus, PlanEntry, SessionItem, SessionState, ToolStatus,

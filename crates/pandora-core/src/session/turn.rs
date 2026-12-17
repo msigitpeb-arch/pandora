@@ -22,19 +22,16 @@ pub(super) async fn record_user_prompt(
     text: &str,
     client_message_id: Option<String>,
 ) -> Result<String, CoreError> {
-    let (item_id, is_first_user) = {
-        let mut buf = buffer.lock().await;
-        let had_user = buf
-            .items()
-            .iter()
-            .any(|i| matches!(i.kind, ItemKind::User { .. }));
-        let id = buf.push_user(store, events, text.to_owned(), client_message_id)?;
-        (id, !had_user)
-    };
-    if is_first_user {
-        crate::orch::title::apply_auto_title_if_pending(store, events, orch_id, text);
-    }
-    Ok(item_id)
+    super::attachments::record_user_prompt_with_attachments(
+        store,
+        events,
+        buffer,
+        orch_id,
+        text,
+        client_message_id,
+        Vec::new(),
+    )
+    .await
 }
 
 pub struct TurnBuffer {
@@ -47,8 +44,8 @@ pub struct TurnBuffer {
     pub(super) last_emit: HashMap<String, Instant>,
     pub(super) dirty_emit: HashMap<String, usize>,
     pub(super) keyed_items: HashMap<String, usize>,
-    turn_active: bool,
-    turn_started_at: Option<Instant>,
+    pub(super) turn_active: bool,
+    pub(super) turn_started_at: Option<Instant>,
 }
 
 impl TurnBuffer {
@@ -79,25 +76,6 @@ impl TurnBuffer {
 
     pub fn items(&self) -> Vec<SessionItem> {
         self.items.clone()
-    }
-
-    pub fn push_user(
-        &mut self,
-        store: &Store,
-        events: &broadcast::Sender<Event>,
-        text: String,
-        client_message_id: Option<String>,
-    ) -> Result<String, CoreError> {
-        self.turn_active = true;
-        self.turn_started_at = Some(Instant::now());
-        let idx = self.push_item(ItemKind::User {
-            text,
-            client_message_id,
-        });
-        let item = self.items[idx].clone();
-        persist_item(store, self.orch_id, &item)?;
-        emit_item(events, self.orch_id, &item);
-        Ok(item.item_id)
     }
 
     pub fn push_agent_switch(
@@ -205,6 +183,7 @@ impl TurnBuffer {
                 ItemKind::User {
                     text,
                     client_message_id: None,
+                    attachments: Vec::new(),
                 },
             ),
             AdapterEvent::ToolCall {

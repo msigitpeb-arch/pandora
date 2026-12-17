@@ -12,6 +12,7 @@ use super::acp_parse::{
     parse_capabilities, parse_permission_request, parse_session_update, AcpConfigIds,
 };
 use super::adapter::{AdapterEvent, SessionCapabilities, StartInfo};
+use super::attachments::{build_acp_prompt_blocks, SendAttachment};
 use super::jsonrpc::{IncomingMessage, JsonRpcClient};
 use crate::CoreError;
 
@@ -24,6 +25,7 @@ pub struct AcpAdapter {
     pending_perms: Arc<Mutex<HashMap<String, Value>>>,
     caps: Arc<Mutex<SessionCapabilities>>,
     config_ids: AcpConfigIds,
+    supports_image_prompt: bool,
 }
 
 impl AcpAdapter {
@@ -54,6 +56,12 @@ impl AcpAdapter {
             .and_then(|c| c.get("loadSession"))
             .and_then(|v| v.as_bool())
             .unwrap_or(false);
+        let supports_image_prompt = init
+            .get("agentCapabilities")
+            .and_then(|c| c.get("promptCapabilities"))
+            .and_then(|p| p.get("image"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
         let (session_id, caps, config_ids) =
             open_or_load_session(&client, cwd, saved_session_id, load_supported, &loading).await?;
         let adapter = Self {
@@ -62,6 +70,7 @@ impl AcpAdapter {
             pending_perms,
             caps: Arc::new(Mutex::new(caps.clone())),
             config_ids,
+            supports_image_prompt,
         };
         let info = StartInfo {
             agent_session_id: Some(session_id),
@@ -71,10 +80,19 @@ impl AcpAdapter {
     }
 
     pub async fn prompt(&self, text: &str) -> Result<String, CoreError> {
+        self.prompt_with_attachments(text, &[]).await
+    }
+
+    pub async fn prompt_with_attachments(
+        &self,
+        text: &str,
+        attachments: &[SendAttachment],
+    ) -> Result<String, CoreError> {
         let start = Instant::now();
+        let prompt_blocks = build_acp_prompt_blocks(text, attachments, self.supports_image_prompt)?;
         let params = json!({
             "sessionId": self.session_id,
-            "prompt": [{ "type": "text", "text": text }],
+            "prompt": prompt_blocks,
         });
         let res = self.client.request("session/prompt", params).await;
         match res {

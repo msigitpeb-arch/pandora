@@ -36,6 +36,14 @@ export function createTauriShellApi(): Partial<ShellApi> {
       ok: false,
       reason: 'launch-failed'
     }),
+    pickAttachments: async (): Promise<string[]> => {
+      if (!isTauriRuntime()) return []
+      const res = await invoke<string | string[] | null>('plugin:dialog|open', {
+        options: { multiple: true }
+      })
+      if (Array.isArray(res)) return res
+      return res ? [res] : []
+    },
     pickDirectory: async ({ defaultPath }): Promise<string | null> => {
       if (!isTauriRuntime()) return null
       const res = await invoke<string | string[] | null>('plugin:dialog|open', {

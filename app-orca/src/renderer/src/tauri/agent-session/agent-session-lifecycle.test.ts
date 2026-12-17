@@ -162,7 +162,7 @@ describe('Tauri agent-session create and send lifecycle', () => {
         body: {
           kind: 'message',
           role: 'user',
-          blocks: [{ type: 'image-ref', path: '/tmp/a.png' }]
+          blocks: [{ type: 'unknown-block' }]
         }
       }
     })

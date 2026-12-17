@@ -1,10 +1,11 @@
+import { invoke } from '@tauri-apps/api/core'
 import type { FilesystemApi } from '../../../../preload/api/filesystem/filesystem-api'
 import type { FileWriteResult } from '../../../../shared/file-write/file-write-disk-precondition'
 import {
   getDiskBaselineSignature,
   getWrittenContentDiskSignature
 } from '../../../../shared/file-write/disk-baseline-signature'
-import { coreCall, onCoreEvent } from '../core/core-client'
+import { coreCall, isTauriRuntime, onCoreEvent } from '../core/core-client'
 import { noopUnsubscribe } from '../../web/preload-api/web-storage'
 import {
   type CoreDirEntry,
@@ -60,7 +61,13 @@ export function createTauriFsApi(): FilesystemApi['fs'] {
 
     readDir: async ({ dirPath }) => coreCall<CoreDirEntry[]>('fs.read_dir', { dirPath }),
 
-    readFile: async ({ filePath }) => {
+    readFile: async ({ filePath, access }) => {
+      if (access?.kind === 'chat-image' && isTauriRuntime()) {
+        return invoke<{ content: string; isBinary: boolean; size: number; mimeType?: string }>(
+          'read_image_preview',
+          { path: filePath }
+        )
+      }
       const res = await coreCall<CoreReadFileResult>('fs.read_file', { filePath })
       const fileIdentity = res.isBinary ? undefined : getDiskBaselineSignature(res.content)
       recordMtime(filePath, res.mtimeMs, fileIdentity)
@@ -97,10 +104,19 @@ export function createTauriFsApi(): FilesystemApi['fs'] {
       }
     },
 
-    stat: async ({ filePath }) => {
-      const res = await coreCall<CoreStatResult>('fs.stat', { filePath })
-      recordMtime(filePath, res.mtimeMs)
-      return mapCoreStat(res)
+    stat: async ({ filePath, access }) => {
+      try {
+        const res = await coreCall<CoreStatResult>('fs.stat', { filePath })
+        recordMtime(filePath, res.mtimeMs)
+        return mapCoreStat(res)
+      } catch (err) {
+        if ((access?.kind === 'user-file' || access?.kind === 'chat-image') && isTauriRuntime()) {
+          const res = await invoke<CoreStatResult>('stat_local_file', { path: filePath })
+          recordMtime(filePath, res.mtimeMs)
+          return mapCoreStat(res)
+        }
+        throw err
+      }
     },
 
     pathExists: async ({ filePath }) => {

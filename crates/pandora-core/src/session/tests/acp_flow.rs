@@ -282,6 +282,7 @@ async fn send_with_client_id_emits_and_persists_client_message_id() {
         ItemKind::User {
             text,
             client_message_id: Some(cid),
+            ..
         } if text == "first" && cid == "cid-1"
     ));
     assert!(matches!(
@@ -289,6 +290,7 @@ async fn send_with_client_id_emits_and_persists_client_message_id() {
         ItemKind::User {
             text,
             client_message_id: None,
+            ..
         } if text == "second"
     ));
 }

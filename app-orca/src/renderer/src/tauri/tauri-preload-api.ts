@@ -23,6 +23,7 @@ import {
 import { createSafeDefaultSettings, createTauriSettingsStateApi } from './api/settings-api'
 import { createTauriShellApi } from './api/shell-api'
 import { createTauriSpeechApi } from './api/speech-api'
+import { createTauriUiApi } from './api/ui-api'
 import { createTauriUpdaterApi } from './api/updater-api'
 import { createTauriUsageUnsupportedApi } from './api/usage-unsupported'
 import { createTauriWorkspaceApi } from './api/workspace-api'
@@ -64,7 +65,8 @@ export function createTauriPreloadApi(): Partial<PreloadApi> {
     ...createTauriWorkspaceApi(),
     ...createTauriAccountsApi(),
     ...createTauriUsageUnsupportedApi(),
-    agentStatus: createTauriAgentStatusApi()
+    agentStatus: createTauriAgentStatusApi(),
+    ui: createTauriUiApi() as Partial<PreloadApi['ui']> as PreloadApi['ui']
   }
 }
 

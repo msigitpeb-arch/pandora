@@ -131,7 +131,17 @@ function mapErrorItem(message: string): AgentJournalStatusItem {
 function mapItemBody(item: CoreSessionItem, observedAt: number): AgentJournalItemBody {
   switch (item.kind) {
     case 'user':
-      return { kind: 'message', role: 'user', blocks: [{ type: 'text', text: item.text }] }
+      return {
+        kind: 'message',
+        role: 'user',
+        blocks: [
+          ...(item.text ? [{ type: 'text' as const, text: item.text }] : []),
+          ...(item.attachments ?? []).map((att) => ({
+            type: 'image-ref' as const,
+            path: att.path
+          }))
+        ]
+      }
     case 'agent':
       return { kind: 'message', role: 'assistant', blocks: [{ type: 'text', text: item.text }] }
     case 'thought':

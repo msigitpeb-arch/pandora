@@ -312,7 +312,7 @@ impl SessionManager {
         Ok(session)
     }
 
-    async fn fail_active_turn(
+    pub(super) async fn fail_active_turn(
         &self,
         session: &OrchestratorSession,
         summary: &str,

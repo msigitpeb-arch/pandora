@@ -26,8 +26,20 @@ export type CoreSessionPlanEntry = {
   status: string
 }
 
+export type CoreSessionAttachment = {
+  path: string
+  mime?: string
+}
+
 export type CoreSessionItem =
-  | { item_id: string; seq: number; kind: 'user'; text: string; client_message_id?: string }
+  | {
+      item_id: string
+      seq: number
+      kind: 'user'
+      text: string
+      client_message_id?: string
+      attachments?: CoreSessionAttachment[]
+    }
   | { item_id: string; seq: number; kind: 'agent'; text: string }
   | { item_id: string; seq: number; kind: 'thought'; text: string }
   | {

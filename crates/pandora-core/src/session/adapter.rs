@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::acp::AcpAdapter;
+use super::attachments::SendAttachment;
 use super::claude::ClaudeStreamAdapter;
 use super::item::{PermissionOption, PlanEntry, ToolStatus};
 use crate::CoreError;
@@ -102,9 +103,17 @@ pub enum ProtocolAdapter {
 
 impl ProtocolAdapter {
     pub async fn prompt(&self, text: &str) -> Result<String, CoreError> {
+        self.prompt_with_attachments(text, &[]).await
+    }
+
+    pub async fn prompt_with_attachments(
+        &self,
+        text: &str,
+        attachments: &[SendAttachment],
+    ) -> Result<String, CoreError> {
         match self {
-            Self::Acp(acp) => acp.prompt(text).await,
-            Self::ClaudeStream(claude) => claude.prompt(text).await,
+            Self::Acp(acp) => acp.prompt_with_attachments(text, attachments).await,
+            Self::ClaudeStream(claude) => claude.prompt_with_attachments(text, attachments).await,
         }
     }
 

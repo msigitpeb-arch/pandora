@@ -4,6 +4,7 @@ import type {
 } from '../../../../shared/agent-session/agent-session-wire'
 import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { AgentJournalSubmission } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import { agentInlineImageMimeType } from '../../../../shared/native-chat/input/composer/agent-inline-image-types'
 import type { RuntimeRpcResponse } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { coreCall } from '../core/core-client'
 import { errorMessage, isRecord, okAgentSessionRpc, readNonEmptyString } from './capabilities'
@@ -19,28 +20,51 @@ function sendFailure(result: AgentSessionMutationResult<AgentSessionSendResult>)
   return okAgentSessionRpc('tauri-agent-session-send', result)
 }
 
-function validateAndExtractText(
+type SendAttachment = { path: string; mime?: string }
+
+function validateAndExtractPayload(
   body: unknown
-): { ok: true; text: string } | { ok: false; message: string } {
+): { ok: true; text: string; attachments: SendAttachment[] } | { ok: false; message: string } {
   if (!isRecord(body) || !Array.isArray(body.blocks) || body.blocks.length === 0) {
-    return { ok: false, message: 'Message must contain at least one text block.' }
+    return { ok: false, message: 'Message must contain at least one block.' }
   }
   if (Array.isArray(body.skills) && body.skills.length > 0) {
     return { ok: false, message: 'Skills are not supported in Pandora chat yet.' }
   }
   const parts: string[] = []
+  const attachments: SendAttachment[] = []
   for (const block of body.blocks) {
-    if (!isRecord(block) || block.type !== 'text' || typeof block.text !== 'string') {
-      return { ok: false, message: 'Only text message blocks are supported in Pandora chat yet.' }
+    if (!isRecord(block)) {
+      return { ok: false, message: 'Invalid message block.' }
     }
-    parts.push(block.text)
+    if (block.type === 'text' && typeof block.text === 'string') {
+      parts.push(block.text)
+      continue
+    }
+    if (
+      (block.type === 'image-ref' || block.type === 'file' || block.type === 'image') &&
+      typeof block.path === 'string' &&
+      block.path.trim().length > 0
+    ) {
+      const mime =
+        typeof block.mime === 'string' && block.mime.trim().length > 0
+          ? block.mime
+          : (agentInlineImageMimeType(block.path) ?? undefined)
+      attachments.push({ path: block.path, ...(mime ? { mime } : {}) })
+      continue
+    }
+    return { ok: false, message: 'Only text and attachment blocks are supported in Pandora chat.' }
   }
-  return { ok: true, text: parts.join('\n') }
+  if (parts.length === 0 && attachments.length === 0) {
+    return { ok: false, message: 'Message must contain text or attachments.' }
+  }
+  return { ok: true, text: parts.join('\n'), attachments }
 }
 
 async function dispatchCoreSend(
   orchId: number,
   text: string,
+  attachments: SendAttachment[],
   clientMessageId: string,
   payloadFingerprint: string
 ): Promise<SendReply> {
@@ -48,7 +72,8 @@ async function dispatchCoreSend(
     const sent = await coreCall<{ item_id: string }>('session.send', {
       orchestrator_id: orchId,
       text,
-      client_message_id: clientMessageId
+      client_message_id: clientMessageId,
+      ...(attachments.length > 0 ? { attachments } : {})
     })
     const seq = noteOrchSequence(
       orchId,
@@ -99,7 +124,7 @@ export async function handleAgentSessionSend(params: unknown): Promise<SendReply
       )
     })
   }
-  const extracted = validateAndExtractText(record.body)
+  const extracted = validateAndExtractPayload(record.body)
   if (!extracted.ok) {
     return sendFailure({
       ok: false,
@@ -119,5 +144,11 @@ export async function handleAgentSessionSend(params: unknown): Promise<SendReply
     `msg-${Date.now()}`
   const payloadFingerprint =
     (envelope ? readNonEmptyString(envelope, 'payloadFingerprint') : undefined) ?? ''
-  return dispatchCoreSend(orchId, extracted.text, clientMessageId, payloadFingerprint)
+  return dispatchCoreSend(
+    orchId,
+    extracted.text,
+    extracted.attachments,
+    clientMessageId,
+    payloadFingerprint
+  )
 }

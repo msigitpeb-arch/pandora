@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::broadcast;
 
+use super::attachments::SendAttachment;
 use crate::events::topics;
 use crate::store::Store;
 use crate::CoreError;
@@ -65,6 +66,8 @@ pub enum ItemKind {
         text: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         client_message_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        attachments: Vec<SendAttachment>,
     },
     Agent {
         text: String,
