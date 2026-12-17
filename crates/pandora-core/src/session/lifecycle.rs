@@ -245,7 +245,11 @@ async fn run_event_loop(
 }
 
 fn with_update_hint(store: &Store, orch_id: i64, message: String) -> String {
-    let agent = store.get_orchestrator(orch_id).ok().flatten().map(|o| o.agent);
+    let agent = store
+        .get_orchestrator(orch_id)
+        .ok()
+        .flatten()
+        .map(|o| o.agent);
     let Some(hint) = agent.and_then(|a| read_update_hint(store, &a)) else {
         return message;
     };

@@ -185,8 +185,12 @@ fn folder_orchestrator_reuses_folder_and_never_deletes_it() {
         .add_project_with_kind(&folder, None, ProjectKind::Folder)
         .unwrap();
 
-    let o1 = svc.create_orchestrator(project.id, "claude", "A", None).unwrap();
-    let o2 = svc.create_orchestrator(project.id, "agy", "B", None).unwrap();
+    let o1 = svc
+        .create_orchestrator(project.id, "claude", "A", None)
+        .unwrap();
+    let o2 = svc
+        .create_orchestrator(project.id, "agy", "B", None)
+        .unwrap();
     assert_eq!(o1.id, o2.id);
     assert_eq!(o1.worktree_path.as_deref(), Some(project.path.as_str()));
     assert!(o1.branch.is_none());

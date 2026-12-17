@@ -229,7 +229,9 @@ async fn run_agent_probe(
 }
 
 fn save_probe_result(store: &Store, agent_id: &str, res: ProbeResult, meta: &ModelsMeta) {
-    let hint = res.update_hint.map_or(serde_json::Value::Null, serde_json::Value::String);
+    let hint = res
+        .update_hint
+        .map_or(serde_json::Value::Null, serde_json::Value::String);
     let _ = store.set_setting(&format!("agent.{agent_id}.update_hint"), &hint);
     let effort_values = merge_effort_values(&res.model_efforts);
     let cache = ModelsCache {
