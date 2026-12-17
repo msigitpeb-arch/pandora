@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use tokio::time::MissedTickBehavior;
 
+use super::login_stamp::login_stamp;
 use super::{probe_agy, probe_claude, probe_codex, probe_opencode, ProbeResult, EFFORT_LEVELS};
 use crate::agents::{detect, AgentSpec, Registry};
 use crate::rpc_agent::read_structured_ack;
@@ -16,12 +17,15 @@ use crate::session::models_cache::ModelsCache;
 use crate::store::Store;
 
 pub const SYNC_TTL_SECS: u64 = 15 * 60;
+const LOGIN_CHECK_SECS: u64 = 60;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ModelsMeta {
     pub cli_version: Option<String>,
     pub synced_at_unix: u64,
     pub source: String,
+    #[serde(default)]
+    pub login_stamp: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -77,6 +81,8 @@ pub async fn run(
 ) {
     let mut ticker = tokio::time::interval(sync_interval());
     ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let mut login_ticker = tokio::time::interval(Duration::from_secs(LOGIN_CHECK_SECS));
+    login_ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
 
     loop {
         tokio::select! {
@@ -95,6 +101,7 @@ pub async fn run(
                     _ = sync_all_stale(&registry, &store) => {}
                 }
             }
+            _ = login_ticker.tick() => sync_login_changed(&registry, &store).await,
         }
     }
 }
@@ -105,6 +112,25 @@ async fn sync_all_stale(registry: &Registry, store: &Store) {
             continue;
         };
         let _ = sync_one(store, spec, false).await;
+    }
+}
+
+/// Re-syncs agents whose login files changed (sign-in, sign-out, account switch).
+/// The new stamp is recorded first so a failing probe is not retried every minute.
+async fn sync_login_changed(registry: &Registry, store: &Store) {
+    for id in eligible_agent_ids(registry, store) {
+        let Some(mut meta) = read_models_meta(store, &id) else {
+            continue;
+        };
+        let stamp = login_stamp(&id);
+        if meta.login_stamp == stamp {
+            continue;
+        }
+        meta.login_stamp = stamp;
+        write_models_meta(store, &id, &meta);
+        if let Some(spec) = registry.get(&id).cloned() {
+            let _ = sync_one(store, spec, true).await;
+        }
     }
 }
 
@@ -155,10 +181,17 @@ pub async fn sync_one(store: &Store, spec: AgentSpec, force: bool) -> AgentSyncS
         }
     }
 
+    let login = login_stamp(&id);
     match run_agent_probe(&id, &bin, det.version.as_deref()).await {
         Ok(res) => {
             let count = res.models.len();
-            save_probe_result(store, &id, det.version, res, now);
+            let meta = ModelsMeta {
+                cli_version: det.version,
+                synced_at_unix: now,
+                source: "cli".to_owned(),
+                login_stamp: login,
+            };
+            save_probe_result(store, &id, res, &meta);
             AgentSyncStatus {
                 id,
                 ok: true,
@@ -192,13 +225,7 @@ async fn run_agent_probe(
     }
 }
 
-fn save_probe_result(
-    store: &Store,
-    agent_id: &str,
-    cli_version: Option<String>,
-    res: ProbeResult,
-    now_unix: u64,
-) {
+fn save_probe_result(store: &Store, agent_id: &str, res: ProbeResult, meta: &ModelsMeta) {
     let effort_values = merge_effort_values(&res.model_efforts);
     let cache = ModelsCache {
         models: res.models,
@@ -208,11 +235,10 @@ fn save_probe_result(
     if let Ok(val) = serde_json::to_value(cache) {
         let _ = store.set_setting(&format!("agent.{agent_id}.models_cache"), &val);
     }
-    let meta = ModelsMeta {
-        cli_version,
-        synced_at_unix: now_unix,
-        source: "cli".to_owned(),
-    };
+    write_models_meta(store, agent_id, meta);
+}
+
+fn write_models_meta(store: &Store, agent_id: &str, meta: &ModelsMeta) {
     if let Ok(val) = serde_json::to_value(meta) {
         let _ = store.set_setting(&format!("agent.{agent_id}.models_meta"), &val);
     }
@@ -281,6 +307,7 @@ mod tests {
             cli_version: Some("1.0.0".into()),
             synced_at_unix: 1_000,
             source: "cli".into(),
+            login_stamp: None,
         };
         assert!(should_sync(Some(&meta), Some("1.0.1"), 1_050));
         assert!(should_sync(Some(&meta), None, 1_050));

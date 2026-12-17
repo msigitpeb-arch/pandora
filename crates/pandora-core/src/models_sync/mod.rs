@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::session::adapter::ModelOption;
 
+pub mod login_stamp;
 pub mod probe_agy;
 pub mod probe_claude;
 pub mod probe_codex;
