@@ -66,7 +66,10 @@ export function createTauriPreloadApi(): Partial<PreloadApi> {
     ...createTauriAccountsApi(),
     ...createTauriUsageUnsupportedApi(),
     agentStatus: createTauriAgentStatusApi(),
-    ui: createTauriUiApi() as Partial<PreloadApi['ui']> as PreloadApi['ui']
+    ui: {
+      ...settingsState.ui,
+      ...createTauriUiApi()
+    } as Partial<PreloadApi['ui']> as PreloadApi['ui']
   }
 }
 
