@@ -57,6 +57,7 @@ export type TerminalTab = {
   quickCommandLabel?: string | null
   customTitle: string | null
   color: string | null
+  isOrchestrator?: boolean
   /** Pinned tabs survive "close others"; host-persisted for remote servers. */
   isPinned?: boolean
   /** Host-persisted view preference converges paired clients; older saved tabs default to terminal. */

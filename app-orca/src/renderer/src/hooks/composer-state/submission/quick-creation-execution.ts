@@ -19,6 +19,8 @@ import {
 import { buildQuickCreationRequest, type QuickSubmitOptions } from './quick-creation-request'
 import type { PendingSmartGitHubSubmitResolution } from '../linked-work-items/source-selection-decisions'
 import { resolveAgentSessionLaunchRoute } from '@/lib/agent-session/launch/routing/agent-session-launch-plan'
+import { isTauriRuntime } from '@/tauri/core/core-client'
+import { useOrchestrationSettings } from '@/tauri/orchestration/orchestration-settings'
 
 export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
   const {
@@ -27,6 +29,7 @@ export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
     effectivePresetId,
     ephemeralVmRecipes,
     ephemeralVmsEnabled,
+    isOrchestrator,
     isSubmissionCancelled,
     linkedGitLabIssue,
     linkedGitLabMR,
@@ -53,6 +56,7 @@ export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
   } = input
 
   const [onWorktreeCreated] = useState(createRepeatCreateTracker)
+  const { enabled: orchestrationEnabled } = useOrchestrationSettings()
 
   const executeQuickCreation = useCallback(
     async (
@@ -249,6 +253,7 @@ export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
           : hookPreparation,
         pendingFirstAgentMessageRename,
         note: trimmedNote,
+        isOrchestrator: isTauriRuntime() && orchestrationEnabled ? isOrchestrator : false,
         startupPlan: quickStartup.startupPlan,
         quickPrompt,
         launchDraftPrompt: quickDraftPrompt,
@@ -291,12 +296,14 @@ export function useQuickCreationExecution(input: QuickCreationExecutionInput) {
       effectivePresetId,
       ephemeralVmRecipes,
       ephemeralVmsEnabled,
+      isOrchestrator,
       isSubmissionCancelled,
       linkedGitLabIssue,
       linkedGitLabMR,
       normalizedSparseDirectories,
       onCreated,
       onWorktreeCreated,
+      orchestrationEnabled,
       parentWorktreeId,
       persistDraft,
       persistSetupAgentStartupPolicy,

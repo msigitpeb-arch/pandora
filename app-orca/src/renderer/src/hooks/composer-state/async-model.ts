@@ -41,6 +41,8 @@ export type ComposerAsyncModel = {
   setCreateError: React.Dispatch<React.SetStateAction<WorkspaceCreateErrorDisplay | null>>
   createMultiple: boolean
   setCreateMultiple: React.Dispatch<React.SetStateAction<boolean>>
+  isOrchestrator: boolean
+  setIsOrchestrator: React.Dispatch<React.SetStateAction<boolean>>
   advancedOpen: boolean
   setAdvancedOpen: React.Dispatch<React.SetStateAction<boolean>>
   setupChoiceRevealRequest: number

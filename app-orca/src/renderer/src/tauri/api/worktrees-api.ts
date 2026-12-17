@@ -134,6 +134,7 @@ async function createWorktree(args: CreateWorktreeArgs): Promise<CreateWorktreeR
     start: false
   }
   if (args.baseBranch) params.base = args.baseBranch
+  if (args.isOrchestrator !== undefined) params.is_orchestrator = Boolean(args.isOrchestrator)
 
   const orch = await coreCall<CoreOrch>('orch.create', params)
   registerWorktreeRepoPath(orch.worktree_path, args.repoId)
@@ -159,7 +160,8 @@ async function createWorktree(args: CreateWorktreeArgs): Promise<CreateWorktreeR
       isMainWorktree: !orch.branch,
       createdAt,
       defaultDisplayName: args.displayName ?? args.name,
-      meta: initialMeta
+      meta: initialMeta,
+      isOrchestrator: Boolean(orch.is_orchestrator)
     })
   }
 }

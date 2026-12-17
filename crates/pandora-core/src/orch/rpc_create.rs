@@ -35,6 +35,8 @@ struct CreateOrchParams {
     open_in: Option<String>,
     model: Option<String>,
     effort: Option<String>,
+    #[serde(default)]
+    is_orchestrator: bool,
 }
 
 pub(super) async fn handle_orch_create(state: &CoreState, req: &Request) -> Response {
@@ -85,6 +87,12 @@ fn apply_create_metadata(
         state
             .store
             .set_setting(&format!("orch.{}.title_auto", orch.id), &json!("1"))?;
+    }
+    if p.parent_id.is_none() && p.is_orchestrator {
+        state
+            .store
+            .set_orchestrator_is_orchestrator(orch.id, true)?;
+        orch.is_orchestrator = true;
     }
     save_orch_prefs(
         &state.store,

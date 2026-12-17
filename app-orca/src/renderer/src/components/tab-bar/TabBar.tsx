@@ -34,6 +34,7 @@ import {
   stripSortableIdsWithoutPinnedHome,
   withPinnedHomeFirst
 } from './model/pinned-home-tab'
+import { withOrchestratorChatTabFirst } from './model/orchestrator-tab-order'
 import { resolveRenderedTabStrip } from './strip/rendered-tab-strip'
 import type { TabPinOptions } from '@/store/slices/tabs/tabs-slice-contract'
 
@@ -87,18 +88,29 @@ function TabBarInner(props: TabBarProps): React.JSX.Element {
     () => homeBotLookupFor(bots, worktreeId, () => hostlessLocal),
     [bots, worktreeId, hostlessLocal]
   )
+  const orchestratorOrderedItems = useMemo(
+    () => withOrchestratorChatTabFirst(projectedItems.orderedItems, runtime.unifiedTabByVisibleId),
+    [projectedItems.orderedItems, runtime.unifiedTabByVisibleId]
+  )
   const pinnedHomeId = useMemo(
-    () => findPinnedHomeTabId(projectedItems.orderedItems, homeBotFor),
-    [projectedItems.orderedItems, homeBotFor]
+    () => findPinnedHomeTabId(orchestratorOrderedItems, homeBotFor),
+    [orchestratorOrderedItems, homeBotFor]
   )
   // Why memoized: dnd-kit re-renders every tab in a context whose items array changes identity.
   const orderedItems = useMemo(
-    () => withPinnedHomeFirst(projectedItems.orderedItems, pinnedHomeId, itemIdOf),
-    [projectedItems.orderedItems, pinnedHomeId]
+    () => withPinnedHomeFirst(orchestratorOrderedItems, pinnedHomeId, itemIdOf),
+    [orchestratorOrderedItems, pinnedHomeId]
+  )
+  const baseSortableIds = useMemo(
+    () =>
+      orchestratorOrderedItems === projectedItems.orderedItems
+        ? projectedItems.sortableIds
+        : orchestratorOrderedItems.map(itemIdOf),
+    [orchestratorOrderedItems, projectedItems.orderedItems, projectedItems.sortableIds]
   )
   const sortableIds = useMemo(
-    () => withPinnedHomeFirst(projectedItems.sortableIds, pinnedHomeId, idOf),
-    [projectedItems.sortableIds, pinnedHomeId]
+    () => withPinnedHomeFirst(baseSortableIds, pinnedHomeId, idOf),
+    [baseSortableIds, pinnedHomeId]
   )
   const reorderedDropIndicators = useMemo(
     () =>

@@ -70,8 +70,10 @@ export function buildWorktreeRecord(params: {
   createdAt?: number
   defaultDisplayName?: string
   meta?: Partial<WorktreeMeta>
+  isOrchestrator?: boolean
 }): Worktree {
-  const { id, repoId, path, branch, isMainWorktree, createdAt, defaultDisplayName, meta } = params
+  const { id, repoId, path, branch, isMainWorktree, createdAt, defaultDisplayName, meta, isOrchestrator } =
+    params
   return {
     id: id ?? buildWorktreeId(repoId, path),
     repoId,
@@ -101,7 +103,8 @@ export function buildWorktreeRecord(params: {
     priorWorktreeIds: meta?.priorWorktreeIds,
     workspaceStatus: meta?.workspaceStatus,
     createdAt: meta?.createdAt ?? createdAt,
-    baseRef: meta?.baseRef
+    baseRef: meta?.baseRef,
+    ...(isOrchestrator ? { isOrchestrator: true } : {})
   }
 }
 
@@ -155,7 +158,8 @@ function appendOrchWorktrees(
       isMainWorktree: false,
       createdAt: orch.created_at * 1000,
       defaultDisplayName: orch.title || orch.slug || orch.name || basename(orch.worktree_path),
-      meta: metaStore[id]
+      meta: metaStore[id],
+      isOrchestrator: Boolean(orch.is_orchestrator)
     })
     worktrees.push(toDetectedWorktree(record, 'orca-managed'))
   }
@@ -180,7 +184,8 @@ function appendFolderRootWorktrees(
       isMainWorktree: true,
       createdAt: orch.created_at * 1000,
       defaultDisplayName: orch.title || orch.slug || orch.name || project.name,
-      meta: metaStore[id]
+      meta: metaStore[id],
+      isOrchestrator: Boolean(orch.is_orchestrator)
     })
     worktrees.push(toDetectedWorktree(record, 'orca-managed'))
   }

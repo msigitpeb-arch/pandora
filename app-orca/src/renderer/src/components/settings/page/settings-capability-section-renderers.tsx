@@ -14,6 +14,7 @@ import { LOCAL_SETTINGS_HOST_SCOPE } from '../host-scope/settings-host-scope'
 import { wslHostDistroForTarget } from '@/runtime/provider-accounts/ownership/wsl-host-account-owner'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
+import { isTauriRuntime } from '@/tauri/core/core-client'
 import { getSettingsHostServerName, type SettingsRenderContext } from './settings-render-context'
 
 export function renderAgentsSettingsSection(
@@ -164,10 +165,17 @@ export function renderOrchestrationSettingsSection(
     <SettingsSection
       id="orchestration"
       title={t('auto.components.settings.Settings.00c3a7950d', 'Orchestration')}
-      description={t(
-        'auto.components.settings.Settings.475980f53d',
-        'Coordinate multiple coding agents through Orca.'
-      )}
+      description={
+        isTauriRuntime()
+          ? t(
+              'settings.orchestration.navDescription',
+              'Let a chat coordinate sub-agents in its workspace.'
+            )
+          : t(
+              'auto.components.settings.Settings.475980f53d',
+              'Coordinate multiple coding agents through Orca.'
+            )
+      }
       searchEntries={navigation.getSectionSearchEntries('orchestration')}
     >
       {view.isSectionMounted('orchestration') ? (

@@ -25,6 +25,8 @@ import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrom
 import { OrchestrationHostWorkerSettings } from './OrchestrationHostWorkerSettings'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
+import { isTauriRuntime } from '@/tauri/core/core-client'
+import { PandoraOrchestrationPane } from './PandoraOrchestrationPane'
 
 const EXAMPLE_ICONS = {
   handoff: ArrowRightLeft,
@@ -44,7 +46,14 @@ type OrchestrationPaneProps = {
   updateSettings: (updates: Partial<GlobalSettings>) => void | Promise<void>
 }
 
-export function OrchestrationPane({
+export function OrchestrationPane(props: OrchestrationPaneProps): React.JSX.Element {
+  if (isTauriRuntime()) {
+    return <PandoraOrchestrationPane />
+  }
+  return <DefaultOrchestrationPane {...props} />
+}
+
+function DefaultOrchestrationPane({
   hostScope,
   settings,
   updateSettings

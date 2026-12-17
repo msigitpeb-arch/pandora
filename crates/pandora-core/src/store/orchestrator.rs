@@ -185,6 +185,19 @@ impl Store {
         Ok(changed > 0)
     }
 
+    pub fn set_orchestrator_is_orchestrator(
+        &self,
+        id: i64,
+        is_orchestrator: bool,
+    ) -> Result<bool, CoreError> {
+        let conn = self.lock()?;
+        let changed = conn.execute(
+            "UPDATE orchestrator SET is_orchestrator = ?2 WHERE id = ?1",
+            (id, i64::from(is_orchestrator)),
+        )?;
+        Ok(changed > 0)
+    }
+
     pub fn list_all_orchestrator_worktrees(&self) -> Result<Vec<String>, CoreError> {
         let conn = self.lock()?;
         let mut stmt =

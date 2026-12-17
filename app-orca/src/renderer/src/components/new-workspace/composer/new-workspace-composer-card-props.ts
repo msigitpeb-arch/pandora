@@ -130,6 +130,8 @@ export type NewWorkspaceComposerCardProps = {
   onCreate: () => void
   note: string
   onNoteChange: (value: string) => void
+  isOrchestrator?: boolean
+  onIsOrchestratorChange?: (value: boolean) => void
   setupConfig: SetupConfig | null
   setupFailure?: ComposerSetupFailure | null
   requiresExplicitSetupChoice: boolean
