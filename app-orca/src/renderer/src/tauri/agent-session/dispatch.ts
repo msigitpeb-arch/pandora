@@ -12,6 +12,7 @@ import { handleAgentSessionHistory } from './history'
 import { handleAgentSessionOptions, handleAgentSessionSetOption } from './options'
 import { handleAgentSessionAgents, handleAgentSessionCreateSupport } from './roster'
 import { handleAgentSessionSend } from './send'
+import { handleAgentSessionSetTargetSelection } from './target-selection'
 import {
   subscribeAgentSessionStatus,
   subscribeAgentSessionTurnCompletions
@@ -41,6 +42,8 @@ export async function dispatchAgentSessionCall(
       return handleAgentSessionOptions(params)
     case 'agentSession.setOption':
       return handleAgentSessionSetOption(params)
+    case 'agentSession.setTargetSelection':
+      return handleAgentSessionSetTargetSelection(params)
     case 'agentSession.hold':
       return handleAgentSessionHold()
     case 'agentSession.release':

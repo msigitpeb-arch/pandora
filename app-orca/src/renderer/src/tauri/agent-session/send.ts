@@ -9,6 +9,7 @@ import { coreCall } from '../core/core-client'
 import { errorMessage, isRecord, okAgentSessionRpc, readNonEmptyString } from './capabilities'
 import { epochForOrch, parseItemSeq } from './core-types'
 import { getOrchSequence, noteOrchSequence, resolveOrchId } from './session-registry'
+import { applyTargetSelectionBeforeSend } from './target-selection'
 
 const BUSY_ERROR_RE = /masih bekerja|busy|turnactive|still working|in progress/i
 
@@ -102,6 +103,13 @@ export async function handleAgentSessionSend(params: unknown): Promise<SendReply
     return sendFailure({
       ok: false,
       refusal: refuse('agent_session_operation_invalid', { reason: 'requestMalformed' }, extracted.message)
+    })
+  }
+  const applied = await applyTargetSelectionBeforeSend(orchId, record.targetSelection)
+  if (!applied.ok) {
+    return sendFailure({
+      ok: false,
+      refusal: refuse('agent_session_operation_invalid', { reason: applied.reason }, applied.message)
     })
   }
   const clientMessageId =

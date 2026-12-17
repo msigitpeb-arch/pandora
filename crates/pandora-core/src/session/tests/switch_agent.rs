@@ -70,7 +70,8 @@ async fn switch_agent_agy_to_opencode_preserves_context_and_original_user_item()
     let hist = mgr.history(orch_id).await.unwrap();
     assert!(hist.items.iter().any(|i| matches!(
         &i.kind,
-        ItemKind::AgentSwitch { from, to } if from == "agy" && to == "opencode"
+        ItemKind::AgentSwitch { from, to, to_model }
+            if from == "agy" && to == "opencode" && to_model.as_deref() == Some("gpt-5")
     )));
 
     let sent_prompt = send_and_capture_prompt(&mgr, orch_id, "lanjut ya").await;

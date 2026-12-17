@@ -39,6 +39,7 @@ impl SessionManager {
             &self.events,
             orch.agent,
             agent.to_owned(),
+            model.map(str::to_owned),
         )?;
         self.emit_orch_changed(orch_id);
         Ok(())

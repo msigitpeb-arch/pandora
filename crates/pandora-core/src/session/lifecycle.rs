@@ -73,7 +73,7 @@ impl SessionManager {
         .await?;
         *session.stderr.lock().await = Some(proc.stderr.clone());
         let protocol = spec.structured.as_ref().map(|s| s.protocol);
-        let (adapter, info, event_rx) = match protocol {
+        let (adapter, info, event_rx, model_notice) = match protocol {
             Some(Protocol::ClaudeStream) => {
                 let (claude, info, rx) = ClaudeStreamAdapter::connect(
                     proc.stdout,
@@ -83,12 +83,13 @@ impl SessionManager {
                     model,
                     effort,
                 );
-                (ProtocolAdapter::ClaudeStream(claude), info, rx)
+                (ProtocolAdapter::ClaudeStream(claude), info, rx, None)
             }
             _ => {
                 let res = connect_acp_with_config(
                     &self.store,
                     orch.id,
+                    &spec.name,
                     proc.stdout,
                     proc.stdin,
                     &cwd,
@@ -96,7 +97,7 @@ impl SessionManager {
                 )
                 .await;
                 match res {
-                    Ok((acp, info, rx)) => (ProtocolAdapter::Acp(acp), info, rx),
+                    Ok((acp, info, rx, notice)) => (ProtocolAdapter::Acp(acp), info, rx, notice),
                     Err(err) => {
                         log_connect_failure(&mut proc.child, &proc.stderr, orch.id, &err).await;
                         return Err(err);
@@ -115,6 +116,13 @@ impl SessionManager {
             Some(child_handle),
         )
         .await;
+        if let Some(notice) = model_notice {
+            let _ = session
+                .buffer
+                .lock()
+                .await
+                .push_status(&self.store, &self.events, notice);
+        }
         Ok(())
     }
 
@@ -133,7 +141,12 @@ impl SessionManager {
                 .set_orchestrator_agent_session_id(session.orch_id, Some(sid));
         }
         let mut caps = info.capabilities;
-        apply_probed_models(&self.store, agent_id, &mut caps);
+        let protocol = self
+            .registry
+            .get(agent_id)
+            .and_then(|s| s.structured.as_ref())
+            .map(|s| s.protocol);
+        apply_probed_models(&self.store, agent_id, protocol, &mut caps);
         *session.caps.lock().await = caps;
         *session.adapter.lock().await = Some(adapter);
         *session.child_task.lock().await = child_handle;
@@ -304,14 +317,24 @@ fn format_with_stderr(stderr: Option<&StderrBuffer>, summary: &str) -> String {
 async fn connect_acp_with_config(
     store: &Store,
     orch_id: i64,
+    agent_name: &str,
     stdout: tokio::process::ChildStdout,
     stdin: tokio::process::ChildStdin,
     cwd: &std::path::Path,
     saved_session_id: Option<&str>,
-) -> Result<(AcpAdapter, StartInfo, mpsc::Receiver<AdapterEvent>), CoreError> {
+) -> Result<
+    (
+        AcpAdapter,
+        StartInfo,
+        mpsc::Receiver<AdapterEvent>,
+        Option<String>,
+    ),
+    CoreError,
+> {
     let (acp, mut info, rx) = AcpAdapter::connect(stdout, stdin, cwd, saved_session_id).await?;
-    apply_saved_acp_options(store, orch_id, &acp, &mut info.capabilities).await?;
-    Ok((acp, info, rx))
+    let notice =
+        apply_saved_acp_options(store, orch_id, agent_name, &acp, &mut info.capabilities).await?;
+    Ok((acp, info, rx, notice))
 }
 
 async fn log_connect_failure(

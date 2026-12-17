@@ -89,8 +89,10 @@ function buildStatusSummary(
     status: mapCoreState(state),
     ...(owned ? { hostExecutionOwned: true as const, hostExecutionPhase } : {}),
     latestPrompt: latestPromptFromHistory(hist),
-    ...(hist?.current_model ? { model: hist.current_model } : {}),
-    ...(hist?.current_effort ? { effort: hist.current_effort } : {}),
+    ...(hist?.current_model ?? meta?.model ? { model: hist?.current_model ?? meta?.model } : {}),
+    ...(hist?.current_effort ?? meta?.effort
+      ? { effort: hist?.current_effort ?? meta?.effort }
+      : {}),
     ...(awaitsApproval ? { awaitsApproval } : {}),
     runtimePermission: null,
     updatedAt: Date.now()

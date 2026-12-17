@@ -40,15 +40,23 @@ pub(crate) fn save_models_cache(store: &Store, agent_id: &str, caps: &SessionCap
     }
 }
 
-/// The CLI's own model list (from models_sync) beats the agent spec's static aliases.
-pub(crate) fn apply_probed_models(store: &Store, agent_id: &str, caps: &mut SessionCapabilities) {
+/// The CLI's own model list (from models_sync) beats the agent spec's static aliases,
+/// except when a live ACP session already reported its own non-empty model list.
+pub(crate) fn apply_probed_models(
+    store: &Store,
+    agent_id: &str,
+    protocol: Option<Protocol>,
+    caps: &mut SessionCapabilities,
+) {
+    let skip_overwrite = protocol != Some(Protocol::ClaudeStream) && !caps.models.is_empty();
     let probed = store
         .get_setting(&format!("agent.{agent_id}.models_meta"))
         .ok()
         .flatten()
         .is_some();
     match read_models_cache(store, agent_id).filter(|c| probed && !c.models.is_empty()) {
-        Some(cache) => caps.models = cache.models,
+        Some(cache) if !skip_overwrite => caps.models = cache.models,
+        Some(_) => {}
         None => save_models_cache(store, agent_id, caps),
     }
 }

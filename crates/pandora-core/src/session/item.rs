@@ -103,6 +103,11 @@ pub enum ItemKind {
     AgentSwitch {
         from: String,
         to: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to_model: Option<String>,
+    },
+    Status {
+        text: String,
     },
 }
 
@@ -119,6 +124,7 @@ impl ItemKind {
             Self::Error { .. } => "error",
             Self::Exited { .. } => "exited",
             Self::AgentSwitch { .. } => "agent_switch",
+            Self::Status { .. } => "status",
         }
     }
 
@@ -128,7 +134,8 @@ impl ItemKind {
             | Self::TurnEnd { .. }
             | Self::Error { .. }
             | Self::Exited { .. }
-            | Self::AgentSwitch { .. } => true,
+            | Self::AgentSwitch { .. }
+            | Self::Status { .. } => true,
             Self::Tool { status, .. } => {
                 matches!(status, ToolStatus::Completed | ToolStatus::Failed)
             }

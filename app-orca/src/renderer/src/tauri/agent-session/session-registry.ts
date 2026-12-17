@@ -1,3 +1,4 @@
+import type { StructuredAgentSessionTargetSelection } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { coreCall, isTauriRuntime } from '../core/core-client'
 import type { CoreProject } from '../api/repos-api'
 import { toOrcaAgentId } from '../api/tauri-agent-catalog'
@@ -23,6 +24,8 @@ function orchAliasSettingKey(orchId: number): string {
 export type CoreSessionMeta = {
   workspaceId: string
   agent: string
+  model?: string
+  effort?: string
 }
 
 export type CorePermissionMeta = {
@@ -38,6 +41,7 @@ const sessionMetaByOrch = new Map<number, CoreSessionMeta>()
 const revisionsByOrch = new Map<number, Map<string, number>>()
 const permissionsByOrch = new Map<number, Map<string, CorePermissionMeta>>()
 const maxSeqByOrch = new Map<number, number>()
+const targetSelectionByOrch = new Map<number, StructuredAgentSessionTargetSelection>()
 
 function cleanPath(p: string): string {
   return normalizePath(p.replace(/^\\\\\?\\/, ''))
@@ -105,6 +109,33 @@ export function hasSessionMeta(orchId: number): boolean {
 
 export function getSessionMeta(orchId: number): CoreSessionMeta | undefined {
   return sessionMetaByOrch.get(orchId)
+}
+
+export function updateSessionMeta(orchId: number, patch: Partial<CoreSessionMeta>): void {
+  const prev = sessionMetaByOrch.get(orchId)
+  sessionMetaByOrch.set(orchId, {
+    workspaceId: patch.workspaceId ?? prev?.workspaceId ?? '',
+    agent: patch.agent ?? prev?.agent ?? 'antigravity',
+    ...('model' in patch ? { model: patch.model } : prev?.model ? { model: prev.model } : {}),
+    ...('effort' in patch ? { effort: patch.effort } : prev?.effort ? { effort: prev.effort } : {})
+  })
+}
+
+export function setTargetSelection(
+  orchId: number,
+  selection: StructuredAgentSessionTargetSelection | null
+): void {
+  if (selection) {
+    targetSelectionByOrch.set(orchId, selection)
+  } else {
+    targetSelectionByOrch.delete(orchId)
+  }
+}
+
+export function getTargetSelection(
+  orchId: number
+): StructuredAgentSessionTargetSelection | undefined {
+  return targetSelectionByOrch.get(orchId)
 }
 
 function parseNumericOrchId(sessionId: string): number | null {
@@ -274,4 +305,5 @@ export function resetAgentSessionRegistryForTests(): void {
   revisionsByOrch.clear()
   permissionsByOrch.clear()
   maxSeqByOrch.clear()
+  targetSelectionByOrch.clear()
 }

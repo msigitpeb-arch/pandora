@@ -119,7 +119,7 @@ impl SessionManager {
             .get(&orch.agent)
             .ok_or_else(|| CoreError::Invalid(format!("unknown agent: {}", orch.agent)))?;
         let protocol = spec.structured.as_ref().map(|s| s.protocol);
-        let (adapter, info, event_rx) = match protocol {
+        let (adapter, info, event_rx, model_notice) = match protocol {
             Some(Protocol::ClaudeStream) => {
                 let model = read_setting_str(&self.store, &format!("orch.{orch_id}.model"));
                 let effort = read_setting_str(&self.store, &format!("orch.{orch_id}.effort"));
@@ -131,19 +131,33 @@ impl SessionManager {
                     model,
                     effort,
                 );
-                (ProtocolAdapter::ClaudeStream(claude), info, rx)
+                (ProtocolAdapter::ClaudeStream(claude), info, rx, None)
             }
             _ => {
                 let cwd = PathBuf::from(orch.worktree_path.as_deref().unwrap_or("."));
                 let (acp, mut info, rx) =
                     AcpAdapter::connect(reader, writer, &cwd, orch.agent_session_id.as_deref())
                         .await?;
-                apply_saved_acp_options(&self.store, orch.id, &acp, &mut info.capabilities).await?;
-                (ProtocolAdapter::Acp(acp), info, rx)
+                let notice = apply_saved_acp_options(
+                    &self.store,
+                    orch.id,
+                    &spec.name,
+                    &acp,
+                    &mut info.capabilities,
+                )
+                .await?;
+                (ProtocolAdapter::Acp(acp), info, rx, notice)
             }
         };
         self.finish_connect(&session, &orch.agent, adapter, info, event_rx, None)
             .await;
+        if let Some(notice) = model_notice {
+            session
+                .buffer
+                .lock()
+                .await
+                .push_status(&self.store, &self.events, notice)?;
+        }
         Ok(())
     }
 

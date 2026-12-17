@@ -1,4 +1,6 @@
 import { agentSessionFailureWords } from '../../../../shared/agent-session/failures/agent-session-failure-words'
+import { isStructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
+import { AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION } from '../../../../shared/agent-session/lifecycle/provider-switch/agent-session-provider-switch'
 import {
   isAgentJournalPromptIntent,
   type AgentJournalApprovalItem,
@@ -9,6 +11,7 @@ import {
   type AgentJournalStatusItem,
   type AgentJournalToolCallItem
 } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import { toOrcaAgentId } from '../api/tauri-agent-catalog'
 import type { CoreSessionItem, CoreSessionPlanEntry } from './core-types'
 
 function mapToolState(
@@ -94,6 +97,28 @@ function formatPlanText(entries: readonly CoreSessionPlanEntry[]): string {
   return entries.map((entry) => `[${entry.status}] ${entry.content}`).join('\n')
 }
 
+function mapAgentSwitchItem(
+  item: Extract<CoreSessionItem, { kind: 'agent_switch' }>
+): AgentJournalStatusItem {
+  const fromAgent = toOrcaAgentId(item.from)
+  const toAgent = toOrcaAgentId(item.to)
+  if (fromAgent && toAgent && isStructuredAgentId(fromAgent) && isStructuredAgentId(toAgent)) {
+    return {
+      kind: 'status',
+      presentation: AGENT_SESSION_HARNESS_SWITCHED_PRESENTATION,
+      text: `Switched from ${fromAgent} to ${toAgent}`,
+      harnessSwitch: {
+        fromAgent,
+        toAgent,
+        ...(typeof item.to_model === 'string' && item.to_model.length > 0
+          ? { toModel: item.to_model }
+          : {})
+      }
+    }
+  }
+  return { kind: 'status', text: `Switched agent from ${item.from} to ${item.to}.` }
+}
+
 function mapErrorItem(message: string): AgentJournalStatusItem {
   const words = agentSessionFailureWords(
     { kind: 'providerResponseFailed', detail: { text: message, audience: 'person' } },
@@ -133,7 +158,9 @@ function mapItemBody(item: CoreSessionItem, observedAt: number): AgentJournalIte
             : 'Agent exited.'
       }
     case 'agent_switch':
-      return { kind: 'status', text: `Switched agent from ${item.from} to ${item.to}.` }
+      return mapAgentSwitchItem(item)
+    case 'status':
+      return { kind: 'status', text: item.text }
     case 'plan':
       return { kind: 'status', text: formatPlanText(item.entries) }
   }

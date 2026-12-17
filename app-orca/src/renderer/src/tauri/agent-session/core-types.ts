@@ -54,7 +54,15 @@ export type CoreSessionItem =
   | { item_id: string; seq: number; kind: 'turn_end'; stop_reason: string; duration_ms: number }
   | { item_id: string; seq: number; kind: 'error'; message: string }
   | { item_id: string; seq: number; kind: 'exited'; code?: number | null }
-  | { item_id: string; seq: number; kind: 'agent_switch'; from: string; to: string }
+  | {
+      item_id: string
+      seq: number
+      kind: 'agent_switch'
+      from: string
+      to: string
+      to_model?: string | null
+    }
+  | { item_id: string; seq: number; kind: 'status'; text: string }
 
 export type CoreSessionHistory = {
   items: CoreSessionItem[]

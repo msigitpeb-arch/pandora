@@ -76,8 +76,22 @@ impl TurnBuffer {
         events: &broadcast::Sender<Event>,
         from: String,
         to: String,
+        to_model: Option<String>,
     ) -> Result<String, CoreError> {
-        let idx = self.push_item(ItemKind::AgentSwitch { from, to });
+        let idx = self.push_item(ItemKind::AgentSwitch { from, to, to_model });
+        let item = self.items[idx].clone();
+        persist_item(store, self.orch_id, &item)?;
+        emit_item(events, self.orch_id, &item);
+        Ok(item.item_id)
+    }
+
+    pub fn push_status(
+        &mut self,
+        store: &Store,
+        events: &broadcast::Sender<Event>,
+        text: String,
+    ) -> Result<String, CoreError> {
+        let idx = self.push_item(ItemKind::Status { text });
         let item = self.items[idx].clone();
         persist_item(store, self.orch_id, &item)?;
         emit_item(events, self.orch_id, &item);

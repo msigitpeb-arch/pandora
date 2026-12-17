@@ -206,11 +206,42 @@ describe('agent-session item-mapping', () => {
     expect(exited.body).toEqual({ kind: 'status', text: 'Agent exited (code 1).' })
 
     const switched = mapSessionItem(
-      { item_id: 'item-10', seq: 10, kind: 'agent_switch', from: 'agy', to: 'opencode' },
+      {
+        item_id: 'item-10',
+        seq: 10,
+        kind: 'agent_switch',
+        from: 'agy',
+        to: 'opencode',
+        to_model: 'opencode/big-pickle'
+      },
       1,
       900
     )
-    expect(switched.body).toEqual({ kind: 'status', text: 'Switched agent from agy to opencode.' })
+    expect(switched.body).toEqual({
+      kind: 'status',
+      presentation: 'harness-switched',
+      text: 'Switched from antigravity to opencode',
+      harnessSwitch: {
+        fromAgent: 'antigravity',
+        toAgent: 'opencode',
+        toModel: 'opencode/big-pickle'
+      }
+    })
+
+    const status = mapSessionItem(
+      {
+        item_id: 'item-10b',
+        seq: 11,
+        kind: 'status',
+        text: "OpenCode didn't accept model missing. Using Big Pickle instead."
+      },
+      1,
+      950
+    )
+    expect(status.body).toEqual({
+      kind: 'status',
+      text: "OpenCode didn't accept model missing. Using Big Pickle instead."
+    })
 
     const plan = mapSessionItem(
       {
