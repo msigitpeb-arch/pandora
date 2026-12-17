@@ -10,13 +10,14 @@ use tokio::task::JoinHandle;
 
 use super::acp::AcpAdapter;
 use super::acp_config::apply_saved_acp_options;
-use super::adapter::{AdapterEvent, ProtocolAdapter, SessionCapabilities};
+use super::adapter::{AdapterEvent, ModelOption, ProtocolAdapter, SessionCapabilities};
 use super::claude::ClaudeStreamAdapter;
 use super::context::{build_context_prompt, clear_pending_context, has_pending_context};
 pub use super::history::SessionHistory;
 use super::history::{load_items_from_db, load_session_history, read_setting_str};
 use super::item::{ItemKind, SessionState};
 use super::lifecycle::stop_session_handles;
+use super::models_cache::read_models_cache;
 use super::stderr::{truncate_chars, StderrBuffer};
 use super::turn::{emit_state, TurnBuffer};
 use crate::agents::spec::Protocol;
@@ -198,7 +199,18 @@ impl SessionManager {
         effort: Option<&str>,
     ) -> Result<(), CoreError> {
         let orch = self.require_chat_orch(orch_id)?;
+        let live_session = self.sessions.lock().await.get(&orch_id).cloned();
         if let Some(m) = model {
+            let session_models = if let Some(session) = &live_session {
+                session.caps.lock().await.models.clone()
+            } else {
+                Vec::new()
+            };
+            if !session_models.is_empty() {
+                ensure_model_available(&session_models, m)?;
+            } else if let Some(cache) = read_models_cache(&self.store, &orch.agent) {
+                ensure_model_available(&cache.models, m)?;
+            }
             self.store
                 .set_setting(&format!("orch.{orch_id}.model"), &json!(m))?;
         }
@@ -206,7 +218,7 @@ impl SessionManager {
             self.store
                 .set_setting(&format!("orch.{orch_id}.effort"), &json!(e))?;
         }
-        if let Some(session) = self.sessions.lock().await.get(&orch_id).cloned() {
+        if let Some(session) = live_session {
             let adapter = session.adapter.lock().await.clone();
             if let Some(adapter) = adapter {
                 let is_claude = matches!(adapter, ProtocolAdapter::ClaudeStream(_));
@@ -353,4 +365,16 @@ impl SessionManager {
         *session.state.lock().await = next;
         emit_state(&self.events, session.orch_id, next);
     }
+}
+
+pub(crate) fn ensure_model_available(models: &[ModelOption], id: &str) -> Result<(), CoreError> {
+    if let Some(m) = models.iter().find(|m| m.id == id) {
+        if let Some(reason) = &m.unavailable {
+            return Err(CoreError::Invalid(format!(
+                "{} needs a newer CLI: {reason}",
+                m.name
+            )));
+        }
+    }
+    Ok(())
 }

@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useAppStore } from '@/store/index'
 import { isGitRepoKind } from '../../../../../../shared/repository/repo-kind'
-import { finishProjectAddWithDefaultCheckout } from '../completion/project-added-default-checkout'
+import { finishProjectAddWithComposer } from '../completion/project-added-composer'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { worktreeRefreshOptions } from '../host-selection/add-repo-runtime-owner'
@@ -88,12 +88,10 @@ const AddProjectFromFolderDialog = React.memo(function AddProjectFromFolderDialo
       if (!mountedRef.current || gen !== addGenRef.current) {
         return
       }
-      await finishProjectAddWithDefaultCheckout({
+      await finishProjectAddWithComposer({
         repoId: repo.id,
-        source: runtimeEnvironmentId ? 'runtime_server_path' : 'local_folder_picker',
-        selectedPath: folderPath,
-        executionHostId: ownerOptions.executionHostId,
-        closeModal
+        closeModal,
+        getState: useAppStore.getState
       })
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)

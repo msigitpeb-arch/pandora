@@ -7,6 +7,7 @@ import { refuse } from '../../../../shared/agent-session/failures/agent-session-
 import type { AgentSessionModelOption } from '../../../../shared/agent-session/options/model-catalog/agent-session-model-option'
 import type { AgentSessionOptionsResult } from '../../../../shared/agent-session/options/protocol/agent-session-options-result'
 import type { RuntimeRpcResponse } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
+import { claudeListedModelLabel } from '../../../../shared/agent-session/options/model-catalog/claude-model-list-probe'
 import { coreCall } from '../core/core-client'
 import {
   errAgentSessionRpc,
@@ -18,23 +19,35 @@ import {
 import { epochForOrch, type CoreSessionHistory } from './core-types'
 import { getOrchSequence, resolveOrchId } from './session-registry'
 
-function buildOptionsResult(hist: CoreSessionHistory): AgentSessionOptionsResult {
+// The CLI reports the resolved id (claude-opus-5) while its list names the alias "Opus 5".
+function resolveListedModelId(hist: CoreSessionHistory): string | undefined {
+  const current = hist.current_model ?? undefined
+  if (!current || (hist.models ?? []).some((model) => model.id === current)) return current
+  const label = claudeListedModelLabel(current)
+  return (hist.models ?? []).find((model) => model.name === label)?.id ?? current
+}
+
+export function buildOptionsResult(hist: CoreSessionHistory): AgentSessionOptionsResult {
   const efforts: AgentSessionOptionChoice[] = (hist.effort_values ?? []).map((effort) => ({
     value: effort.id,
     label: effort.name || effort.id
   }))
   const defaultEffort = hist.current_effort ?? efforts[0]?.value
+  const resolvedCurrentId = resolveListedModelId(hist)
+  const listedCurrent = (hist.models ?? []).find((model) => model.id === resolvedCurrentId)
+  const currentId = listedCurrent?.unavailable ? undefined : resolvedCurrentId
   const models: AgentSessionModelOption[] = (hist.models ?? []).map((model) => ({
     id: model.id,
     label: model.name || model.id,
-    isDefault: hist.current_model ? model.id === hist.current_model : false,
+    isDefault: currentId ? model.id === currentId : false,
     ...(defaultEffort ? { defaultEffort } : {}),
+    ...(model.unavailable ? { unavailableReason: model.unavailable } : {}),
     efforts
   }))
-  if (hist.current_model && !models.some((model) => model.id === hist.current_model)) {
+  if (currentId && !models.some((model) => model.id === currentId)) {
     models.unshift({
-      id: hist.current_model,
-      label: hist.current_model,
+      id: currentId,
+      label: claudeListedModelLabel(currentId),
       isDefault: true,
       ...(defaultEffort ? { defaultEffort } : {}),
       efforts
@@ -44,7 +57,7 @@ function buildOptionsResult(hist: CoreSessionHistory): AgentSessionOptionsResult
     models,
     listedModelIds: models.map((model) => model.id),
     current: {
-      ...(hist.current_model ? { model: hist.current_model } : {}),
+      ...(currentId ? { model: currentId } : {}),
       ...(hist.current_effort ? { effort: hist.current_effort } : {})
     },
     conversationCommands: ['clear'],

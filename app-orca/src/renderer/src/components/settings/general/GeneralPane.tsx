@@ -43,6 +43,8 @@ import { getGeneralSubPageTitle, type GeneralSubPage } from './general-sub-pages
 import { useOpenInMenuDraft } from './OpenInMenuSetting'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { appStoreActions } from '@/store/actions'
+import { isTauriRuntime } from '@/tauri/core/core-client'
+import { usePandoraWorktreesDir } from './use-pandora-worktrees-dir'
 
 export function getDesktopPlatformFromUserAgent(userAgent: string): 'darwin' | 'win32' | 'other' {
   if (userAgent.includes('Mac')) {
@@ -177,6 +179,8 @@ function GeneralRootSettings({
   aboutMatches: boolean
 }): React.JSX.Element {
   const t = useTranslate()
+  const tauri = isTauriRuntime()
+  const pandoraWorktreesDir = usePandoraWorktreesDir()
   const nestWorkspaces = useNestWorkspacesSetting(hostScope, settings, updateSettings)
   const tabsEntries = getGeneralNavigationSearchEntries()
   const runtimeEntries = getGeneralProjectRuntimeSearchEntries()
@@ -211,9 +215,9 @@ function GeneralRootSettings({
               <SettingsNavigationRow
                 icon={<Folder className="size-4" />}
                 title={getGeneralSubPageTitle('folder', t)}
-                path={settings.workspaceDir}
+                path={tauri ? pandoraWorktreesDir : settings.workspaceDir}
                 value={
-                  nestWorkspaces.setting.state !== 'ready'
+                  tauri || nestWorkspaces.setting.state !== 'ready'
                     ? undefined
                     : nestWorkspaces.setting.value
                       ? t('settings.general.folder.perProject', 'Folder per project')

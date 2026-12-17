@@ -111,11 +111,9 @@ pub fn parse_claude_models(rows: &[Value]) -> Result<ProbeResult, String> {
     let mut seen = HashSet::new();
     let mut result = ProbeResult::default();
     let mut default_resolved: Option<String> = None;
+    let mut update_hints: Vec<String> = Vec::new();
 
     for row in rows {
-        if row.get("disabled").and_then(Value::as_bool) == Some(true) {
-            continue;
-        }
         let Some(id) = row
             .get("value")
             .and_then(Value::as_str)
@@ -136,20 +134,35 @@ pub fn parse_claude_models(rows: &[Value]) -> Result<ProbeResult, String> {
         if !seen.insert(id.to_owned()) {
             continue;
         }
+        let disabled = row.get("disabled").and_then(Value::as_bool) == Some(true);
+        let unavailable = if disabled {
+            if let Some(hint) = update_hint(row) {
+                update_hints.push(hint);
+            }
+            Some(row_description(row).unwrap_or("Unavailable").to_owned())
+        } else {
+            None
+        };
         let raw_name = row
             .get("displayName")
             .and_then(Value::as_str)
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .unwrap_or(id);
-        let name = strip_claude_prefix(raw_name);
+        let name = detailed_name(&strip_claude_prefix(raw_name), row);
         result.models.push(ModelOption {
             id: id.to_owned(),
             name,
+            unavailable,
         });
-        if let Some(efforts) = parse_claude_efforts(row) {
-            result.model_efforts.insert(id.to_owned(), efforts);
+        if !disabled {
+            if let Some(efforts) = parse_claude_efforts(row) {
+                result.model_efforts.insert(id.to_owned(), efforts);
+            }
         }
+    }
+    if !update_hints.is_empty() {
+        result.update_hint = Some(update_hints.join("; "));
     }
     let _ = default_resolved;
     if result.models.is_empty() {
@@ -170,13 +183,45 @@ fn parse_claude_efforts(row: &Value) -> Option<Vec<ModelOption>> {
             continue;
         };
         if seen.insert(level.to_owned()) {
-            out.push(ModelOption {
-                id: level.to_owned(),
-                name: effort_label(level),
-            });
+            out.push(ModelOption::new(level, effort_label(level)));
         }
     }
     (!out.is_empty()).then_some(out)
+}
+
+fn row_description(row: &Value) -> Option<&str> {
+    row.get("description")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+}
+
+fn update_hint(row: &Value) -> Option<String> {
+    let desc = row_description(row)?;
+    desc.to_ascii_lowercase()
+        .contains("update to")
+        .then(|| desc.to_owned())
+}
+
+/// Alias rows are named "Opus"; the version lives in the description ("Opus 5 · Best for ...").
+fn detailed_name(name: &str, row: &Value) -> String {
+    if name.chars().any(|c| c.is_ascii_digit()) {
+        return name.to_owned();
+    }
+    let lead = row
+        .get("description")
+        .and_then(Value::as_str)
+        .and_then(|d| d.split('·').next())
+        .map(str::trim)
+        .unwrap_or("");
+    let same_family = lead
+        .to_ascii_lowercase()
+        .starts_with(&name.to_ascii_lowercase());
+    if same_family && lead.chars().any(|c| c.is_ascii_digit()) {
+        lead.to_owned()
+    } else {
+        name.to_owned()
+    }
 }
 
 fn strip_claude_prefix(name: &str) -> String {
@@ -225,33 +270,63 @@ mod tests {
     fn parses_claude_success_with_default_disabled_and_efforts() {
         let line = "\x1b[2K\x1b[G{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"pandora-model-list\",\"response\":{\"models\":[{\"value\":\"default\",\"displayName\":\"Default\",\"resolvedModel\":\"claude-sonnet-4-5\"},{\"value\":\"claude-sonnet-4-5\",\"displayName\":\"Claude Sonnet 4.5\",\"supportsEffort\":true,\"supportedEffortLevels\":[\"low\",\"medium\",\"high\",\"xhigh\"]},{\"value\":\"claude-disabled\",\"displayName\":\"Disabled\",\"disabled\":true},{\"value\":\"claude-haiku-3-5\",\"displayName\":\"Claude Haiku 3.5\",\"supportsEffort\":false}]}}}";
         let res = parse_claude_line(line).unwrap().unwrap();
-        assert_eq!(res.models.len(), 2);
+        assert_eq!(res.models.len(), 3);
         assert_eq!(res.models[0].id, "claude-sonnet-4-5");
         assert_eq!(res.models[0].name, "Sonnet 4.5");
-        assert_eq!(res.models[1].id, "claude-haiku-3-5");
-        assert_eq!(res.models[1].name, "Haiku 3.5");
+        assert_eq!(res.models[0].unavailable, None);
+        assert_eq!(res.models[1].id, "claude-disabled");
+        assert_eq!(res.models[1].name, "Disabled");
+        assert_eq!(res.models[1].unavailable.as_deref(), Some("Unavailable"));
+        assert_eq!(res.models[2].id, "claude-haiku-3-5");
+        assert_eq!(res.models[2].name, "Haiku 3.5");
+        assert_eq!(res.models[2].unavailable, None);
         assert_eq!(
             res.model_efforts["claude-sonnet-4-5"],
             vec![
-                ModelOption {
-                    id: "low".into(),
-                    name: "Low".into()
-                },
-                ModelOption {
-                    id: "medium".into(),
-                    name: "Medium".into()
-                },
-                ModelOption {
-                    id: "high".into(),
-                    name: "High".into()
-                },
-                ModelOption {
-                    id: "xhigh".into(),
-                    name: "Extra high".into()
-                },
+                ModelOption::new("low", "Low"),
+                ModelOption::new("medium", "Medium"),
+                ModelOption::new("high", "High"),
+                ModelOption::new("xhigh", "Extra high"),
             ]
         );
+        assert!(!res.model_efforts.contains_key("claude-disabled"));
         assert!(!res.model_efforts.contains_key("claude-haiku-3-5"));
+    }
+
+    #[test]
+    fn keeps_disabled_models_in_order_and_joins_update_hints() {
+        let rows: Vec<Value> = serde_json::from_str(
+            r#"[
+                {"value":"sonnet","displayName":"Sonnet 5","supportsEffort":true,"supportedEffortLevels":["medium","high"]},
+                {"value":"fable","displayName":"Fable 5"},
+                {"value":"opus","displayName":"Opus","description":"Opus 5 · Best for everyday"},
+                {"value":"haiku","displayName":"Haiku","description":"Haiku 4.5 · Fastest"},
+                {"value":"cc-update-required-0","displayName":"Fable 5.1","disabled":true,"supportsEffort":true,"supportedEffortLevels":["high"],"description":"Update to 2.1.255+ to use Fable 5.1"},
+                {"value":"cc-update-required-1","displayName":"Opus 5.5","disabled":true,"description":"Update to 2.1.280+ to use Opus 5.5"}
+            ]"#,
+        )
+        .unwrap();
+        let res = parse_claude_models(&rows).unwrap();
+        assert_eq!(res.models.len(), 6);
+        assert_eq!(res.models[2].name, "Opus 5");
+        assert_eq!(res.models[3].name, "Haiku 4.5");
+        assert_eq!(res.models[4].id, "cc-update-required-0");
+        assert_eq!(res.models[4].name, "Fable 5.1");
+        assert_eq!(
+            res.models[4].unavailable.as_deref(),
+            Some("Update to 2.1.255+ to use Fable 5.1")
+        );
+        assert_eq!(res.models[5].id, "cc-update-required-1");
+        assert_eq!(res.models[5].name, "Opus 5.5");
+        assert_eq!(
+            res.models[5].unavailable.as_deref(),
+            Some("Update to 2.1.280+ to use Opus 5.5")
+        );
+        assert!(!res.model_efforts.contains_key("cc-update-required-0"));
+        assert_eq!(
+            res.update_hint.as_deref(),
+            Some("Update to 2.1.255+ to use Fable 5.1; Update to 2.1.280+ to use Opus 5.5")
+        );
     }
 
     #[test]

@@ -116,10 +116,7 @@ fn parse_codex_row(row: &Value, seen: &mut HashSet<String>, result: &mut ProbeRe
         .filter(|s| !s.is_empty())
         .unwrap_or(id)
         .to_owned();
-    result.models.push(ModelOption {
-        id: id.to_owned(),
-        name,
-    });
+    result.models.push(ModelOption::new(id, name));
     if let Some(efforts) = parse_codex_efforts(row) {
         result.model_efforts.insert(id.to_owned(), efforts);
     }
@@ -139,10 +136,7 @@ fn parse_codex_efforts(row: &Value) -> Option<Vec<ModelOption>> {
             continue;
         };
         if seen.insert(eff.to_owned()) {
-            out.push(ModelOption {
-                id: eff.to_owned(),
-                name: effort_label(eff),
-            });
+            out.push(ModelOption::new(eff, effort_label(eff)));
         }
     }
     (!out.is_empty()).then_some(out)
@@ -299,18 +293,9 @@ mod tests {
         assert_eq!(
             res.model_efforts["gpt-5-codex"],
             vec![
-                ModelOption {
-                    id: "minimal".into(),
-                    name: "Minimal".into()
-                },
-                ModelOption {
-                    id: "high".into(),
-                    name: "High".into()
-                },
-                ModelOption {
-                    id: "xhigh".into(),
-                    name: "Extra high".into()
-                },
+                ModelOption::new("minimal", "Minimal"),
+                ModelOption::new("high", "High"),
+                ModelOption::new("xhigh", "Extra high"),
             ]
         );
     }

@@ -3,6 +3,7 @@ mod acp_config;
 mod acp_parse;
 pub mod adapter;
 pub mod claude;
+mod claude_auth;
 mod claude_map;
 mod context;
 mod history;

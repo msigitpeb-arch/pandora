@@ -61,10 +61,7 @@ pub fn parse_agy_models(output: &str) -> Result<ProbeResult, String> {
             if grouped.get(fam.as_str()).is_some_and(|v| v.len() > 1) {
                 if emitted.insert(fam.as_str()) {
                     let name = family_display_name(&entry.label, *sep, level);
-                    result.models.push(ModelOption {
-                        id: fam.clone(),
-                        name,
-                    });
+                    result.models.push(ModelOption::new(fam.clone(), name));
                     if let Some(entries) = grouped.get(fam.as_str()) {
                         result
                             .model_efforts
@@ -74,10 +71,9 @@ pub fn parse_agy_models(output: &str) -> Result<ProbeResult, String> {
                 continue;
             }
         }
-        result.models.push(ModelOption {
-            id: entry.id.clone(),
-            name: entry.label.clone(),
-        });
+        result
+            .models
+            .push(ModelOption::new(entry.id.clone(), entry.label.clone()));
     }
     Ok(result)
 }
@@ -132,13 +128,7 @@ fn build_family_efforts(entries: &[(&str, &str)]) -> Vec<ModelOption> {
                 .position(|&l| l == *level)
                 .unwrap_or(usize::MAX);
             let name = extract_paren_suffix(label).unwrap_or_else(|| effort_label(level));
-            (
-                order,
-                ModelOption {
-                    id: (*level).to_owned(),
-                    name,
-                },
-            )
+            (order, ModelOption::new(*level, name))
         })
         .collect();
     items.sort_by_key(|(order, _)| *order);
@@ -215,18 +205,9 @@ only-id\t\r
         assert_eq!(
             argon_efforts,
             &vec![
-                ModelOption {
-                    id: "low".into(),
-                    name: "Low".into()
-                },
-                ModelOption {
-                    id: "medium".into(),
-                    name: "Medium".into()
-                },
-                ModelOption {
-                    id: "high".into(),
-                    name: "High".into()
-                },
+                ModelOption::new("low", "Low"),
+                ModelOption::new("medium", "Medium"),
+                ModelOption::new("high", "High"),
             ]
         );
 
@@ -234,14 +215,8 @@ only-id\t\r
         assert_eq!(
             neon_efforts,
             &vec![
-                ModelOption {
-                    id: "low".into(),
-                    name: "Low".into()
-                },
-                ModelOption {
-                    id: "high".into(),
-                    name: "High".into()
-                },
+                ModelOption::new("low", "Low"),
+                ModelOption::new("high", "High"),
             ]
         );
         assert!(!res.model_efforts.contains_key("gpt-oss-120b-medium"));

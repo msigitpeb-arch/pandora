@@ -6,6 +6,7 @@ export type AgentSessionModelOption = {
   id: string
   label: string
   description?: string
+  unavailableReason?: string
   isDefault: boolean
   defaultEffort?: string
   /** Transient display declaration; null is observed unknown, absence supplies no evidence. */

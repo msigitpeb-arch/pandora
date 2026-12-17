@@ -145,8 +145,9 @@ async function createWorktree(args: CreateWorktreeArgs): Promise<CreateWorktreeR
     worktree: buildWorktreeRecord({
       repoId: args.repoId,
       path: orch.worktree_path,
-      branch: orch.branch ?? branch,
-      isMainWorktree: false,
+      branch: orch.branch ?? '',
+      // A folder project's orchestrator has no branch and runs in the folder itself.
+      isMainWorktree: !orch.branch,
       createdAt,
       defaultDisplayName: args.displayName ?? args.name,
       meta: initialMeta

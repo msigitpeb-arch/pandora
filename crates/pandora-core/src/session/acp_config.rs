@@ -21,7 +21,12 @@ pub(super) async fn apply_saved_acp_options(
 fn resolve_saved_model(store: &Store, orch_id: i64, caps: &SessionCapabilities) -> Option<String> {
     let key = format!("orch.{orch_id}.model");
     let saved = read_setting_str(store, &key).filter(|s| !s.is_empty())?;
-    if caps.supports_dynamic_model && caps.models.iter().any(|m| m.id == saved) {
+    if caps.supports_dynamic_model
+        && caps
+            .models
+            .iter()
+            .any(|m| m.id == saved && m.unavailable.is_none())
+    {
         return Some(saved);
     }
     tracing::warn!(

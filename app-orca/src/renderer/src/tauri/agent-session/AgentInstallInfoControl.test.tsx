@@ -161,4 +161,46 @@ describe('AgentInstallInfoControl & agent-install-info', () => {
     expect(warnSpy).toHaveBeenCalledTimes(1)
     expect(mockState.refreshRoster).not.toHaveBeenCalled()
   })
+
+  it('renders CLI update note for claude when updateHint is present and omits it when absent', async () => {
+    const hint = 'Update to 2.1.255+ to use Fable 5.1; Update to 2.1.280+ to use Opus 5.5'
+    mockState.coreCall.mockResolvedValueOnce([
+      {
+        id: 'claude',
+        cli: { installed: true, version: '2.1.250', path: 'C:\\claude.exe' },
+        desktop_apps: [],
+        models: {
+          count: 4,
+          synced_at_unix: Math.floor(Date.now() / 1000),
+          source: 'cli',
+          update_hint: hint
+        }
+      },
+      {
+        id: 'codex',
+        cli: { installed: true, version: '0.2.0', path: 'C:\\codex.exe' },
+        desktop_apps: [],
+        models: {
+          count: 2,
+          synced_at_unix: Math.floor(Date.now() / 1000),
+          source: 'cli'
+        }
+      }
+    ])
+
+    const { rerender } = render(<AgentInstallInfoControl agentId="claude" />)
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          `CLI update needed: ${hint}. Run \`claude update\` in your terminal. Pandora never updates or signs in to your agents, to keep your account safe.`
+        )
+      ).toBeTruthy()
+    })
+
+    rerender(<AgentInstallInfoControl agentId="codex" />)
+    await waitFor(() => {
+      expect(screen.getByText(/2 models/)).toBeTruthy()
+    })
+    expect(screen.queryByText(/CLI update needed:/)).toBeNull()
+  })
 })

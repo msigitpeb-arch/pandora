@@ -66,10 +66,7 @@ fn spec_defaults(mgr: &SessionManager, agent: &str) -> (Vec<ModelOption>, Vec<Mo
         .map(|e| {
             e.values
                 .iter()
-                .map(|v| ModelOption {
-                    id: v.clone(),
-                    name: v.clone(),
-                })
+                .map(|v| ModelOption::new(v.clone(), v.clone()))
                 .collect()
         })
         .unwrap_or_default();
@@ -78,10 +75,7 @@ fn spec_defaults(mgr: &SessionManager, agent: &str) -> (Vec<ModelOption>, Vec<Mo
         .map(|st| {
             st.models
                 .iter()
-                .map(|m| ModelOption {
-                    id: m.id.clone(),
-                    name: m.name.clone(),
-                })
+                .map(|m| ModelOption::new(m.id.clone(), m.name.clone()))
                 .collect()
         })
         .unwrap_or_default();

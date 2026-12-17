@@ -3,6 +3,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use pandora_core::project::ProjectService;
+use pandora_core::store::project::ProjectKind;
 use pandora_core::store::Store;
 
 static SEQ: AtomicU64 = AtomicU64::new(1);
@@ -156,7 +157,7 @@ fn remove_orchestrator_respects_dirty_and_preserves_branch() {
 }
 
 #[test]
-fn remove_project_rejected_while_orchestrator_exists() {
+fn remove_project_with_orchestrator_keeps_worktree_on_disk() {
     let ws = TempWorkspace::new("remove-guard");
     let store = Store::open_in_memory().unwrap();
     let svc = ProjectService::new(&store, &ws.data_dir);
@@ -165,11 +166,37 @@ fn remove_project_rejected_while_orchestrator_exists() {
     let o1 = svc
         .create_orchestrator(project.id, "claude", "Fitur ABC", None)
         .unwrap();
-    assert!(svc.remove_project(project.id).is_err());
-
-    svc.remove_orchestrator(o1.id, false).unwrap();
     svc.remove_project(project.id).unwrap();
+
     assert!(svc.list_projects().unwrap().is_empty());
+    assert!(store.get_orchestrator(o1.id).unwrap().is_none());
+    assert!(std::path::Path::new(o1.worktree_path.as_deref().unwrap()).exists());
+}
+
+#[test]
+fn folder_orchestrator_reuses_folder_and_never_deletes_it() {
+    let ws = TempWorkspace::new("folder-orch");
+    let folder = ws.root.join("plain-folder");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("keep.txt"), "x").unwrap();
+    let store = Store::open_in_memory().unwrap();
+    let svc = ProjectService::new(&store, &ws.data_dir);
+    let project = svc
+        .add_project_with_kind(&folder, None, ProjectKind::Folder)
+        .unwrap();
+
+    let o1 = svc
+        .create_orchestrator(project.id, "claude", "A", None)
+        .unwrap();
+    let o2 = svc
+        .create_orchestrator(project.id, "agy", "B", None)
+        .unwrap();
+    assert_eq!(o1.id, o2.id);
+    assert_eq!(o1.worktree_path.as_deref(), Some(project.path.as_str()));
+    assert!(o1.branch.is_none());
+
+    svc.remove_orchestrator(o1.id, true).unwrap();
+    assert!(folder.join("keep.txt").exists());
 }
 
 #[test]

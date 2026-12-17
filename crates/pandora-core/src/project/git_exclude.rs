@@ -4,6 +4,10 @@ use super::git::git;
 use crate::CoreError;
 
 pub fn ensure_pandora_excluded(worktree: &Path) -> Result<(), CoreError> {
+    // Folder projects are not git checkouts, so there is nothing to exclude from.
+    if !worktree.join(".git").exists() {
+        return Ok(());
+    }
     let raw = git(worktree, &["rev-parse", "--git-path", "info/exclude"])?;
     let exclude_path = if Path::new(&raw).is_absolute() {
         PathBuf::from(raw)

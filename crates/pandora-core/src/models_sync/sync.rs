@@ -13,7 +13,7 @@ use crate::agents::{detect, AgentSpec, Registry};
 use crate::rpc_agent::read_structured_ack;
 use crate::server::Exit;
 use crate::session::adapter::ModelOption;
-use crate::session::models_cache::ModelsCache;
+use crate::session::models_cache::{available_model_count, ModelsCache};
 use crate::store::Store;
 
 pub const SYNC_TTL_SECS: u64 = 15 * 60;
@@ -187,7 +187,7 @@ pub async fn sync_one(store: &Store, spec: AgentSpec, force: bool) -> AgentSyncS
     let login = login_stamp(&id);
     match run_agent_probe(&id, &bin, det.version.as_deref()).await {
         Ok(res) => {
-            let count = res.models.len();
+            let count = available_model_count(&res.models);
             let meta = ModelsMeta {
                 cli_version: det.version,
                 synced_at_unix: now,
@@ -229,6 +229,10 @@ async fn run_agent_probe(
 }
 
 fn save_probe_result(store: &Store, agent_id: &str, res: ProbeResult, meta: &ModelsMeta) {
+    let hint = res
+        .update_hint
+        .map_or(serde_json::Value::Null, serde_json::Value::String);
+    let _ = store.set_setting(&format!("agent.{agent_id}.update_hint"), &hint);
     let effort_values = merge_effort_values(&res.model_efforts);
     let cache = ModelsCache {
         models: res.models,
@@ -287,7 +291,7 @@ fn read_cached_count(store: &Store, agent_id: &str) -> usize {
         .ok()
         .flatten()
         .and_then(|v| serde_json::from_value::<ModelsCache>(v).ok())
-        .map(|c| c.models.len())
+        .map(|c| available_model_count(&c.models))
         .unwrap_or(0)
 }
 

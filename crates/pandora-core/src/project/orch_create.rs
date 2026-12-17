@@ -5,7 +5,7 @@ use super::repo;
 use super::service::{path_to_str, ProjectService};
 use crate::fs_ops::guard::canonical_path;
 use crate::store::orchestrator::{NewOrchestrator, Orchestrator, NO_AGENT};
-use crate::store::project::Project;
+use crate::store::project::{Project, ProjectKind};
 use crate::CoreError;
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -49,7 +49,10 @@ impl<'a> ProjectService<'a> {
         opts: CreateOrchOptions<'_>,
     ) -> Result<Orchestrator, CoreError> {
         let agent = normalize_agent(opts.agent);
-        let project = self.require_git_project(opts.project_id)?;
+        let project = self.require_project(opts.project_id)?;
+        if project.kind == ProjectKind::Folder {
+            return self.folder_orchestrator(&project, agent);
+        }
         let project_root = PathBuf::from(&project.path);
         let base_ref = resolve_base(&project_root, opts.base)?;
         let number = self.store.max_orchestrator_number(opts.project_id)? + 1;
@@ -73,6 +76,31 @@ impl<'a> ProjectService<'a> {
                 branch: &branch,
             },
         )
+    }
+
+    // A folder has no git worktrees: its single orchestrator runs in the folder itself.
+    fn folder_orchestrator(
+        &self,
+        project: &Project,
+        agent: &str,
+    ) -> Result<Orchestrator, CoreError> {
+        let existing = self
+            .store
+            .list_orchestrators(project.id)?
+            .into_iter()
+            .find(|o| o.worktree_path.as_deref() == Some(project.path.as_str()));
+        if let Some(orch) = existing {
+            return Ok(orch);
+        }
+        let number = self.store.max_orchestrator_number(project.id)? + 1;
+        self.store.insert_orchestrator(NewOrchestrator {
+            project_id: project.id,
+            number,
+            slug: None,
+            agent,
+            worktree_path: Some(&project.path),
+            branch: None,
+        })
     }
 
     fn add_worktree_and_save(

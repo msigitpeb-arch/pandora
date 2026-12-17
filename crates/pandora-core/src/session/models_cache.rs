@@ -40,11 +40,36 @@ pub(crate) fn save_models_cache(store: &Store, agent_id: &str, caps: &SessionCap
     }
 }
 
+/// The CLI's own model list (from models_sync) beats the agent spec's static aliases.
+pub(crate) fn apply_probed_models(store: &Store, agent_id: &str, caps: &mut SessionCapabilities) {
+    let probed = store
+        .get_setting(&format!("agent.{agent_id}.models_meta"))
+        .ok()
+        .flatten()
+        .is_some();
+    match read_models_cache(store, agent_id).filter(|c| probed && !c.models.is_empty()) {
+        Some(cache) => caps.models = cache.models,
+        None => save_models_cache(store, agent_id, caps),
+    }
+}
+
+pub(crate) fn read_update_hint(store: &Store, agent_id: &str) -> Option<String> {
+    store
+        .get_setting(&format!("agent.{agent_id}.update_hint"))
+        .ok()??
+        .as_str()
+        .map(str::to_owned)
+}
+
 pub(crate) fn read_models_cache(store: &Store, agent_id: &str) -> Option<ModelsCache> {
     let val = store
         .get_setting(&format!("agent.{agent_id}.models_cache"))
         .ok()??;
     serde_json::from_value(val).ok()
+}
+
+pub(crate) fn available_model_count(models: &[ModelOption]) -> usize {
+    models.iter().filter(|m| m.unavailable.is_none()).count()
 }
 
 pub(crate) fn build_agent_chat_info(
@@ -58,10 +83,7 @@ pub(crate) fn build_agent_chat_info(
     } else {
         s.models
             .iter()
-            .map(|m| ModelOption {
-                id: m.id.clone(),
-                name: m.name.clone(),
-            })
+            .map(|m| ModelOption::new(m.id.clone(), m.name.clone()))
             .collect()
     };
     let effort_values = resolve_effort_values(spec, cache);
@@ -85,10 +107,7 @@ fn resolve_effort_values(spec: &AgentSpec, cache: Option<&ModelsCache>) -> Vec<M
         .map(|e| {
             e.values
                 .iter()
-                .map(|v| ModelOption {
-                    id: v.clone(),
-                    name: capitalize_first(v),
-                })
+                .map(|v| ModelOption::new(v.clone(), capitalize_first(v)))
                 .collect()
         })
         .unwrap_or_default()
@@ -151,10 +170,7 @@ mod tests {
         assert_eq!(with_empty.models[0].id, "gemini-4-hydrogen");
 
         let populated_cache = ModelsCache {
-            models: vec![ModelOption {
-                id: "cached-model".into(),
-                name: "Cached Model".into(),
-            }],
+            models: vec![ModelOption::new("cached-model", "Cached Model")],
             effort_values: vec![],
             model_efforts: BTreeMap::new(),
         };
@@ -162,5 +178,18 @@ mod tests {
             build_agent_chat_info(&spec, true, Some(&populated_cache)).expect("chat info");
         assert_eq!(with_cache.models.len(), 1);
         assert_eq!(with_cache.models[0].id, "cached-model");
+    }
+
+    #[test]
+    fn old_cache_json_without_unavailable_deserializes() {
+        let raw = r#"{
+            "models": [{"id": "sonnet", "name": "Sonnet 5"}],
+            "effort_values": [{"id": "high", "name": "High"}]
+        }"#;
+        let cache: ModelsCache = serde_json::from_str(raw).unwrap();
+        assert_eq!(cache.models.len(), 1);
+        assert_eq!(cache.models[0].id, "sonnet");
+        assert_eq!(cache.models[0].unavailable, None);
+        assert_eq!(available_model_count(&cache.models), 1);
     }
 }

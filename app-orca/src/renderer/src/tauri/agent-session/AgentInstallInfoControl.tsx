@@ -15,6 +15,26 @@ import {
 } from '../api/agent-install-info'
 import { refreshLocalStructuredAgentsRoster } from './claude-chat-mode'
 
+const UPDATE_COMMANDS: Partial<Record<string, string>> = {
+  claude: 'claude update'
+}
+
+const AGENT_DISPLAY_NAMES: Record<string, string> = {
+  agy: 'Antigravity',
+  claude: 'Claude',
+  codex: 'Codex',
+  gemini: 'Gemini',
+  opencode: 'OpenCode'
+}
+
+function formatUpdateHintMessage(agentId: string, hint: string): string {
+  const cmd = UPDATE_COMMANDS[agentId]
+  const action = cmd
+    ? `Run \`${cmd}\` in your terminal.`
+    : `Update the ${AGENT_DISPLAY_NAMES[agentId] ?? agentId} CLI in your terminal.`
+  return `CLI update needed: ${hint}. ${action} Pandora never updates or signs in to your agents, to keep your account safe.`
+}
+
 function formatAppVersion(version?: string): string {
   if (!version) return 'Installed'
   return version.startsWith('v') ? `Installed ${version}` : `Installed v${version}`
@@ -103,6 +123,11 @@ function AgentInstallInfoInner({ info }: { info: AgentInstallInfo }): React.JSX.
           {resyncing ? 'Syncing…' : 'Resync'}
         </Button>
       </div>
+      {info.models.updateHint && (
+        <p className="text-2xs text-destructive">
+          {formatUpdateHintMessage(info.id, info.models.updateHint)}
+        </p>
+      )}
       {error && <p className="text-2xs text-destructive">{error}</p>}
     </div>
   )

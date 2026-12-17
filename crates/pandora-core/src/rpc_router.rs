@@ -135,6 +135,22 @@ async fn handle_orch_remove(
     keep
 }
 
+async fn stop_project_orchestrators(state: &CoreState, req: &Request) {
+    let Some(project_id) = req.params.get("id").and_then(|v| v.as_i64()) else {
+        return;
+    };
+    let Ok(orches) = state.store.list_orchestrators(project_id) else {
+        return;
+    };
+    for orch in orches {
+        state.sessions.stop_orchestrator(orch.id).await;
+        stop_worktree_panes(state, orch.id).await;
+        if let Some(wt) = orch.worktree_path {
+            state.fs_watch.remove_path(std::path::Path::new(&wt));
+        }
+    }
+}
+
 async fn stop_worktree_panes(state: &CoreState, orch_id: i64) {
     let Ok(Some(orch)) = state.store.get_orchestrator(orch_id) else {
         return;
@@ -180,6 +196,9 @@ async fn dispatch_prefixed(
         Route::Hook => rpc_hook::dispatch(&state.status, &state.data_dir, req, out_tx).await,
         Route::Pane => rpc_pane::dispatch(&state.pty, &state.store, req, out_tx, attached).await,
         Route::Project => {
+            if req.method == "project.remove" {
+                stop_project_orchestrators(state, req).await;
+            }
             rpc_project::dispatch(&state.store, &state.data_dir, &state.events, req, out_tx).await
         }
         Route::Orch => dispatch_orch(state, req, out_tx, prefix).await,

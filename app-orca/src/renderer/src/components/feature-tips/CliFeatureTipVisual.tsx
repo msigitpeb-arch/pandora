@@ -6,6 +6,7 @@ import {
 } from '@/components/feature-wall/agents-orchestration/orchestration-types'
 import { usePrefersReducedMotion } from '@/hooks/theme/usePrefersReducedMotion'
 import { useTranslate } from '@/i18n/use-translate'
+import { isTauriRuntime } from '@/tauri/core/core-client'
 
 const CLI_AGENT_COMMANDS = [
   'orca worktree create --name auth-pr-1',
@@ -14,13 +15,21 @@ const CLI_AGENT_COMMANDS = [
   'orca orchestration dispatch --task pr2 --to w2'
 ]
 
+const PANDORA_CLI_AGENT_COMMANDS = [
+  'pandora orch new 1 --agent claude --slug auth-pr-1',
+  'pandora orch new 1 --agent claude --slug auth-pr-2',
+  'pandora task dispatch 1 --agent claude',
+  'pandora task dispatch 2 --agent codex'
+]
+
 export function CliFeatureTipVisual(): JSX.Element {
   const t = useTranslate()
   const reducedMotion = usePrefersReducedMotion()
+  const commands = isTauriRuntime() ? PANDORA_CLI_AGENT_COMMANDS : CLI_AGENT_COMMANDS
   const [animatedVisibleCommandCount, setAnimatedVisibleCommandCount] = useState(0)
   // Show the reduced-motion end state directly; only animation needs timer-backed state.
   const visibleCommandCount = reducedMotion
-    ? CLI_AGENT_COMMANDS.length
+    ? commands.length
     : animatedVisibleCommandCount
 
   useEffect(() => {
@@ -69,7 +78,7 @@ export function CliFeatureTipVisual(): JSX.Element {
               'Claude Code session started'
             )}
           </div>
-          {CLI_AGENT_COMMANDS.map((command, index) => {
+          {commands.map((command, index) => {
             const isVisible = index < visibleCommandCount
             const isCurrentLine = isVisible && index === visibleCommandCount - 1
             return (
