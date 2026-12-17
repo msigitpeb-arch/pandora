@@ -79,6 +79,9 @@ pub async fn run(
     store: Arc<Store>,
     mut shutdown_rx: watch::Receiver<Option<Exit>>,
 ) {
+    if std::env::var("PANDORA_MODEL_SYNC").is_ok_and(|v| v == "off") {
+        return;
+    }
     let mut ticker = tokio::time::interval(sync_interval());
     ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
     let mut login_ticker = tokio::time::interval(Duration::from_secs(LOGIN_CHECK_SECS));
