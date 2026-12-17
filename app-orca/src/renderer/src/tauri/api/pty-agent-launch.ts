@@ -72,11 +72,11 @@ export async function launchAgentPane(
   hooks?: LaunchAgentHooks
 ): Promise<PtySpawnResult> {
   if (!isTauriRuntime()) {
-    throw new Error('Agent PTY tidak tersedia di luar Tauri')
+    throw new Error('Agent terminals are only available in the Pandora app.')
   }
   const coreAgent = opts.launchAgent ? toCoreAgentId(opts.launchAgent) : null
   if (!coreAgent) {
-    throw new Error(`Agent "${opts.launchAgent ?? 'unknown'}" tidak didukung oleh core Pandora`)
+    throw new Error(`Agent "${opts.launchAgent ?? 'unknown'}" is not supported by Pandora yet.`)
   }
   const extracted = extractAgentLaunchOptions(opts)
   // Ignore renderer command, startupCommandDelivery, trustWorktreeId, and env so bypass flags never reach core.

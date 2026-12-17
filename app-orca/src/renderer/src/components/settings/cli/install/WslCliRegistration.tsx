@@ -19,6 +19,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { formatCliUserFacingDetail } from '@/lib/cli/cli-user-facing-detail'
+import { isTauriRuntime } from '@/tauri/core/core-client'
 
 type WslCliRegistrationProps = {
   currentPlatform: string
@@ -79,7 +80,7 @@ export function WslCliRegistration({
 
   const isEnabled = status?.state === 'installed'
   const isSupported = status?.supported ?? false
-  const commandName = status?.commandName ?? 'orca-ide'
+  const commandName = status?.commandName ?? (isTauriRuntime() ? 'pandora' : 'orca-ide')
 
   const handleInstall = async (): Promise<void> => {
     setBusyAction('install')
@@ -169,10 +170,15 @@ export function WslCliRegistration({
                     'Checking WSL CLI registration...'
                   )
                 : formatCliUserFacingDetail(status?.detail) ||
-                  t(
-                    'auto.components.settings.WslCliRegistration.7aa456a460',
-                    'Register `orca-ide` in ~/.local/bin inside WSL.'
-                  )}
+                  (isTauriRuntime()
+                    ? t(
+                        'auto.components.settings.WslCliRegistration.7aa456a460.pandora',
+                        'Register `pandora` in ~/.local/bin inside WSL.'
+                      )
+                    : t(
+                        'auto.components.settings.WslCliRegistration.7aa456a460',
+                        'Register `orca-ide` in ~/.local/bin inside WSL.'
+                      ))}
             </p>
           </div>
           <div className="flex items-center gap-2">

@@ -238,7 +238,7 @@ describe('pty-api', () => {
         rows: 24,
         launchAgent: 'aider'
       })
-    ).rejects.toThrow('tidak didukung')
+    ).rejects.toThrow('is not supported by Pandora yet')
     expect(mockState.coreCall).not.toHaveBeenCalled()
   })
 

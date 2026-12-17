@@ -29,6 +29,7 @@ import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { formatCliUserFacingDetail } from '@/lib/cli/cli-user-facing-detail'
 import { getShowInFileManagerLabel } from '@/lib/files/os-open/local-file-manager-label'
+import { isTauriRuntime } from '@/tauri/core/core-client'
 
 type CliSectionProps = {
   currentPlatform: string
@@ -38,24 +39,40 @@ type CliSectionProps = {
   wslCapabilitiesLoading?: boolean
 }
 
-function getInstallDescription(platform: string, t: Translate = translate): string {
+export function getInstallDescription(platform: string, t: Translate = translate): string {
+  const tauri = isTauriRuntime()
   if (platform === 'darwin') {
-    return t(
-      'auto.components.settings.CliSection.installDescription.darwin',
-      'Register `orca` in /usr/local/bin.'
-    )
+    return tauri
+      ? t(
+          'auto.components.settings.CliSection.installDescription.darwin.pandora',
+          'Register `pandora` in /usr/local/bin.'
+        )
+      : t(
+          'auto.components.settings.CliSection.installDescription.darwin',
+          'Register `orca` in /usr/local/bin.'
+        )
   }
   if (platform === 'linux') {
-    return t(
-      'auto.components.settings.CliSection.installDescription.linux',
-      'Register `orca-ide` in ~/.local/bin.'
-    )
+    return tauri
+      ? t(
+          'auto.components.settings.CliSection.installDescription.linux.pandora',
+          'Register `pandora` in ~/.local/bin.'
+        )
+      : t(
+          'auto.components.settings.CliSection.installDescription.linux',
+          'Register `orca-ide` in ~/.local/bin.'
+        )
   }
   if (platform === 'win32') {
-    return t(
-      'auto.components.settings.CliSection.installDescription.win32',
-      'Register `orca` in your user PATH.'
-    )
+    return tauri
+      ? t(
+          'auto.components.settings.CliSection.installDescription.win32.pandora',
+          'Register `pandora` in your user PATH.'
+        )
+      : t(
+          'auto.components.settings.CliSection.installDescription.win32',
+          'Register `orca` in your user PATH.'
+        )
   }
   return t(
     'auto.components.settings.CliSection.installDescription.unsupported',
@@ -63,7 +80,10 @@ function getInstallDescription(platform: string, t: Translate = translate): stri
   )
 }
 
-function getFallbackCommandName(platform: string): string {
+export function getFallbackCommandName(platform: string): string {
+  if (isTauriRuntime()) {
+    return 'pandora'
+  }
   return platform === 'linux' ? 'orca-ide' : 'orca'
 }
 

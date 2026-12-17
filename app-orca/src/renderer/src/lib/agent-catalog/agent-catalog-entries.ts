@@ -1,6 +1,7 @@
 import { TUI_AGENT_FAVICON_DOMAINS } from '../../../../shared/agent-launch/catalog/tui-agent-favicon-domains'
 import { TUI_AGENT_AUTO_PICK_ORDER } from '../../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { TuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent'
+import { isTauriRuntime } from '@/tauri/core/core-client'
 import { primaryAgentCatalogEntries } from './agent-catalog-entries-primary'
 import { secondaryAgentCatalogEntries } from './agent-catalog-entries-secondary'
 import type { AgentCatalogEntry } from './agent-catalog'
@@ -14,7 +15,9 @@ function agentOrderRank(agent: TuiAgent): number {
 }
 
 export function buildAgentCatalogEntries(): AgentCatalogEntry[] {
+  const tauri = isTauriRuntime()
   return [...primaryAgentCatalogEntries(), ...secondaryAgentCatalogEntries()]
+    .filter((entry) => !tauri || entry.id !== 'claude-agent-teams')
     .sort((a, b) => agentOrderRank(a.id) - agentOrderRank(b.id))
     .map((entry) => {
       const faviconDomain = TUI_AGENT_FAVICON_DOMAINS[entry.id]

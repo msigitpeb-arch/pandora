@@ -12,7 +12,7 @@ vi.mock('../core/core-client', () => ({
   onCoreReconnect: () => () => {}
 }))
 
-import { extractAgentLaunchOptions } from './pty-agent-launch'
+import { extractAgentLaunchOptions, launchAgentPane } from './pty-agent-launch'
 import { createTauriPtyApi } from './pty-api'
 import { resetWindowTabStartRegistry } from './pty-window-tab-registry'
 import { createTauriRuntimeApi } from './runtime-api'
@@ -221,5 +221,26 @@ describe('pty-agent-launch routing', () => {
       rows: 30
     })
     expect(startParams).not.toHaveProperty('bypass')
+  })
+
+  it('throws English error when launchAgentPane is called outside Tauri', async () => {
+    mockState.tauri = false
+    await expect(
+      launchAgentPane({
+        cols: 80,
+        rows: 24,
+        launchAgent: 'claude'
+      })
+    ).rejects.toThrow('Agent terminals are only available in the Pandora app.')
+  })
+
+  it('throws English error when launchAgent is not supported by Pandora core', async () => {
+    await expect(
+      launchAgentPane({
+        cols: 80,
+        rows: 24,
+        launchAgent: 'claude-agent-teams'
+      })
+    ).rejects.toThrow('Agent "claude-agent-teams" is not supported by Pandora yet.')
   })
 })
