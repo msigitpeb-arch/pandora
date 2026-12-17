@@ -13,7 +13,7 @@ use super::claude::ClaudeStreamAdapter;
 use super::history::read_setting_str;
 use super::item::SessionState;
 use super::manager::{OrchestratorSession, SessionManager};
-use super::models_cache::save_models_cache;
+use super::models_cache::{apply_probed_models, read_update_hint};
 use super::process::spawn_structured_process;
 use super::stderr::{truncate_chars, StderrBuffer};
 use super::turn::emit_state;
@@ -132,8 +132,9 @@ impl SessionManager {
                 .store
                 .set_orchestrator_agent_session_id(session.orch_id, Some(sid));
         }
-        save_models_cache(&self.store, agent_id, &info.capabilities);
-        *session.caps.lock().await = info.capabilities;
+        let mut caps = info.capabilities;
+        apply_probed_models(&self.store, agent_id, &mut caps);
+        *session.caps.lock().await = caps;
         *session.adapter.lock().await = Some(adapter);
         *session.child_task.lock().await = child_handle;
         let (local_tx, local_rx) = mpsc::channel(256);
@@ -243,6 +244,17 @@ async fn run_event_loop(
     }
 }
 
+fn with_update_hint(store: &Store, orch_id: i64, message: String) -> String {
+    let agent = store.get_orchestrator(orch_id).ok().flatten().map(|o| o.agent);
+    let Some(hint) = agent.and_then(|a| read_update_hint(store, &a)) else {
+        return message;
+    };
+    format!(
+        "{message}\n\nYour Claude CLI is out of date ({hint}). Run `claude update` in your terminal. \
+Pandora never updates or signs in to your agents, to keep your account safe."
+    )
+}
+
 async fn prepare_event(
     session: &OrchestratorSession,
     store: &Store,
@@ -258,7 +270,9 @@ async fn prepare_event(
                 return None;
             }
             let msg = format_with_stderr(stderr.as_ref(), &message);
-            Some(AdapterEvent::Error { message: msg })
+            Some(AdapterEvent::Error {
+                message: with_update_hint(store, session.orch_id, msg),
+            })
         }
         AdapterEvent::Exited { code } => {
             let mut buf = session.buffer.lock().await;

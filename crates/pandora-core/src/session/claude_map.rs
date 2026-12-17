@@ -144,6 +144,10 @@ fn parse_block_delta(state: &StreamParseState, event: &Value) -> ClaudeAction {
 }
 
 fn parse_assistant(val: &Value) -> ClaudeAction {
+    // The turn's error result reports it once, as a sign-in note instead of a chat reply.
+    if super::claude_auth::assistant_auth_failure(val) {
+        return ClaudeAction::Ignore;
+    }
     let Some(msg) = val.get("message") else {
         return ClaudeAction::Ignore;
     };
@@ -300,7 +304,11 @@ fn parse_result(val: &Value) -> ClaudeAction {
             .or_else(|| val.get("error").and_then(Value::as_str))
             .unwrap_or("Claude error")
             .to_owned();
-        Some(msg)
+        Some(if super::claude_auth::is_auth_failure(&msg) {
+            super::claude_auth::CLAUDE_AUTH_NOTE.to_owned()
+        } else {
+            msg
+        })
     } else {
         None
     };

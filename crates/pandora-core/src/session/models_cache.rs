@@ -40,6 +40,27 @@ pub(crate) fn save_models_cache(store: &Store, agent_id: &str, caps: &SessionCap
     }
 }
 
+/// The CLI's own model list (from models_sync) beats the agent spec's static aliases.
+pub(crate) fn apply_probed_models(store: &Store, agent_id: &str, caps: &mut SessionCapabilities) {
+    let probed = store
+        .get_setting(&format!("agent.{agent_id}.models_meta"))
+        .ok()
+        .flatten()
+        .is_some();
+    match read_models_cache(store, agent_id).filter(|c| probed && !c.models.is_empty()) {
+        Some(cache) => caps.models = cache.models,
+        None => save_models_cache(store, agent_id, caps),
+    }
+}
+
+pub(crate) fn read_update_hint(store: &Store, agent_id: &str) -> Option<String> {
+    store
+        .get_setting(&format!("agent.{agent_id}.update_hint"))
+        .ok()??
+        .as_str()
+        .map(str::to_owned)
+}
+
 pub(crate) fn read_models_cache(store: &Store, agent_id: &str) -> Option<ModelsCache> {
     let val = store
         .get_setting(&format!("agent.{agent_id}.models_cache"))

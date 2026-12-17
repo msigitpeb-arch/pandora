@@ -114,6 +114,9 @@ pub fn parse_claude_models(rows: &[Value]) -> Result<ProbeResult, String> {
 
     for row in rows {
         if row.get("disabled").and_then(Value::as_bool) == Some(true) {
+            if result.update_hint.is_none() {
+                result.update_hint = update_hint(row);
+            }
             continue;
         }
         let Some(id) = row
@@ -142,7 +145,7 @@ pub fn parse_claude_models(rows: &[Value]) -> Result<ProbeResult, String> {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .unwrap_or(id);
-        let name = strip_claude_prefix(raw_name);
+        let name = detailed_name(&strip_claude_prefix(raw_name), row);
         result.models.push(ModelOption {
             id: id.to_owned(),
             name,
@@ -177,6 +180,34 @@ fn parse_claude_efforts(row: &Value) -> Option<Vec<ModelOption>> {
         }
     }
     (!out.is_empty()).then_some(out)
+}
+
+fn update_hint(row: &Value) -> Option<String> {
+    let desc = row.get("description").and_then(Value::as_str)?.trim();
+    desc.to_ascii_lowercase()
+        .contains("update to")
+        .then(|| desc.to_owned())
+}
+
+/// Alias rows are named "Opus"; the version lives in the description ("Opus 5 · Best for ...").
+fn detailed_name(name: &str, row: &Value) -> String {
+    if name.chars().any(|c| c.is_ascii_digit()) {
+        return name.to_owned();
+    }
+    let lead = row
+        .get("description")
+        .and_then(Value::as_str)
+        .and_then(|d| d.split('·').next())
+        .map(str::trim)
+        .unwrap_or("");
+    let same_family = lead
+        .to_ascii_lowercase()
+        .starts_with(&name.to_ascii_lowercase());
+    if same_family && lead.chars().any(|c| c.is_ascii_digit()) {
+        lead.to_owned()
+    } else {
+        name.to_owned()
+    }
 }
 
 fn strip_claude_prefix(name: &str) -> String {
@@ -252,6 +283,24 @@ mod tests {
             ]
         );
         assert!(!res.model_efforts.contains_key("claude-haiku-3-5"));
+    }
+
+    #[test]
+    fn alias_rows_take_version_from_description_and_update_hint_is_kept() {
+        let rows: Vec<Value> = serde_json::from_str(
+            r#"[{"value":"opus","displayName":"Opus","description":"Opus 5 · Best for everyday"},
+                {"value":"haiku","displayName":"Haiku","description":"Haiku 4.5 · Fastest"},
+                {"value":"cc-update-required-1","displayName":"Opus 5.5","disabled":true,
+                 "description":"Update to 2.1.280+ to use Opus 5.5"}]"#,
+        )
+        .unwrap();
+        let res = parse_claude_models(&rows).unwrap();
+        assert_eq!(res.models[0].name, "Opus 5");
+        assert_eq!(res.models[1].name, "Haiku 4.5");
+        assert_eq!(
+            res.update_hint.as_deref(),
+            Some("Update to 2.1.280+ to use Opus 5.5")
+        );
     }
 
     #[test]

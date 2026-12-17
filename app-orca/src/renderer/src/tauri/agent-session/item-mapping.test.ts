@@ -195,6 +195,7 @@ describe('agent-session item-mapping', () => {
     )
     expect(error.body).toMatchObject({
       kind: 'status',
+      tone: 'error',
       failure: {
         kind: 'providerResponseFailed',
         detail: { text: 'Quota exceeded', audience: 'person' }

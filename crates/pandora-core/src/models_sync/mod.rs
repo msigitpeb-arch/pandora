@@ -19,6 +19,8 @@ pub const EFFORT_LEVELS: &[&str] = &["none", "minimal", "low", "medium", "high",
 pub struct ProbeResult {
     pub models: Vec<ModelOption>,
     pub model_efforts: BTreeMap<String, Vec<ModelOption>>,
+    /// What the CLI says an update would unlock, e.g. "Update to 2.1.280+ to use Opus 5.5".
+    pub update_hint: Option<String>,
 }
 
 pub fn effort_label(level: &str) -> String {

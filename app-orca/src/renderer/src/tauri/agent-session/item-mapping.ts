@@ -99,7 +99,7 @@ function mapErrorItem(message: string): AgentJournalStatusItem {
     { kind: 'providerResponseFailed', detail: { text: message, audience: 'person' } },
     { surface: 'row' }
   )
-  return { kind: 'status', ...words }
+  return { kind: 'status', tone: 'error', ...words }
 }
 
 function mapItemBody(item: CoreSessionItem, observedAt: number): AgentJournalItemBody {

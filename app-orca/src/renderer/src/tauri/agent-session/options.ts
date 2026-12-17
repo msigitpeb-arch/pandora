@@ -7,6 +7,7 @@ import { refuse } from '../../../../shared/agent-session/failures/agent-session-
 import type { AgentSessionModelOption } from '../../../../shared/agent-session/options/model-catalog/agent-session-model-option'
 import type { AgentSessionOptionsResult } from '../../../../shared/agent-session/options/protocol/agent-session-options-result'
 import type { RuntimeRpcResponse } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
+import { claudeListedModelLabel } from '../../../../shared/agent-session/options/model-catalog/claude-model-list-probe'
 import { coreCall } from '../core/core-client'
 import {
   errAgentSessionRpc,
@@ -34,7 +35,7 @@ function buildOptionsResult(hist: CoreSessionHistory): AgentSessionOptionsResult
   if (hist.current_model && !models.some((model) => model.id === hist.current_model)) {
     models.unshift({
       id: hist.current_model,
-      label: hist.current_model,
+      label: claudeListedModelLabel(hist.current_model),
       isDefault: true,
       ...(defaultEffort ? { defaultEffort } : {}),
       efforts
