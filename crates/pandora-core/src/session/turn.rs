@@ -77,11 +77,15 @@ impl TurnBuffer {
         &mut self,
         store: &Store,
         events: &broadcast::Sender<Event>,
-        from: String,
-        to: String,
-        to_model: Option<String>,
+        from: (String, Option<String>),
+        to: (String, Option<String>),
     ) -> Result<String, CoreError> {
-        let idx = self.push_item(ItemKind::AgentSwitch { from, to, to_model });
+        let idx = self.push_item(ItemKind::AgentSwitch {
+            from: from.0,
+            to: to.0,
+            from_model: from.1,
+            to_model: to.1,
+        });
         let item = self.items[idx].clone();
         persist_item(store, self.orch_id, &item)?;
         emit_item(events, self.orch_id, &item);

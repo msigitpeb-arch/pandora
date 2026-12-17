@@ -60,6 +60,7 @@ export type CoreSessionItem =
       kind: 'agent_switch'
       from: string
       to: string
+      from_model?: string | null
       to_model?: string | null
     }
   | { item_id: string; seq: number; kind: 'status'; text: string }

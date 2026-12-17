@@ -104,6 +104,8 @@ pub enum ItemKind {
         from: String,
         to: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
+        from_model: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         to_model: Option<String>,
     },
     Status {

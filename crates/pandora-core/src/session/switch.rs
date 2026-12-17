@@ -2,9 +2,11 @@ use pandora_proto::Event;
 use serde_json::json;
 
 use super::adapter::SessionCapabilities;
+use super::history::read_setting_str;
 use super::item::SessionState;
 use super::lifecycle::stop_session_handles;
 use super::manager::{ensure_model_available, SessionManager};
+use super::model_note::clear_model_change;
 use super::models_cache::read_models_cache;
 use crate::agents::spec::Protocol;
 use crate::events::topics;
@@ -30,6 +32,13 @@ impl SessionManager {
                 ensure_model_available(&cache.models, m)?;
             }
         }
+        let from_model = session
+            .caps
+            .lock()
+            .await
+            .current_model
+            .clone()
+            .or_else(|| read_setting_str(&self.store, &format!("orch.{orch_id}.model")));
         stop_session_handles(&session).await;
         *session.caps.lock().await = SessionCapabilities::default();
         self.set_state(&session, SessionState::Idle).await;
@@ -37,9 +46,8 @@ impl SessionManager {
         session.buffer.lock().await.push_agent_switch(
             &self.store,
             &self.events,
-            orch.agent,
-            agent.to_owned(),
-            model.map(str::to_owned),
+            (orch.agent, from_model),
+            (agent.to_owned(), model.map(str::to_owned)),
         )?;
         self.emit_orch_changed(orch_id);
         Ok(())
@@ -97,6 +105,7 @@ impl SessionManager {
         }
         self.store
             .set_setting(&format!("orch.{orch_id}.pending_context"), &json!("1"))?;
+        clear_model_change(&self.store, orch_id);
         Ok(())
     }
 

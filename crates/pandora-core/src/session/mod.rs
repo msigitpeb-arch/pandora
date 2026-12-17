@@ -11,6 +11,7 @@ pub mod item;
 pub mod jsonrpc;
 mod lifecycle;
 mod manager;
+mod model_note;
 pub(crate) mod models_cache;
 pub mod orchestrator_brief;
 mod paths;

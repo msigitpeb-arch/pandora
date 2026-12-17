@@ -15,6 +15,7 @@ use super::claude::ClaudeStreamAdapter;
 use super::history::{load_items_from_db, load_session_history, read_setting_str, SessionHistory};
 use super::item::{ItemKind, SessionState};
 use super::lifecycle::stop_session_handles;
+use super::model_note::record_model_change;
 use super::models_cache::read_models_cache;
 use super::orchestrator_brief::{mark_prompt_sent, prepare_prompt};
 use super::stderr::{truncate_chars, StderrBuffer};
@@ -217,8 +218,11 @@ impl SessionManager {
             } else if let Some(cache) = read_models_cache(&self.store, &orch.agent) {
                 ensure_model_available(&cache.models, m)?;
             }
-            self.store
-                .set_setting(&format!("orch.{orch_id}.model"), &json!(m))?;
+            let live_model = match &live_session {
+                Some(s) => s.caps.lock().await.current_model.clone(),
+                None => None,
+            };
+            record_model_change(&self.store, orch_id, m, live_model)?;
         }
         if let Some(e) = effort {
             self.store

@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 
 use super::context::{build_context_prompt, clear_pending_context, has_pending_context};
+use super::model_note::{clear_model_change, model_change_note};
 use crate::orch::chat_dispatch::{is_orchestration_enabled, max_workers_limit};
 use crate::store::orchestrator::Orchestrator;
 use crate::store::Store;
@@ -45,6 +46,8 @@ pub fn build_brief_block(max_workers: usize) -> String {
 pub fn prepare_prompt(store: &Store, orch: &Orchestrator, text: &str) -> Result<String, CoreError> {
     let base = if has_pending_context(store, orch.id) {
         build_context_prompt(store, orch.id, &orch.agent, text)?
+    } else if let Some(note) = model_change_note(store, &orch.agent, orch.id) {
+        format!("{note}\n\n{text}")
     } else {
         text.to_owned()
     };
@@ -59,6 +62,7 @@ pub fn mark_prompt_sent(store: &Store, orch: &Orchestrator) {
     if has_pending_context(store, orch.id) {
         clear_pending_context(store, orch.id);
     }
+    clear_model_change(store, orch.id);
     if should_send_brief(store, orch) {
         let _ = store.set_setting(&brief_sent_key(orch.id), &json!("1"));
     }

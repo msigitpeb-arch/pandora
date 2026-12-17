@@ -27,20 +27,52 @@ pub(super) fn build_context_prompt(
     if selected.is_empty() {
         return Ok(new_text.to_owned());
     }
+    let me = speaker_label(active_agent, active_model(store, orch_id).as_deref());
     Ok(format!(
-        "[Konteks percakapan dari agent sebelumnya]\n{}\n[Akhir konteks percakapan sebelumnya]\n\nPesan baru:\n{new_text}",
+        "[Pandora: conversation so far]\n\
+         Pandora keeps this chat's history when the user switches agents or models. \
+         Each earlier reply is labeled with the agent and model that wrote it.\n\
+         You are now {me}. Replies from other agents or models were not written by you: \
+         use them as context, but don't correct, disown, or apologize for them. \
+         If the user asks which agent or model you are, answer only for yourself.\n\n\
+         {}\n[End of conversation so far]\n\nNew message from the user:\n{new_text}",
         selected.join("\n")
     ))
 }
 
-fn format_history_lines(items: &[SessionItem], fallback_agent: &str) -> Vec<(bool, String)> {
-    let mut current_agent = items
+pub(super) fn active_model(store: &Store, orch_id: i64) -> Option<String> {
+    read_setting_str(store, &format!("orch.{orch_id}.model"))
+}
+
+pub(super) fn speaker_label(agent: &str, model: Option<&str>) -> String {
+    let name = match agent {
+        "agy" => "Antigravity",
+        "opencode" => "OpenCode",
+        "claude" => "Claude",
+        "codex" => "Codex",
+        "gemini" => "Gemini CLI",
+        other => other,
+    };
+    match model.filter(|m| !m.is_empty()) {
+        Some(m) => format!("{name} (model {m})"),
+        None => name.to_owned(),
+    }
+}
+
+fn first_speaker<'a>(items: &'a [SessionItem], fallback: &'a str) -> (&'a str, Option<&'a str>) {
+    items
         .iter()
         .find_map(|it| match &it.kind {
-            ItemKind::AgentSwitch { from, .. } => Some(from.as_str()),
+            ItemKind::AgentSwitch {
+                from, from_model, ..
+            } => Some((from.as_str(), from_model.as_deref())),
             _ => None,
         })
-        .unwrap_or(fallback_agent);
+        .unwrap_or((fallback, None))
+}
+
+fn format_history_lines(items: &[SessionItem], fallback_agent: &str) -> Vec<(bool, String)> {
+    let (mut agent, mut model) = first_speaker(items, fallback_agent);
     let mut lines = Vec::new();
     for item in items {
         match &item.kind {
@@ -50,9 +82,12 @@ fn format_history_lines(items: &[SessionItem], fallback_agent: &str) -> Vec<(boo
             }
             ItemKind::Agent { text } => {
                 let body = truncate_message(text, MAX_MESSAGE_CHARS);
-                lines.push((false, format!("Agent ({current_agent}): {body}")));
+                lines.push((false, format!("{}: {body}", speaker_label(agent, model))));
             }
-            ItemKind::AgentSwitch { to, .. } => current_agent = to.as_str(),
+            ItemKind::AgentSwitch { to, to_model, .. } => {
+                agent = to.as_str();
+                model = to_model.as_deref();
+            }
             _ => {}
         }
     }
