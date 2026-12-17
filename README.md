@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/msigitpeb-arch/pandora/actions/workflows/ci.yml"><img src="https://github.com/msigitpeb-arch/pandora/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="https://github.com/msigitpeb-arch/pandora/releases"><img src="https://img.shields.io/github/v/release/msigitpeb-arch/pandora?include_prereleases&style=flat" alt="Latest release" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat" alt="Platforms: Windows, macOS, Linux" />
