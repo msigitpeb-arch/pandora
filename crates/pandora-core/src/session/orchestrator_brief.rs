@@ -30,7 +30,7 @@ pub fn build_brief_block(max_workers: usize) -> String {
     format!(
         "[Workspace Orchestrator Context]\n\
          You are the workspace orchestrator. Coordinate work by delegating tasks to sub-agents instead of doing all implementation yourself.\n\
-         Available CLI commands:\n\
+         Available CLI commands (the `pandora` CLI is already on your PATH):\n\
          - pandora task create \"<title>\" --spec \"<spec>\"\n\
          - pandora task dispatch <id> --agent <claude|agy|codex|opencode|gemini> --open-in chat\n\
          - pandora task list\n\

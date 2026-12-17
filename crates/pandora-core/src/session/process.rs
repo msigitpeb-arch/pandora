@@ -126,6 +126,17 @@ fn resolve_launch_args(
 }
 
 pub fn build_session_env(store: &Store, orch_id: i64) -> BTreeMap<String, String> {
+    let base_path = std::env::var_os("PATH").map(|v| v.to_string_lossy().into_owned());
+    let pandora_bin = crate::cli_env::pandora_cli_path();
+    build_session_env_with_cli(store, orch_id, pandora_bin.as_deref(), base_path.as_deref())
+}
+
+fn build_session_env_with_cli(
+    store: &Store,
+    orch_id: i64,
+    pandora_bin: Option<&Path>,
+    base_path: Option<&str>,
+) -> BTreeMap<String, String> {
     let mut env = BTreeMap::new();
     if let Ok(Some(orch)) = store.get_orchestrator(orch_id) {
         if let (Some(root_id), Ok(Some(worker))) =
@@ -137,11 +148,13 @@ pub fn build_session_env(store: &Store, orch_id: i64) -> BTreeMap<String, String
             if let Some(task_id) = worker.task_id {
                 env.insert("PANDORA_TASK_ID".into(), task_id.to_string());
             }
+            crate::cli_env::apply_pandora_cli_env(&mut env, pandora_bin, base_path);
             return env;
         }
     }
     env.insert("PANDORA_ORCH_ID".into(), orch_id.to_string());
     env.insert("PANDORA_ROLE".into(), "orchestrator".into());
+    crate::cli_env::apply_pandora_cli_env(&mut env, pandora_bin, base_path);
     env
 }
 
@@ -166,7 +179,7 @@ fn build_command(
 
 #[cfg(test)]
 mod tests {
-    use super::build_session_env;
+    use super::{build_session_env, build_session_env_with_cli};
     use crate::store::orchestrator::NewOrchestrator;
     use crate::store::Store;
 
@@ -240,5 +253,27 @@ mod tests {
         assert_eq!(env.get("PANDORA_ROLE").map(String::as_str), Some("worker"));
         assert_eq!(env.get("PANDORA_WORKER_ID"), Some(&worker.id.to_string()));
         assert_eq!(env.get("PANDORA_TASK_ID"), Some(&task.id.to_string()));
+    }
+
+    #[test]
+    fn build_session_env_prepends_pandora_cli_when_present() {
+        let (store, _, root_id) = setup_store_with_root();
+        let dir = crate::cli_env::tests::TempDir::new();
+        let bin_name = if cfg!(windows) {
+            "pandora.exe"
+        } else {
+            "pandora"
+        };
+        let bin = dir.0.join(bin_name);
+        std::fs::write(&bin, b"").unwrap();
+
+        let env = build_session_env_with_cli(&store, root_id, Some(&bin), Some("/usr/bin"));
+        let path_val = env.get("PATH").unwrap();
+        let first = std::env::split_paths(path_val).next().unwrap();
+        assert_eq!(first, dir.0);
+        assert_eq!(
+            env.get("PANDORA_CLI").map(String::as_str),
+            Some(bin.to_string_lossy().as_ref())
+        );
     }
 }
