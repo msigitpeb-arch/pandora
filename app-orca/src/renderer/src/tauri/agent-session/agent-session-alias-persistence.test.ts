@@ -80,6 +80,7 @@ describe('Tauri agent-session alias persistence and reload recovery', () => {
   })
 
   it('persists alias on create and resolves UUID across empty registry reload', async () => {
+    mockState.orches[0].open_in = 'terminal'
     const runtime = createTauriRuntimeApi()
     const created = await runtime.call({
       method: 'agentSession.create',

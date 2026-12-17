@@ -149,7 +149,10 @@ async fn switch_while_working_returns_error() {
         .switch_agent(orch_id, "opencode", None, None)
         .await
         .unwrap_err();
-    assert_eq!(err.to_string(), "agent masih bekerja");
+    assert_eq!(
+        err.to_string(),
+        "The agent is still working. Wait for it to finish, then try again."
+    );
 }
 
 #[tokio::test]

@@ -12,6 +12,7 @@ import { errorMessage, isRecord, okAgentSessionRpc, readNonEmptyString } from '.
 import { epochForOrch, parseItemSeq, type CoreSessionHistory } from './core-types'
 import { buildHistoryPage } from './history'
 import {
+  hasSessionMeta,
   isValidSessionId,
   noteOrchSequence,
   persistSessionAlias,
@@ -161,6 +162,51 @@ async function saveSessionAlias(
   }
 }
 
+async function canReuseRootOrch(root: CoreOrch): Promise<boolean> {
+  if (hasSessionMeta(root.id)) return false
+  if (root.open_in !== 'chat') return true
+  try {
+    const hist = await coreCall<CoreSessionHistory>('session.history', {
+      orchestrator_id: root.id
+    })
+    return !Array.isArray(hist?.items) || hist.items.length === 0
+  } catch {
+    return false
+  }
+}
+
+async function createChildChatOrch(
+  root: CoreOrch,
+  coreId: CoreAgentId,
+  options: unknown
+): Promise<{ orch?: CoreOrch; errorReply?: CreateReply }> {
+  const opts = isRecord(options) ? options : undefined
+  const model = opts ? readNonEmptyString(opts, 'model') : undefined
+  const effort = opts ? readNonEmptyString(opts, 'effort') : undefined
+  try {
+    const orch = await coreCall<CoreOrch>('orch.create', {
+      project_id: root.project_id,
+      parent_id: root.id,
+      agent: coreId,
+      open_in: 'chat',
+      ...(model ? { model } : {}),
+      ...(effort ? { effort } : {})
+    })
+    return { orch }
+  } catch (error) {
+    return {
+      errorReply: createRefusal({
+        ok: false,
+        refusal: refuse(
+          'structured_agent_session_unsupported',
+          { reason: 'hostUnsupported', ownerVerdict: 'exited' },
+          errorMessage(error)
+        )
+      })
+    }
+  }
+}
+
 export async function handleAgentSessionCreate(params: unknown): Promise<CreateReply> {
   const record = isRecord(params) ? params : {}
   const worktree = readNonEmptyString(record, 'worktree')
@@ -184,8 +230,8 @@ export async function handleAgentSessionCreate(params: unknown): Promise<CreateR
       )
     })
   }
-  const orch = await resolveOrchByWorktree(worktree)
-  if (!orch) {
+  const root = await resolveOrchByWorktree(worktree)
+  if (!root) {
     return createRefusal({
       ok: false,
       refusal: refuse(
@@ -195,8 +241,16 @@ export async function handleAgentSessionCreate(params: unknown): Promise<CreateR
       )
     })
   }
-  const setChatError = await applyOrchChatMode(orch.id, coreId, record.options)
-  if (setChatError) return setChatError
+  let orch: CoreOrch
+  if (await canReuseRootOrch(root)) {
+    const setChatError = await applyOrchChatMode(root.id, coreId, record.options)
+    if (setChatError) return setChatError
+    orch = root
+  } else {
+    const created = await createChildChatOrch(root, coreId, record.options)
+    if (created.errorReply || !created.orch) return created.errorReply!
+    orch = created.orch
+  }
   const aliasError = await saveSessionAlias(envelopeSessionId, orch.id)
   if (aliasError) return aliasError
 

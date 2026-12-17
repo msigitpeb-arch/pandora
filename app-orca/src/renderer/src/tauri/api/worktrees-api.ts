@@ -24,13 +24,17 @@ import {
 } from './git-change-signal'
 import { clearBoundPaneByPtyId } from './pty-window-tab-registry'
 import {
+  isRootOrch,
+  parseWorktreeId,
+  resolveRootWorktreeId
+} from './worktree-orch-id'
+import {
   type CoreOrch,
   type WorktreeMetaStore,
   DEFAULT_WORKTREE_META,
   buildWorktreeRecord,
   fetchDetectedList,
   normalizePath,
-  parseWorktreeId,
   toFullBranchRef
 } from './worktrees-mapping'
 import { createWorktreeUnsupportedApi } from './worktrees-unsupported'
@@ -133,7 +137,11 @@ async function createWorktree(args: CreateWorktreeArgs): Promise<CreateWorktreeR
 
   const orch = await coreCall<CoreOrch>('orch.create', params)
   registerWorktreeRepoPath(orch.worktree_path, args.repoId)
-  const id = `${args.repoId}::${orch.worktree_path}`
+  const orches = await coreCall<CoreOrch[]>('orch.list', {
+    project_id: Number(args.repoId)
+  }).catch(() => [])
+  const roots = (Array.isArray(orches) ? orches : []).filter(isRootOrch)
+  const id = resolveRootWorktreeId(args.repoId, orch, roots.length > 0 ? roots : [orch])
   const createdAt = orch.created_at * 1000
   const initialMeta = buildInitialWorktreeMeta(args, createdAt)
   await updateMetaBlob<WorktreeMetaStore>(META_KEYS.WORKTREES, DEFAULT_WORKTREE_META, (cur) => ({
@@ -143,6 +151,7 @@ async function createWorktree(args: CreateWorktreeArgs): Promise<CreateWorktreeR
 
   return {
     worktree: buildWorktreeRecord({
+      id,
       repoId: args.repoId,
       path: orch.worktree_path,
       branch: orch.branch ?? '',
@@ -186,10 +195,16 @@ async function removeWorktree(args: {
   force?: boolean
 }): Promise<RemoveWorktreeResult | WorktreeRemovalRefusedReply> {
   if (!isTauriRuntime()) return {}
-  const { repoId, path } = parseWorktreeId(args.worktreeId)
+  const { repoId, path, orchId } = parseWorktreeId(args.worktreeId)
   const orches = await coreCall<CoreOrch[]>('orch.list', { project_id: Number(repoId) })
+  const roots = (Array.isArray(orches) ? orches : []).filter(isRootOrch)
   const targetNorm = normalizePath(path)
-  const match = orches.find((o) => normalizePath(o.worktree_path) === targetNorm)
+  const match =
+    orchId !== undefined
+      ? roots.find((o) => o.id === orchId)
+      : roots
+          .filter((o) => normalizePath(o.worktree_path) === targetNorm)
+          .sort((a, b) => a.id - b.id)[0]
   if (!match) {
     return {
       refused: {
@@ -199,7 +214,13 @@ async function removeWorktree(args: {
       message: 'Worktree ini bukan milik Pandora dan tidak dapat dihapus dari sini.'
     }
   }
-  await stopWorktreePanes(match.worktree_path)
+  const matchNorm = normalizePath(match.worktree_path)
+  const sharedWithSibling = roots.some(
+    (o) => o.id !== match.id && normalizePath(o.worktree_path) === matchNorm
+  )
+  if (!sharedWithSibling) {
+    await stopWorktreePanes(match.worktree_path)
+  }
   await coreCall('orch.remove', { id: match.id, force: Boolean(args.force) })
   await updateMetaBlob<WorktreeMetaStore>(META_KEYS.WORKTREES, DEFAULT_WORKTREE_META, (cur) => {
     const next = { ...cur }

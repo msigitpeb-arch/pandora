@@ -18,6 +18,8 @@ use crate::CoreError;
 struct CreateOrchParams {
     project_id: i64,
     #[serde(default)]
+    parent_id: Option<i64>,
+    #[serde(default)]
     agent: Option<String>,
     #[serde(default)]
     title: String,
@@ -165,8 +167,9 @@ async fn create_orch_record(
 ) -> Result<Orchestrator, CoreError> {
     let store = Arc::clone(&state.store);
     let data_dir = state.data_dir.clone();
-    let (project_id, agent, title, name, branch, base) = (
+    let (project_id, parent_id, agent, title, name, branch, base) = (
         p.project_id,
+        p.parent_id,
         p.agent.clone(),
         p.title.clone(),
         p.name.clone(),
@@ -176,6 +179,7 @@ async fn create_orch_record(
     tokio::task::spawn_blocking(move || {
         ProjectService::new(&store, &data_dir).create_orchestrator_with(CreateOrchOptions {
             project_id,
+            parent_id,
             agent: agent.as_deref(),
             title: &title,
             name: name.as_deref(),

@@ -2,7 +2,8 @@ import type { StructuredAgentSessionTargetSelection } from '../../../../shared/a
 import { coreCall, isTauriRuntime } from '../core/core-client'
 import type { CoreProject } from '../api/repos-api'
 import { toOrcaAgentId } from '../api/tauri-agent-catalog'
-import { type CoreOrch, normalizePath, parseWorktreeId } from '../api/worktrees-mapping'
+import { buildWorktreeId, isRootOrch, parseWorktreeId } from '../api/worktree-orch-id'
+import { type CoreOrch, normalizePath } from '../api/worktrees-mapping'
 import type { CoreSessionItem, CoreSessionPermissionOption } from './core-types'
 
 const SESSION_ID_RE = /^[A-Za-z0-9-]{1,64}$/
@@ -54,19 +55,24 @@ export function stripWorktreeSelectorPrefix(selector: string): string {
 
 export async function resolveOrchByWorktree(worktreeSelector: string): Promise<CoreOrch | null> {
   if (!isTauriRuntime()) return null
-  const { repoId, path } = parseWorktreeId(stripWorktreeSelectorPrefix(worktreeSelector))
+  const { repoId, path, orchId } = parseWorktreeId(stripWorktreeSelectorPrefix(worktreeSelector))
   const projectId = Number(repoId)
   if (!repoId || !Number.isInteger(projectId) || projectId <= 0 || !path) {
     return null
   }
   const orches = await coreCall<CoreOrch[]>('orch.list', { project_id: projectId })
   if (!Array.isArray(orches)) return null
+  const roots = orches.filter(isRootOrch)
+  if (orchId !== undefined) {
+    return roots.find((orch) => orch.id === orchId) ?? null
+  }
   const target = cleanPath(path)
-  return (
-    orches.find(
-      (orch) => typeof orch.worktree_path === 'string' && cleanPath(orch.worktree_path) === target
-    ) ?? null
+  const matching = roots.filter(
+    (orch) => typeof orch.worktree_path === 'string' && cleanPath(orch.worktree_path) === target
   )
+  if (matching.length === 0) return null
+  matching.sort((a, b) => a.id - b.id)
+  return matching[0]
 }
 
 export function registerSession(
@@ -212,12 +218,19 @@ export function buildOrchMeta(orch: CoreOrch): Partial<CoreSessionMeta> | undefi
     typeof orch.project_id === 'number' &&
     typeof orch.worktree_path === 'string' &&
     orch.worktree_path.length > 0
-      ? `${orch.project_id}::${orch.worktree_path}`
+      ? buildWorktreeId(String(orch.project_id), orch.worktree_path)
       : undefined
   if (!workspaceId && !orcaAgent) return undefined
   return {
     ...(workspaceId ? { workspaceId } : {}),
     ...(orcaAgent ? { agent: orcaAgent } : {})
+  }
+}
+
+export function unbindSession(sessionId: string): void {
+  const orchId = sessionToOrchId.get(sessionId) ?? parseNumericOrchId(sessionId)
+  if (orchId !== null) {
+    sessionMetaByOrch.delete(orchId)
   }
 }
 

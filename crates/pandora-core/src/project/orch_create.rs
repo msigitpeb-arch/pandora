@@ -11,6 +11,7 @@ use crate::CoreError;
 #[derive(Debug, Default, Clone, Copy)]
 pub struct CreateOrchOptions<'a> {
     pub project_id: i64,
+    pub parent_id: Option<i64>,
     pub agent: Option<&'a str>,
     pub title: &'a str,
     pub name: Option<&'a str>,
@@ -36,6 +37,7 @@ impl<'a> ProjectService<'a> {
     ) -> Result<Orchestrator, CoreError> {
         self.create_orchestrator_with(CreateOrchOptions {
             project_id,
+            parent_id: None,
             agent: Some(agent),
             title,
             name: None,
@@ -50,8 +52,11 @@ impl<'a> ProjectService<'a> {
     ) -> Result<Orchestrator, CoreError> {
         let agent = normalize_agent(opts.agent);
         let project = self.require_project(opts.project_id)?;
+        if let Some(parent_id) = opts.parent_id {
+            return self.create_child_orchestrator(opts.project_id, parent_id, agent, opts);
+        }
         if project.kind == ProjectKind::Folder {
-            return self.folder_orchestrator(&project, agent);
+            return self.folder_orchestrator(&project, agent, opts);
         }
         let project_root = PathBuf::from(&project.path);
         let base_ref = resolve_base(&project_root, opts.base)?;
@@ -78,25 +83,53 @@ impl<'a> ProjectService<'a> {
         )
     }
 
-    // A folder has no git worktrees: its single orchestrator runs in the folder itself.
+    fn create_child_orchestrator(
+        &self,
+        project_id: i64,
+        parent_id: i64,
+        agent: &str,
+        opts: CreateOrchOptions<'_>,
+    ) -> Result<Orchestrator, CoreError> {
+        let parent = self.store.get_orchestrator(parent_id)?.ok_or_else(|| {
+            CoreError::Invalid(format!("no such parent orchestrator: {parent_id}"))
+        })?;
+        if parent.parent_id.is_some() {
+            return Err(CoreError::Invalid(
+                "parent orchestrator must be a root".into(),
+            ));
+        }
+        if parent.project_id != project_id {
+            return Err(CoreError::Invalid(
+                "parent orchestrator belongs to a different project".into(),
+            ));
+        }
+        let number = self.store.max_orchestrator_number(project_id)? + 1;
+        let slug = optional_slug(opts.name, opts.title);
+        self.store.insert_orchestrator_with_parent(
+            NewOrchestrator {
+                project_id,
+                number,
+                slug: slug.as_deref(),
+                agent,
+                worktree_path: parent.worktree_path.as_deref(),
+                branch: parent.branch.as_deref(),
+            },
+            Some(parent_id),
+        )
+    }
+
     fn folder_orchestrator(
         &self,
         project: &Project,
         agent: &str,
+        opts: CreateOrchOptions<'_>,
     ) -> Result<Orchestrator, CoreError> {
-        let existing = self
-            .store
-            .list_orchestrators(project.id)?
-            .into_iter()
-            .find(|o| o.worktree_path.as_deref() == Some(project.path.as_str()));
-        if let Some(orch) = existing {
-            return Ok(orch);
-        }
         let number = self.store.max_orchestrator_number(project.id)? + 1;
+        let slug = optional_slug(opts.name, opts.title);
         self.store.insert_orchestrator(NewOrchestrator {
             project_id: project.id,
             number,
-            slug: None,
+            slug: slug.as_deref(),
             agent,
             worktree_path: Some(&project.path),
             branch: None,
@@ -157,6 +190,19 @@ impl<'a> ProjectService<'a> {
             std::fs::create_dir_all(parent)?;
         }
         Ok(dir)
+    }
+}
+
+fn optional_slug(name: Option<&str>, title: &str) -> Option<String> {
+    let src = name
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(title)
+        .trim();
+    if src.is_empty() {
+        None
+    } else {
+        Some(repo::slugify(src))
     }
 }
 

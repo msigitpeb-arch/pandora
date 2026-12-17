@@ -11,6 +11,9 @@ use super::item::{ItemKind, PermissionOption, PermissionStatus, SessionItem, Ses
 use crate::store::Store;
 use crate::CoreError;
 
+pub(super) const AGENT_BUSY_MSG: &str =
+    "The agent is still working. Wait for it to finish, then try again.";
+
 pub struct TurnBuffer {
     pub(super) orch_id: i64,
     pub(super) worktree_path: Option<PathBuf>,

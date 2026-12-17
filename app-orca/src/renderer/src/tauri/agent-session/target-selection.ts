@@ -19,7 +19,7 @@ import {
   updateSessionMeta
 } from './session-registry'
 
-const BUSY_ERROR_RE = /masih bekerja|busy|turnactive|still working|in progress/i
+const BUSY_ERROR_RE = /busy|turnactive|still working|in progress/i
 
 type TuiAgent = Parameters<typeof toCoreAgentId>[0]
 type TargetReply = RuntimeRpcResponse<AgentSessionMutationResult<AgentSessionTargetSelectionResult>>

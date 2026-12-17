@@ -6,7 +6,8 @@ import {
   handleAgentSessionRelease,
   handleAgentSessionRespondToApproval
 } from './cancel-respond'
-import { okAgentSessionRpc } from './capabilities'
+import { isRecord, okAgentSessionRpc, readNonEmptyString } from './capabilities'
+import { unbindSession } from './session-registry'
 import { handleAgentSessionCreate } from './create'
 import { handleAgentSessionHistory } from './history'
 import { handleAgentSessionOptions, handleAgentSessionSetOption } from './options'
@@ -48,8 +49,11 @@ export async function dispatchAgentSessionCall(
       return handleAgentSessionHold()
     case 'agentSession.release':
       return handleAgentSessionRelease()
-    case 'agentSession.close':
+    case 'agentSession.close': {
+      const sessionId = isRecord(params) ? readNonEmptyString(params, 'sessionId') : undefined
+      if (sessionId) unbindSession(sessionId)
       return okAgentSessionRpc('tauri-agent-session-close', { ok: true })
+    }
     default:
       return null
   }

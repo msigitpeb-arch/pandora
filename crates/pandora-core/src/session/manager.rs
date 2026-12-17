@@ -370,7 +370,7 @@ impl SessionManager {
             st,
             SessionState::Starting | SessionState::Working | SessionState::Blocked
         ) {
-            return Err(CoreError::Invalid("agent masih bekerja".into()));
+            return Err(CoreError::Invalid(super::turn::AGENT_BUSY_MSG.into()));
         }
         Ok(())
     }

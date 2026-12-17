@@ -43,6 +43,8 @@ struct IdParams {
 struct CreateOrchParams {
     project_id: i64,
     #[serde(default)]
+    parent_id: Option<i64>,
+    #[serde(default)]
     agent: Option<String>,
     #[serde(default)]
     title: String,
@@ -202,6 +204,7 @@ async fn handle_orch_create(store: &Arc<Store>, data_dir: &Path, req: &Request) 
     run_json(store, data_dir, req, |svc, p: CreateOrchParams| {
         svc.create_orchestrator_with(CreateOrchOptions {
             project_id: p.project_id,
+            parent_id: p.parent_id,
             agent: p.agent.as_deref(),
             title: &p.title,
             name: p.name.as_deref(),

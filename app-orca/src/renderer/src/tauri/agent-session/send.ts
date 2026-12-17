@@ -11,7 +11,7 @@ import { epochForOrch, parseItemSeq } from './core-types'
 import { getOrchSequence, noteOrchSequence, resolveOrchId } from './session-registry'
 import { applyTargetSelectionBeforeSend } from './target-selection'
 
-const BUSY_ERROR_RE = /masih bekerja|busy|turnactive|still working|in progress/i
+const BUSY_ERROR_RE = /busy|turnactive|still working|in progress/i
 
 type SendReply = RuntimeRpcResponse<AgentSessionMutationResult<AgentSessionSendResult>>
 

@@ -1,0 +1,2 @@
+ALTER TABLE orchestrator ADD COLUMN parent_id INTEGER REFERENCES orchestrator(id) ON DELETE CASCADE;
+ALTER TABLE orchestrator ADD COLUMN is_orchestrator INTEGER NOT NULL DEFAULT 0;

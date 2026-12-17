@@ -174,7 +174,7 @@ fn remove_project_with_orchestrator_keeps_worktree_on_disk() {
 }
 
 #[test]
-fn folder_orchestrator_reuses_folder_and_never_deletes_it() {
+fn folder_orchestrator_creates_new_root_each_time_and_never_deletes_folder() {
     let ws = TempWorkspace::new("folder-orch");
     let folder = ws.root.join("plain-folder");
     std::fs::create_dir_all(&folder).unwrap();
@@ -191,12 +191,74 @@ fn folder_orchestrator_reuses_folder_and_never_deletes_it() {
     let o2 = svc
         .create_orchestrator(project.id, "agy", "B", None)
         .unwrap();
-    assert_eq!(o1.id, o2.id);
+    assert_ne!(o1.id, o2.id);
+    assert_eq!(o1.parent_id, None);
+    assert_eq!(o2.parent_id, None);
     assert_eq!(o1.worktree_path.as_deref(), Some(project.path.as_str()));
+    assert_eq!(o2.worktree_path.as_deref(), Some(project.path.as_str()));
     assert!(o1.branch.is_none());
 
     svc.remove_orchestrator(o1.id, true).unwrap();
     assert!(folder.join("keep.txt").exists());
+    assert!(store.get_orchestrator(o2.id).unwrap().is_some());
+}
+
+#[test]
+fn child_orchestrator_shares_root_path_and_cascades_on_root_remove() {
+    use pandora_core::project::CreateOrchOptions;
+
+    let ws = TempWorkspace::new("child-orch");
+    let store = Store::open_in_memory().unwrap();
+    let svc = ProjectService::new(&store, &ws.data_dir);
+    let project = svc.add_project(&ws.repo).unwrap();
+    let root = svc
+        .create_orchestrator(project.id, "claude", "Root", None)
+        .unwrap();
+    let wt_before = git(&ws.repo, &["worktree", "list", "--porcelain"]);
+
+    let child1 = svc
+        .create_orchestrator_with(CreateOrchOptions {
+            project_id: project.id,
+            parent_id: Some(root.id),
+            agent: Some("agy"),
+            title: "Child 1",
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(child1.parent_id, Some(root.id));
+    assert_eq!(child1.worktree_path, root.worktree_path);
+    assert_eq!(child1.branch, root.branch);
+    assert_eq!(
+        git(&ws.repo, &["worktree", "list", "--porcelain"]),
+        wt_before
+    );
+
+    let err = svc
+        .create_orchestrator_with(CreateOrchOptions {
+            project_id: project.id,
+            parent_id: Some(child1.id),
+            agent: Some("agy"),
+            title: "Grandchild",
+            ..Default::default()
+        })
+        .unwrap_err();
+    assert!(err.to_string().contains("must be a root"));
+
+    svc.remove_orchestrator(child1.id, false).unwrap();
+    assert!(store.get_orchestrator(root.id).unwrap().is_some());
+    assert!(Path::new(root.worktree_path.as_deref().unwrap()).exists());
+
+    let child2 = svc
+        .create_orchestrator_with(CreateOrchOptions {
+            project_id: project.id,
+            parent_id: Some(root.id),
+            agent: Some("agy"),
+            title: "Child 2",
+            ..Default::default()
+        })
+        .unwrap();
+    svc.remove_orchestrator(root.id, true).unwrap();
+    assert!(store.get_orchestrator(child2.id).unwrap().is_none());
 }
 
 #[test]
