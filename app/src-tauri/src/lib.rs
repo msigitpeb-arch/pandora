@@ -5,6 +5,7 @@
 
 mod commands;
 mod core_launch;
+mod core_version;
 mod ipc;
 mod recovery;
 
@@ -18,7 +19,9 @@ pub fn run() {
         .manage(CoreBridge::default())
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) && window.label() == "main" {
-                window.app_handle().state::<CoreBridge>().shutdown();
+                tauri::async_runtime::block_on(
+                    window.app_handle().state::<CoreBridge>().shutdown_core(),
+                );
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -38,7 +41,7 @@ pub fn run() {
     };
     app.run(|app_handle, event| {
         if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit) {
-            app_handle.state::<CoreBridge>().shutdown();
+            tauri::async_runtime::block_on(app_handle.state::<CoreBridge>().shutdown_core());
         }
     });
 }

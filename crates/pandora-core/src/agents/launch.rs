@@ -51,7 +51,12 @@ pub fn strip_bypass_args(spec: &AgentSpec, extra_args: &[String]) -> Vec<String>
 pub fn build_args(spec: &AgentSpec, opts: &LaunchOptions) -> Result<Vec<String>, CoreError> {
     let mut args = spec.default_args.clone();
     if let Some(model) = &opts.model {
-        push_model(spec, model, &mut args)?;
+        let resolved = if spec.id == "agy" {
+            crate::models_sync::probe_agy::resolve_agy_launch_model(model, opts.effort.as_deref())
+        } else {
+            model.clone()
+        };
+        push_model(spec, &resolved, &mut args)?;
     }
     if let Some(effort) = &opts.effort {
         push_effort(spec, effort, &mut args)?;

@@ -78,6 +78,10 @@ pub async fn dispatch(
         "agent.start" => handle_start(registry, pty, status, chat, store, req).await,
         "agent.status" => handle_status(status, req),
         "agent.status_list" => handle_status_list(status, req.id),
+        "agent.refresh_models" => {
+            crate::models_sync::rpc::handle_refresh(registry, store, req).await
+        }
+        "agent.install_info" => crate::agents::install_info::handle_rpc(registry, store, req).await,
         _ => return None,
     };
     Some(out_tx.send(Message::Response(resp)).await.is_ok())
@@ -107,7 +111,7 @@ async fn handle_list(registry: &Registry, store: &Store, req_id: u64) -> Respons
     }
 }
 
-fn read_structured_ack(store: &Store, agent_id: &str) -> bool {
+pub(crate) fn read_structured_ack(store: &Store, agent_id: &str) -> bool {
     matches!(
         store.get_setting(&format!("agent.structured_ack.{agent_id}")),
         Ok(Some(serde_json::Value::Bool(true)))
@@ -182,7 +186,7 @@ async fn prepare_spawn(
         .get(&cfg.agent)
         .ok_or_else(|| CoreError::Invalid(format!("unknown agent: {}", cfg.agent)))?;
     let args = build_args(spec, &cfg.opts)?;
-    let bin_path = find_binary_core(&spec.id, &spec.binary).await?;
+    let bin_path = find_binary_core(spec).await?;
     let rules = registry.status_rules(&cfg.agent).cloned();
     let chat_mode = spec.chat;
     let cwd = cfg.cwd.clone();
@@ -363,11 +367,12 @@ fn resolve_agent_cwd(
         .map_err(|m| err_resp(req_id, ErrorCode::InvalidMessage, m))
 }
 
-pub(crate) async fn find_binary_core(agent_id: &str, binary: &str) -> Result<PathBuf, CoreError> {
-    let bin = binary.to_owned();
-    match tokio::task::spawn_blocking(move || which::which(&bin)).await {
-        Ok(Ok(path)) => Ok(path),
-        Ok(Err(_)) => Err(CoreError::Invalid(format!(
+pub(crate) async fn find_binary_core(spec: &AgentSpec) -> Result<PathBuf, CoreError> {
+    let agent_id = spec.id.clone();
+    let spec_owned = spec.clone();
+    match tokio::task::spawn_blocking(move || crate::agents::resolve_binary(&spec_owned)).await {
+        Ok(Some(resolved)) => Ok(resolved.path),
+        Ok(None) => Err(CoreError::Invalid(format!(
             "agent '{agent_id}' is not installed"
         ))),
         Err(err) => Err(CoreError::Pty(err.to_string())),

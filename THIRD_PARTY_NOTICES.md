@@ -31,3 +31,7 @@ SOFTWARE.
 ### File yang berasal dari Orca
 
 Seluruh isi `app-orca/` berasal dari Orca commit `c942c1987c0a37c81a7b3eb7ba2c3e637e7afc77` (lihat `app-orca/ORCA_SOURCE_COMMIT`), disalin dengan `git archive` dari path `src`, `native`, `config`, `resources`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `components.json`, dan `LICENSE`. Ditambah `app-orca/cloud/packages/connector-contract` dari commit yang sama (tipe yang dipakai renderer). Perubahan Pandora atas file itu tercatat di riwayat git setelah commit impor.
+
+Format probe daftar model CLI (agy, opencode, codex, claude) di `crates/pandora-core/src/models_sync/` diporting dari Orca (`src/main/antigravity/antigravity-model-listing.ts`, `src/main/acp/acp-dialects/antigravity-model-families.ts`, `src/main/opencode/model-launch/opencode-model-catalog-listing.ts`, `src/main/codex/structured/catalog/codex-structured-model-catalog.ts`, `src/shared/agent-session/options/model-catalog/claude-model-list-probe.ts`).
+
+Lokasi CLI Codex bawaan di dalam app desktop (macOS `.app` dan Windows MSIX) di `crates/pandora-core/src/agents/desktop.rs` diporting dari Orca (`src/shared/shell/command-resolution/codex-app-launcher.ts`, `src/shared/shell/command-resolution/windows-codex-app-dirs.ts`).

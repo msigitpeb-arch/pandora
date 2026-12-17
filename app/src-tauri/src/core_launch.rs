@@ -24,8 +24,10 @@ pub fn resolve_core_binary() -> Result<PathBuf, String> {
     if let Some(p) = sibling_core_binary() {
         return Ok(p);
     }
-    if let Ok(p) = which::which(core_exe_name()) {
-        return Ok(p);
+    if cfg!(debug_assertions) {
+        if let Ok(p) = which::which(core_exe_name()) {
+            return Ok(p);
+        }
     }
     if let Some(p) = dev_target_binary() {
         return Ok(p);
@@ -75,7 +77,9 @@ pub fn spawn_core_process(bin: &Path) -> Result<(), String> {
 
 pub async fn connect_or_start(endpoint: &str) -> Result<Connection, String> {
     if let Ok(conn) = pandora_proto::connect(endpoint).await {
-        return Ok(conn);
+        if let Some(matched) = crate::core_version::ensure_matching_core(conn, endpoint).await? {
+            return Ok(matched);
+        }
     }
     let bin = resolve_core_binary()?;
     spawn_core_process(&bin)?;

@@ -24,6 +24,7 @@ pub mod hook;
 pub mod lock;
 pub mod log;
 pub mod login_env;
+pub mod models_sync;
 pub mod orch;
 pub mod paths;
 pub mod project;
@@ -115,6 +116,11 @@ pub async fn run(opts: RunOptions) -> Result<Exit, CoreError> {
         }),
     ));
     let watcher = tokio::spawn(watch::run(initial_env, events_tx, shutdown_rx.clone()));
+    let model_sync = tokio::spawn(models_sync::run(
+        Arc::clone(&state.registry),
+        Arc::clone(&state.store),
+        shutdown_rx.clone(),
+    ));
     let ctrl_c = spawn_ctrl_c(shutdown_tx.clone());
 
     tracing::info!(pid = std::process::id(), "pandora-core started");
@@ -122,7 +128,7 @@ pub async fn run(opts: RunOptions) -> Result<Exit, CoreError> {
     state.fs_watch.stop_all();
     state.sessions.shutdown_all().await;
     let _ = pty.kill_all();
-    stop_tasks(shutdown_tx, ctrl_c, watcher, notifier).await;
+    stop_tasks(shutdown_tx, ctrl_c, watcher, model_sync, notifier).await;
     result
 }
 
@@ -174,10 +180,12 @@ async fn stop_tasks(
     shutdown_tx: tokio_watch::Sender<Option<Exit>>,
     ctrl_c: JoinHandle<()>,
     watcher: JoinHandle<()>,
+    model_sync: JoinHandle<()>,
     notifier: JoinHandle<()>,
 ) {
     let _ = shutdown_tx.send(Some(Exit::Shutdown));
     ctrl_c.abort();
     let _ = watcher.await;
+    let _ = model_sync.await;
     let _ = notifier.await;
 }

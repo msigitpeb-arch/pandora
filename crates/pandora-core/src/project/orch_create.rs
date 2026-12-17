@@ -2,7 +2,8 @@ use std::path::{Path, PathBuf};
 
 use super::git::git;
 use super::repo;
-use super::service::{canonical_path, path_to_str, ProjectService};
+use super::service::{path_to_str, ProjectService};
+use crate::fs_ops::guard::canonical_path;
 use crate::store::orchestrator::{NewOrchestrator, Orchestrator, NO_AGENT};
 use crate::store::project::Project;
 use crate::CoreError;
@@ -48,7 +49,7 @@ impl<'a> ProjectService<'a> {
         opts: CreateOrchOptions<'_>,
     ) -> Result<Orchestrator, CoreError> {
         let agent = normalize_agent(opts.agent);
-        let project = self.require_project(opts.project_id)?;
+        let project = self.require_git_project(opts.project_id)?;
         let project_root = PathBuf::from(&project.path);
         let base_ref = resolve_base(&project_root, opts.base)?;
         let number = self.store.max_orchestrator_number(opts.project_id)? + 1;

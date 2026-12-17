@@ -12,20 +12,17 @@ import {
   parseGitHubOriginUrl,
   rememberProjectOrigin
 } from './github-remote'
+import { fetchBranchesOrNullForFolder } from './repo-branches'
 
 export type CoreProject = {
   id: number
   path: string
   name: string
   created_at: number
+  kind?: 'git' | 'folder'
   branch?: string | null
   dirty?: boolean
   origin_url?: string | null
-}
-
-type CoreBranchesResult = {
-  branches: string[]
-  current: string | null
 }
 
 export type RepoMetaStore = {
@@ -87,7 +84,7 @@ export async function mapCoreProjectToRepo(
     displayName: meta?.displayName ?? project.name,
     badgeColor: meta?.badgeColor ?? pickBadgeColor(id),
     addedAt: project.created_at * 1000,
-    kind: 'git',
+    kind: project.kind ?? 'git',
     executionHostId: 'local',
     projectGroupId: meta?.projectGroupId ?? null
   }
@@ -163,6 +160,7 @@ async function addRepo(args: {
   }
   try {
     const params: Record<string, unknown> = { path: args.path }
+    if (args.kind) params.kind = args.kind
     if (args.displayName) params.name = args.displayName
     const project = await coreCall<CoreProject>('project.add', params)
     const id = String(project.id)
@@ -209,7 +207,7 @@ async function updateRepo(
     displayName: args.updates.displayName ?? '',
     badgeColor: args.updates.badgeColor ?? pickBadgeColor(args.repoId),
     addedAt: 0,
-    kind: 'git',
+    kind: args.updates.kind ?? 'git',
     executionHostId: 'local'
   }
   if (!isTauriRuntime()) {
@@ -240,9 +238,8 @@ async function reorderRepos(orderedIds: string[]): Promise<{ status: 'applied' |
 
 async function getBaseRefDefault(args: { repoId: string }): Promise<BaseRefDefaultResult> {
   if (!isTauriRuntime()) return { defaultBaseRef: null, remoteCount: 0 }
-  const res = await coreCall<CoreBranchesResult>('project.branches', {
-    project_id: Number(args.repoId)
-  })
+  const res = await fetchBranchesOrNullForFolder(args.repoId)
+  if (!res) return { defaultBaseRef: null, remoteCount: 0 }
   return {
     defaultBaseRef: res.current ?? res.branches[0] ?? null,
     remoteCount: 0
@@ -255,9 +252,8 @@ async function searchBaseRefs(args: {
   limit?: number
 }): Promise<string[]> {
   if (!isTauriRuntime()) return []
-  const res = await coreCall<CoreBranchesResult>('project.branches', {
-    project_id: Number(args.repoId)
-  })
+  const res = await fetchBranchesOrNullForFolder(args.repoId)
+  if (!res) return []
   const q = args.query.trim().toLowerCase()
   const filtered = q
     ? res.branches.filter((b) => b.toLowerCase().includes(q))

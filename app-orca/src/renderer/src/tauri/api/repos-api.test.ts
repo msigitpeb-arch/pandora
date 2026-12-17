@@ -36,7 +36,7 @@ describe('repos-api', () => {
       if (method === 'project.list') {
         return [
           { id: 7, path: 'D:/repo-a', name: 'repo-a', created_at: 1700000000 },
-          { id: 8, path: 'D:/repo-b', name: 'repo-b', created_at: 1700000100 }
+          { id: 8, path: 'D:/repo-b', name: 'repo-b', created_at: 1700000100, kind: 'folder' }
         ]
       }
       if (method === 'setting.get') {
@@ -54,6 +54,7 @@ describe('repos-api', () => {
     const repos = await api.list()
 
     expect(repos.map((r) => r.id)).toEqual(['8', '7'])
+    expect(repos[0].kind).toBe('folder')
     expect(repos[1]).toMatchObject({
       id: '7',
       path: 'D:/repo-a',
@@ -87,6 +88,68 @@ describe('repos-api', () => {
     mockState.coreCall.mockRejectedValueOnce(new Error('not a git repository'))
     const fail = await api.add({ path: 'D:/not-git' })
     expect(fail).toEqual({ error: 'not a git repository' })
+  })
+
+  it('forwards kind: folder on add, preserves folder kind on update, and handles branch errors safely', async () => {
+    const api = createTauriReposApi()
+
+    mockState.coreCall.mockImplementation(async (method: string) => {
+      if (method === 'project.add') {
+        return {
+          id: 15,
+          path: 'D:/plain-folder',
+          name: 'plain-folder',
+          created_at: 1700000300,
+          kind: 'folder'
+        }
+      }
+      if (method === 'project.list') {
+        return [
+          {
+            id: 15,
+            path: 'D:/plain-folder',
+            name: 'plain-folder',
+            created_at: 1700000300,
+            kind: 'folder'
+          }
+        ]
+      }
+      if (method === 'project.branches') {
+        throw new Error('project is a folder, not a git repository')
+      }
+      if (method === 'setting.get') return { value: null }
+      return { ok: true }
+    })
+
+    const added = await api.add({ path: 'D:/plain-folder', kind: 'folder' })
+    expect(mockState.coreCall).toHaveBeenCalledWith('project.add', {
+      path: 'D:/plain-folder',
+      kind: 'folder'
+    })
+    expect('repo' in added && added.repo.kind).toBe('folder')
+
+    const updated = await api.update({
+      repoId: '15',
+      updates: { displayName: 'Renamed Folder' }
+    })
+    expect(updated.kind).toBe('folder')
+    expect(updated.displayName).toBe('Renamed Folder')
+
+    expect(await api.getBaseRefDefault({ repoId: '15' })).toEqual({
+      defaultBaseRef: null,
+      remoteCount: 0
+    })
+    expect(await api.searchBaseRefs({ repoId: '15', query: 'main' })).toEqual([])
+  })
+
+  it('rethrows non-folder errors from project.branches', async () => {
+    const api = createTauriReposApi()
+    mockState.coreCall.mockRejectedValue(new Error('core disconnected'))
+
+    await expect(api.getBaseRefDefault({ repoId: '1' })).rejects.toThrow('core disconnected')
+    await expect(api.searchBaseRefs({ repoId: '1', query: 'main' })).rejects.toThrow(
+      'core disconnected'
+    )
   })
 
   it('searches base refs case-insensitively and returns default base ref', async () => {

@@ -7,10 +7,14 @@ pub fn repo_root(path: &Path) -> Result<PathBuf, CoreError> {
     if !path.is_dir() {
         return Err(CoreError::Invalid("path is not a directory".into()));
     }
-    let out = git(path, &["rev-parse", "--show-toplevel"])
-        .map_err(|_| CoreError::Invalid("not a git repository".into()))?;
+    let out = git(path, &["rev-parse", "--show-toplevel"]).map_err(|_| {
+        CoreError::Invalid(format!("Not a valid git repository: {}", path.display()))
+    })?;
     if out.is_empty() {
-        return Err(CoreError::Invalid("not a git repository".into()));
+        return Err(CoreError::Invalid(format!(
+            "Not a valid git repository: {}",
+            path.display()
+        )));
     }
     Ok(PathBuf::from(out))
 }

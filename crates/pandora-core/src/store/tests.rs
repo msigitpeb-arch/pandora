@@ -229,3 +229,26 @@ fn layout_and_setting_operations() {
     assert_eq!(store.get_setting("theme").unwrap(), Some(json!("dark")));
     assert!(store.get_setting("missing").unwrap().is_none());
 }
+
+#[test]
+fn existing_projects_default_to_git_kind_after_migration() {
+    let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+    conn.execute_batch(
+        "CREATE TABLE project (
+            id INTEGER PRIMARY KEY,
+            path TEXT UNIQUE NOT NULL,
+            name TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+        );
+        INSERT INTO project (path, name, created_at) VALUES ('/tmp/legacy', 'legacy', 100);",
+    )
+    .unwrap();
+    conn.pragma_update(None, "user_version", 7).unwrap();
+    run_migrations(&mut conn).unwrap();
+    let kind: String = conn
+        .query_row("SELECT kind FROM project WHERE name = 'legacy'", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(kind, "git");
+}

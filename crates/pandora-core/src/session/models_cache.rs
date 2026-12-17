@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::adapter::{ModelOption, SessionCapabilities};
@@ -9,6 +11,8 @@ use crate::store::Store;
 pub(crate) struct ModelsCache {
     pub models: Vec<ModelOption>,
     pub effort_values: Vec<ModelOption>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub model_efforts: BTreeMap<String, Vec<ModelOption>>,
 }
 
 #[derive(Serialize)]
@@ -16,6 +20,8 @@ pub(crate) struct AgentChatInfo {
     pub protocol: Protocol,
     pub models: Vec<ModelOption>,
     pub effort_values: Vec<ModelOption>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub model_efforts: BTreeMap<String, Vec<ModelOption>>,
     pub ack_required: bool,
     pub ack: bool,
 }
@@ -27,6 +33,7 @@ pub(crate) fn save_models_cache(store: &Store, agent_id: &str, caps: &SessionCap
     let cache = ModelsCache {
         models: caps.models.clone(),
         effort_values: caps.effort_values.clone(),
+        model_efforts: BTreeMap::new(),
     };
     if let Ok(val) = serde_json::to_value(cache) {
         let _ = store.set_setting(&format!("agent.{agent_id}.models_cache"), &val);
@@ -58,10 +65,12 @@ pub(crate) fn build_agent_chat_info(
             .collect()
     };
     let effort_values = resolve_effort_values(spec, cache);
+    let model_efforts = cache.map(|c| c.model_efforts.clone()).unwrap_or_default();
     Some(AgentChatInfo {
         protocol: s.protocol,
         models,
         effort_values,
+        model_efforts,
         ack_required: s.protocol == Protocol::ClaudeStream,
         ack,
     })
@@ -121,6 +130,7 @@ mod tests {
             }),
             chat: ChatMode::Terminal,
             status: StatusSpec::default(),
+            desktop_apps: vec![],
         }
     }
 
@@ -146,6 +156,7 @@ mod tests {
                 name: "Cached Model".into(),
             }],
             effort_values: vec![],
+            model_efforts: BTreeMap::new(),
         };
         let with_cache =
             build_agent_chat_info(&spec, true, Some(&populated_cache)).expect("chat info");

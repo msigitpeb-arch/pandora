@@ -74,6 +74,7 @@ export type AgentCatalogRowProps = {
   /** The downloaded chat program's install and sign-in, shown in the row's details. */
   chatRuntime?: React.ReactNode
   chatModeControl?: React.ReactNode
+  installInfoControl?: React.ReactNode
   /** Update for the user's own CLI, shown while a newer release is out. */
   cliUpdate?: React.ReactNode
   launchChoiceEditor?: (permissionControlRef: React.Ref<HTMLDivElement>) => React.ReactNode
@@ -111,6 +112,7 @@ export function AgentCatalogRow({
   reserveOpensAsSlot = false,
   chatRuntime,
   chatModeControl,
+  installInfoControl,
   cliUpdate,
   expanded: cmdOpen,
   onExpandedChange: setCmdOpen
@@ -307,6 +309,7 @@ export function AgentCatalogRow({
         </div>
       </div>
       {chatModeControl}
+      {installInfoControl}
       {cmdOpen && (
         <div id={panelId} ref={panelRef} className="mt-3 space-y-3 @sm/agent-row:pl-10">
           {chatRuntime}

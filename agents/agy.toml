@@ -49,3 +49,12 @@ idle = [
     '\? for shortcuts',
     '^>\s*$',
 ]
+
+[[desktop_apps]]
+name = "Antigravity"
+macos = ["/Applications/Antigravity.app", "~/Applications/Antigravity.app"]
+windows = [
+    "%LOCALAPPDATA%\\Programs\\Antigravity\\Antigravity.exe",
+    "%ProgramFiles%\\Antigravity\\Antigravity.exe",
+]
+linux = ["/usr/bin/antigravity", "/opt/Antigravity/antigravity"]

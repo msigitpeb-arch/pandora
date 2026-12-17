@@ -10,12 +10,20 @@ use super::spec::AgentSpec;
 const VERSION_TIMEOUT: Duration = Duration::from_secs(10);
 const POLL_INTERVAL: Duration = Duration::from_millis(20);
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedBinary {
+    pub path: PathBuf,
+    pub bundled_app: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct Detection {
     pub installed: bool,
     pub path: Option<PathBuf>,
     pub version: Option<String>,
     pub matches: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bundled_app: Option<String>,
 }
 
 impl Detection {
@@ -25,16 +33,40 @@ impl Detection {
             path: None,
             version: None,
             matches: false,
+            bundled_app: None,
         }
     }
 }
 
+pub fn resolve_binary(spec: &AgentSpec) -> Option<ResolvedBinary> {
+    resolve_binary_with(spec, |bin| which::which(bin).ok())
+}
+
+fn resolve_binary_with<F>(spec: &AgentSpec, which_fn: F) -> Option<ResolvedBinary>
+where
+    F: FnOnce(&str) -> Option<PathBuf>,
+{
+    if let Some(path) = which_fn(&spec.binary) {
+        return Some(ResolvedBinary {
+            path,
+            bundled_app: None,
+        });
+    }
+    let (path, app_name) = super::desktop::find_bundled_cli(spec)?;
+    Some(ResolvedBinary {
+        path,
+        bundled_app: Some(app_name),
+    })
+}
+
 pub fn detect(spec: &AgentSpec) -> Detection {
-    let Ok(path) = which::which(&spec.binary) else {
+    let Some(resolved) = resolve_binary(spec) else {
         return Detection::missing();
     };
-    let version = run_version(&path, &spec.version_args);
-    evaluate_version(spec, path, version)
+    let version = run_version(&resolved.path, &spec.version_args);
+    let mut det = evaluate_version(spec, resolved.path, version);
+    det.bundled_app = resolved.bundled_app;
+    det
 }
 
 pub fn evaluate_version(spec: &AgentSpec, path: PathBuf, version: Option<String>) -> Detection {
@@ -44,6 +76,7 @@ pub fn evaluate_version(spec: &AgentSpec, path: PathBuf, version: Option<String>
         path: Some(path),
         version,
         matches,
+        bundled_app: None,
     }
 }
 
@@ -198,5 +231,32 @@ verified = true
         let clean = evaluate_version(&spec, PathBuf::from("gemini"), Some("0.66.0".to_owned()));
         assert!(clean.matches);
         assert_eq!(unverified_reason(&spec, &clean), None);
+    }
+
+    #[test]
+    fn bundled_cli_fallback_is_used_only_when_path_is_missing() {
+        let dir =
+            std::env::temp_dir().join(format!("pandora-detect-fallback-{}", uuid::Uuid::new_v4()));
+        let path_bin = dir.join("path-codex");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&path_bin, b"path").unwrap();
+
+        let spec = crate::agents::parse(
+            r#"
+id = "codex"
+name = "Codex"
+binary = "codex"
+version_pattern = "codex"
+"#,
+        )
+        .unwrap();
+
+        let from_path = resolve_binary_with(&spec, |_| Some(path_bin.clone())).unwrap();
+        assert_eq!(from_path.path, path_bin);
+        assert!(from_path.bundled_app.is_none());
+
+        let missing = resolve_binary_with(&spec, |_| None);
+        assert!(missing.is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

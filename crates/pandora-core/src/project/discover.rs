@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use super::service::ProjectService;
+use crate::store::project::ProjectKind;
 use crate::CoreError;
 
 const GIT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -32,6 +33,9 @@ pub struct DiscoveredWorktrees {
 impl ProjectService<'_> {
     pub fn discovered_worktrees(&self, project_id: i64) -> Result<DiscoveredWorktrees, CoreError> {
         let project = self.require_project(project_id)?;
+        if project.kind == ProjectKind::Folder {
+            return Ok(DiscoveredWorktrees { groups: Vec::new() });
+        }
         let root = Path::new(&project.path);
         let output = git_worktree_porcelain(root)?;
         let known = self.store.list_all_orchestrator_worktrees()?;

@@ -80,7 +80,7 @@ pub async fn spawn_structured_process(
 ) -> Result<SpawnedProcess, CoreError> {
     let bypass = resolve_agent_bypass(store, &spec.id);
     let (args, session_id) = resolve_launch_args(spec, model, effort, bypass, agent_session_id)?;
-    let bin = find_binary_core(&spec.id, &spec.binary).await?;
+    let bin = find_binary_core(spec).await?;
     let mut cmd = build_command(&bin, &args, orch_id, cwd);
     let mut child = cmd.spawn().map_err(CoreError::Io)?;
     let stdin = child

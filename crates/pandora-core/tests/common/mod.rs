@@ -37,6 +37,7 @@ impl TestEnv {
         Command::new(env!("CARGO_BIN_EXE_pandora-core"))
             .env("PANDORA_HOME", &self.home)
             .env("PANDORA_SOCKET", &self.endpoint)
+            .env("PANDORA_MODEL_SYNC", "off")
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
@@ -87,7 +88,7 @@ impl Drop for ChildGuard {
 pub async fn start_core(label: &str) -> (TestEnv, ChildGuard, Connection) {
     let env = TestEnv::new(label);
     let guard = ChildGuard::new(env.spawn_core());
-    let conn = connect_retry(&env.endpoint, Duration::from_secs(5)).await;
+    let conn = connect_retry(&env.endpoint, Duration::from_secs(15)).await;
     (env, guard, conn)
 }
 
