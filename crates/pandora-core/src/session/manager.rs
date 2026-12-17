@@ -1,11 +1,12 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::AtomicU64;
 use std::sync::Arc;
 
 use pandora_proto::Event;
 use serde_json::json;
 use tokio::io::{AsyncRead, AsyncWrite};
-use tokio::sync::{broadcast, mpsc, Mutex};
+use tokio::sync::{broadcast, mpsc, Mutex, Notify};
 use tokio::task::JoinHandle;
 
 use super::acp::AcpAdapter;
@@ -33,6 +34,11 @@ pub struct OrchestratorSession {
     pub(super) adapter: Mutex<Option<ProtocolAdapter>>,
     pub(super) caps: Mutex<SessionCapabilities>,
     pub(super) child_task: Mutex<Option<JoinHandle<()>>>,
+    pub(super) prompt_task: Mutex<Option<JoinHandle<()>>>,
+    pub(super) event_loop_task: Mutex<Option<JoinHandle<()>>>,
+    pub(super) cancel_task: Mutex<Option<JoinHandle<()>>>,
+    pub(super) turn_notify: Notify,
+    pub(super) turn_gen: AtomicU64,
     pub(super) event_tx: Mutex<Option<mpsc::Sender<AdapterEvent>>>,
     pub(super) stderr: Mutex<Option<StderrBuffer>>,
 }
@@ -78,6 +84,7 @@ impl SessionManager {
             client_message_id,
         )
         .await?;
+        session.begin_turn().await;
         if let Err(err) = self.ensure_started(&orch, &session).await {
             self.fail_active_turn(&session, &err.to_string(), SessionState::Exited)
                 .await;
@@ -152,20 +159,7 @@ impl SessionManager {
     }
 
     pub async fn cancel(&self, orch_id: i64) -> Result<(), CoreError> {
-        let session = self.get_live_session(orch_id).await?;
-        let req_ids = session
-            .buffer
-            .lock()
-            .await
-            .drain_pending_permissions(&self.store, &self.events);
-        let adapter = session.adapter.lock().await.clone();
-        if let Some(adapter) = adapter {
-            for req_id in req_ids {
-                let _ = adapter.reply_permission(&req_id, None).await;
-            }
-            adapter.cancel().await?;
-        }
-        Ok(())
+        super::cancel::cancel_session(self, orch_id).await
     }
 
     pub async fn permission(
@@ -313,16 +307,7 @@ impl SessionManager {
         }
         let (items, max_seq) = load_items_from_db(&self.store, orch.id)?;
         let wt = orch.worktree_path.as_deref().map(PathBuf::from);
-        let session = Arc::new(OrchestratorSession {
-            orch_id: orch.id,
-            state: Mutex::new(SessionState::Idle),
-            buffer: Mutex::new(TurnBuffer::new(orch.id, wt, items, max_seq)),
-            adapter: Mutex::new(None),
-            caps: Mutex::new(SessionCapabilities::default()),
-            child_task: Mutex::new(None),
-            event_tx: Mutex::new(None),
-            stderr: Mutex::new(None),
-        });
+        let session = Arc::new(OrchestratorSession::new(orch.id, wt, items, max_seq));
         guard.insert(orch.id, Arc::clone(&session));
         Ok(session)
     }
@@ -345,7 +330,10 @@ impl SessionManager {
         self.set_state(session, next_state).await;
     }
 
-    async fn get_live_session(&self, orch_id: i64) -> Result<Arc<OrchestratorSession>, CoreError> {
+    pub(super) async fn get_live_session(
+        &self,
+        orch_id: i64,
+    ) -> Result<Arc<OrchestratorSession>, CoreError> {
         self.sessions
             .lock()
             .await

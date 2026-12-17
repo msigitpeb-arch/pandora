@@ -2,6 +2,7 @@ pub mod acp;
 mod acp_config;
 mod acp_parse;
 pub mod adapter;
+mod cancel;
 pub mod claude;
 mod claude_auth;
 mod claude_map;

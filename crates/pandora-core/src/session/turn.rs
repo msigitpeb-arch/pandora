@@ -141,6 +141,14 @@ impl TurnBuffer {
         }
     }
 
+    pub(super) fn cancel_turn(&mut self, store: &Store, events: &broadcast::Sender<Event>) {
+        if !self.turn_active {
+            return;
+        }
+        let duration_ms = self.elapsed_turn_ms();
+        let _ = self.apply_turn_end(store, events, "cancelled".into(), duration_ms);
+    }
+
     fn elapsed_turn_ms(&self) -> u64 {
         self.turn_started_at
             .map(|t| t.elapsed().as_millis() as u64)

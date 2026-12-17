@@ -362,10 +362,13 @@ async fn handle_turn_result(
     stop_reason: String,
     error_message: Option<String>,
 ) {
-    if let Some(message) = error_message {
-        let _ = handles.event_tx.send(AdapterEvent::Error { message }).await;
+    let was_cancelled = handles.cancel_requested.swap(false, Ordering::SeqCst);
+    if !was_cancelled {
+        if let Some(message) = error_message {
+            let _ = handles.event_tx.send(AdapterEvent::Error { message }).await;
+        }
     }
-    let final_reason = if handles.cancel_requested.swap(false, Ordering::SeqCst) {
+    let final_reason = if was_cancelled {
         "cancelled".to_owned()
     } else {
         stop_reason

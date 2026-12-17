@@ -157,12 +157,15 @@ impl SessionManager {
         let (local_tx, local_rx) = mpsc::channel(256);
         *session.event_tx.lock().await = Some(local_tx.clone());
         forward_events(event_rx, local_tx);
-        tokio::spawn(run_event_loop(
+        let loop_handle = tokio::spawn(run_event_loop(
             Arc::clone(&self.store),
             self.events.clone(),
             Arc::clone(session),
             local_rx,
         ));
+        if let Some(prev) = session.event_loop_task.lock().await.replace(loop_handle) {
+            prev.abort();
+        }
     }
 
     pub(super) async fn spawn_prompt(
@@ -178,7 +181,7 @@ impl SessionManager {
             .ok_or_else(|| CoreError::Invalid("session adapter not ready".into()))?;
         self.set_state(session, SessionState::Working).await;
         let event_tx = session.event_tx.lock().await.clone();
-        tokio::spawn(async move {
+        let prompt_handle = tokio::spawn(async move {
             let start = Instant::now();
             let res = adapter.prompt(&text).await;
             tokio::task::yield_now().await;
@@ -195,6 +198,9 @@ impl SessionManager {
                 let _ = tx.send(ev).await;
             }
         });
+        if let Some(prev) = session.prompt_task.lock().await.replace(prompt_handle) {
+            prev.abort();
+        }
         Ok(())
     }
 }
@@ -256,6 +262,10 @@ async fn run_event_loop(
             }
             if next == SessionState::Exited {
                 *session.adapter.lock().await = None;
+            }
+            drop(st);
+            if matches!(next, SessionState::Idle | SessionState::Exited) {
+                session.turn_notify.notify_waiters();
             }
         }
     }
@@ -362,6 +372,12 @@ async fn log_connect_failure(
 pub(super) async fn stop_session_handles(session: &OrchestratorSession) {
     *session.adapter.lock().await = None;
     *session.event_tx.lock().await = None;
+    if let Some(handle) = session.prompt_task.lock().await.take() {
+        handle.abort();
+    }
+    if let Some(handle) = session.event_loop_task.lock().await.take() {
+        handle.abort();
+    }
     if let Some(handle) = session.child_task.lock().await.take() {
         handle.abort();
     }
