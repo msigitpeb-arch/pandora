@@ -119,6 +119,11 @@ describe('agent-session target selection and send', () => {
     )
     expect(res).toMatchObject({ ok: true, result: { ok: true } })
     expect(coreCallMock.mock.calls.map((c) => c[0])).toEqual(['session.history', 'session.send'])
+    expect(coreCallMock.mock.calls[1][1]).toEqual({
+      orchestrator_id: 1,
+      text: 'hello',
+      client_message_id: 'op-1'
+    })
   })
 
   it('does not call session.send and returns refusal when switch_agent fails', async () => {

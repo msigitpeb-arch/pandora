@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { projectStructuredAgentSessionMessages } from '../../../../shared/agent-session/view/structured-agent-session-message-projection'
 import { mapSessionItem } from './item-mapping'
 
 describe('agent-session item-mapping', () => {
@@ -254,5 +255,35 @@ describe('agent-session item-mapping', () => {
       1000
     )
     expect(plan.body).toEqual({ kind: 'status', text: '[in_progress] Step 1' })
+  })
+
+  it('deduplicates streamed user item with matching client_message_id against optimistic echo', () => {
+    const rendered = mapSessionItem(
+      {
+        item_id: 'item-1',
+        seq: 1,
+        kind: 'user',
+        text: 'halo',
+        client_message_id: 'op-123'
+      },
+      1,
+      100
+    )
+    expect(rendered.itemId).toBe('orca:op-123')
+
+    const messages = projectStructuredAgentSessionMessages(
+      [rendered],
+      [
+        {
+          clientMessageId: 'op-123',
+          body: { kind: 'message', role: 'user', blocks: [{ type: 'text', text: 'halo' }] },
+          queuedAt: 90,
+          phase: 'sending'
+        }
+      ],
+      []
+    )
+    expect(messages).toHaveLength(1)
+    expect(messages[0]?.id).toBe('orca:op-123')
   })
 })

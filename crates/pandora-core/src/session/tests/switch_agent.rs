@@ -123,7 +123,7 @@ fn last_user_text(store: &crate::store::Store, orch_id: i64) -> String {
         .into_iter()
         .filter_map(|r| serde_json::from_value::<SessionItem>(r.data).ok())
         .filter_map(|it| match it.kind {
-            ItemKind::User { text } => Some(text),
+            ItemKind::User { text, .. } => Some(text),
             _ => None,
         })
         .next_back()

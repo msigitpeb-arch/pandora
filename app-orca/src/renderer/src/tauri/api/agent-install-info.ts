@@ -91,10 +91,13 @@ export async function refreshAgentModels(agentId?: string): Promise<void> {
   await coreCall('agent.refresh_models', agentId ? { agent_id: agentId } : {})
 }
 
-function formatSyncErrorMessage(error: unknown): string {
-  return error instanceof Error && error.message.length > 0
-    ? error.message
-    : 'Failed to sync agent models'
+export function formatSyncErrorMessage(error: unknown): string {
+  if (typeof error === 'string' && error.length > 0) return error
+  if (error instanceof Error && error.message.length > 0) return error.message
+  if (isRecord(error) && typeof error.message === 'string' && error.message.length > 0) {
+    return error.message
+  }
+  return 'Failed to sync agent models'
 }
 
 export async function refreshAllAgentModels(): Promise<void> {

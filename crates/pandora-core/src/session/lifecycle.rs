@@ -23,6 +23,10 @@ use crate::store::Store;
 use crate::CoreError;
 
 impl SessionManager {
+    pub async fn send(&self, orch_id: i64, text: String) -> Result<String, CoreError> {
+        self.send_with_client_id(orch_id, text, None).await
+    }
+
     pub(super) async fn ensure_started(
         &self,
         orch: &Orchestrator,

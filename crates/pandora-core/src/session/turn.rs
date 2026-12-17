@@ -14,6 +14,29 @@ use crate::CoreError;
 pub(super) const AGENT_BUSY_MSG: &str =
     "The agent is still working. Wait for it to finish, then try again.";
 
+pub(super) async fn record_user_prompt(
+    store: &Store,
+    events: &broadcast::Sender<Event>,
+    buffer: &tokio::sync::Mutex<TurnBuffer>,
+    orch_id: i64,
+    text: &str,
+    client_message_id: Option<String>,
+) -> Result<String, CoreError> {
+    let (item_id, is_first_user) = {
+        let mut buf = buffer.lock().await;
+        let had_user = buf
+            .items()
+            .iter()
+            .any(|i| matches!(i.kind, ItemKind::User { .. }));
+        let id = buf.push_user(store, events, text.to_owned(), client_message_id)?;
+        (id, !had_user)
+    };
+    if is_first_user {
+        crate::orch::title::apply_auto_title_if_pending(store, events, orch_id, text);
+    }
+    Ok(item_id)
+}
+
 pub struct TurnBuffer {
     pub(super) orch_id: i64,
     pub(super) worktree_path: Option<PathBuf>,
@@ -63,10 +86,14 @@ impl TurnBuffer {
         store: &Store,
         events: &broadcast::Sender<Event>,
         text: String,
+        client_message_id: Option<String>,
     ) -> Result<String, CoreError> {
         self.turn_active = true;
         self.turn_started_at = Some(Instant::now());
-        let idx = self.push_item(ItemKind::User { text });
+        let idx = self.push_item(ItemKind::User {
+            text,
+            client_message_id,
+        });
         let item = self.items[idx].clone();
         persist_item(store, self.orch_id, &item)?;
         emit_item(events, self.orch_id, &item);
@@ -164,9 +191,14 @@ impl TurnBuffer {
                 self.upsert_keyed_agent(store, events, key, text, true)
             }
             AdapterEvent::ThoughtChunk { text } => self.append_chunk(events, false, text),
-            AdapterEvent::UserChunk { text } => {
-                self.apply_simple(store, events, ItemKind::User { text })
-            }
+            AdapterEvent::UserChunk { text } => self.apply_simple(
+                store,
+                events,
+                ItemKind::User {
+                    text,
+                    client_message_id: None,
+                },
+            ),
             AdapterEvent::ToolCall {
                 tool_id,
                 title,

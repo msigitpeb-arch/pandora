@@ -19,6 +19,14 @@ use crate::recovery::{
 };
 
 const RPC_TIMEOUT: Duration = Duration::from_secs(15);
+const MODEL_SYNC_TIMEOUT: Duration = Duration::from_secs(90);
+
+pub(crate) fn rpc_timeout_for(method: &str) -> Duration {
+    match method {
+        "agent.refresh_models" => MODEL_SYNC_TIMEOUT,
+        _ => RPC_TIMEOUT,
+    }
+}
 
 pub type EventSink = Arc<dyn Fn(Event) + Send + Sync>;
 pub(crate) type ConnectFuture = Pin<Box<dyn Future<Output = Result<Connection, String>> + Send>>;
@@ -270,7 +278,7 @@ impl BridgeInner {
             pending.lock().await.remove(&id);
             return Err(err.to_string());
         }
-        let resp = match timeout(RPC_TIMEOUT, rx).await {
+        let resp = match timeout(rpc_timeout_for(method), rx).await {
             Ok(Ok(r)) => r,
             Ok(Err(_)) => return Err("koneksi ke pandora-core ditutup".into()),
             Err(_) => {

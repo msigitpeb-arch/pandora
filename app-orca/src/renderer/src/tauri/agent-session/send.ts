@@ -47,7 +47,8 @@ async function dispatchCoreSend(
   try {
     const sent = await coreCall<{ item_id: string }>('session.send', {
       orchestrator_id: orchId,
-      text
+      text,
+      client_message_id: clientMessageId
     })
     const seq = noteOrchSequence(
       orchId,

@@ -63,6 +63,8 @@ pub struct SessionItem {
 pub enum ItemKind {
     User {
         text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        client_message_id: Option<String>,
     },
     Agent {
         text: String,

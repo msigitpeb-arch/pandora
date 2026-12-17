@@ -13,13 +13,13 @@ use super::acp_config::apply_saved_acp_options;
 use super::adapter::{AdapterEvent, ModelOption, ProtocolAdapter, SessionCapabilities};
 use super::claude::ClaudeStreamAdapter;
 use super::history::{load_items_from_db, load_session_history, read_setting_str, SessionHistory};
-use super::item::{ItemKind, SessionState};
+use super::item::SessionState;
 use super::lifecycle::stop_session_handles;
 use super::model_note::record_model_change;
 use super::models_cache::read_models_cache;
 use super::orchestrator_brief::{mark_prompt_sent, prepare_prompt};
 use super::stderr::{truncate_chars, StderrBuffer};
-use super::turn::{emit_state, TurnBuffer};
+use super::turn::{emit_state, record_user_prompt, TurnBuffer};
 use crate::agents::spec::Protocol;
 use crate::agents::Registry;
 use crate::store::orchestrator::Orchestrator;
@@ -59,28 +59,25 @@ impl SessionManager {
         }
     }
 
-    pub async fn send(&self, orch_id: i64, text: String) -> Result<String, CoreError> {
+    pub async fn send_with_client_id(
+        &self,
+        orch_id: i64,
+        text: String,
+        client_message_id: Option<String>,
+    ) -> Result<String, CoreError> {
         let orch = self.require_chat_orch(orch_id)?;
         let session = self.get_or_create_session(&orch).await?;
         self.ensure_not_busy(&session).await?;
         let prompt_text = prepare_prompt(&self.store, &orch, &text)?;
-        let (item_id, is_first_user) = {
-            let mut buf = session.buffer.lock().await;
-            let had_user = buf
-                .items()
-                .iter()
-                .any(|i| matches!(i.kind, ItemKind::User { .. }));
-            let id = buf.push_user(&self.store, &self.events, text.clone())?;
-            (id, !had_user)
-        };
-        if is_first_user {
-            crate::orch::title::apply_auto_title_if_pending(
-                &self.store,
-                &self.events,
-                orch_id,
-                &text,
-            );
-        }
+        let item_id = record_user_prompt(
+            &self.store,
+            &self.events,
+            &session.buffer,
+            orch_id,
+            &text,
+            client_message_id,
+        )
+        .await?;
         if let Err(err) = self.ensure_started(&orch, &session).await {
             self.fail_active_turn(&session, &err.to_string(), SessionState::Exited)
                 .await;

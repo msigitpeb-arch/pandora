@@ -22,7 +22,7 @@ async fn basic_prompt_merges_chunks_and_persists_history() {
 
     let hist = mgr.history(orch_id).await.unwrap();
     assert_eq!(hist.items.len(), 3);
-    assert!(matches!(&hist.items[0].kind, ItemKind::User { text } if text == "hi"));
+    assert!(matches!(&hist.items[0].kind, ItemKind::User { text, .. } if text == "hi"));
     assert!(matches!(&hist.items[1].kind, ItemKind::Agent { text } if text == "Hello world"));
     assert!(
         matches!(&hist.items[2].kind, ItemKind::TurnEnd { stop_reason, .. } if stop_reason == "end_turn")
@@ -233,5 +233,62 @@ async fn tool_call_and_update_modify_same_item() {
             detail: Some(d),
             ..
         } if tool_id == "tc-1" && d == "done"
+    ));
+}
+
+#[tokio::test]
+async fn send_with_client_id_emits_and_persists_client_message_id() {
+    let (mgr, orch_id, cr, cw, mut agent) = split_acp_pair("agy");
+    let mut rx = mgr.events.subscribe();
+    let agent_task = tokio::spawn(async move {
+        agent.handshake("sess-cid").await;
+        let p1 = agent.read_rpc().await;
+        agent.end_turn(&p1["id"], "end_turn").await;
+        let p2 = agent.read_rpc().await;
+        agent.end_turn(&p2["id"], "end_turn").await;
+    });
+
+    mgr.attach_duplex(orch_id, cr, cw).await.unwrap();
+    mgr.send_with_client_id(orch_id, "first".into(), Some("cid-1".into()))
+        .await
+        .unwrap();
+    wait_for_idle(&mgr, orch_id).await;
+
+    mgr.send_with_client_id(orch_id, "second".into(), None)
+        .await
+        .unwrap();
+    agent_task.await.unwrap();
+    wait_for_idle(&mgr, orch_id).await;
+
+    let mut emitted_users = Vec::new();
+    while let Ok(ev) = rx.try_recv() {
+        if ev.topic == crate::events::topics::SESSION_ITEM && ev.data["item"]["kind"] == "user" {
+            emitted_users.push(ev.data["item"].clone());
+        }
+    }
+    assert_eq!(emitted_users.len(), 2);
+    assert_eq!(emitted_users[0]["client_message_id"], "cid-1");
+    assert!(emitted_users[1].get("client_message_id").is_none());
+
+    let hist = mgr.history(orch_id).await.unwrap();
+    let users: Vec<_> = hist
+        .items
+        .iter()
+        .filter(|i| matches!(i.kind, ItemKind::User { .. }))
+        .collect();
+    assert_eq!(users.len(), 2);
+    assert!(matches!(
+        &users[0].kind,
+        ItemKind::User {
+            text,
+            client_message_id: Some(cid),
+        } if text == "first" && cid == "cid-1"
+    ));
+    assert!(matches!(
+        &users[1].kind,
+        ItemKind::User {
+            text,
+            client_message_id: None,
+        } if text == "second"
     ));
 }

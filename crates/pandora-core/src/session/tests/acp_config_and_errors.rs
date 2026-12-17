@@ -219,7 +219,7 @@ async fn process_exit_before_initialize_closes_turn_with_error() {
     let hist = mgr.history(orch_id).await.unwrap();
     assert_eq!(hist.state, SessionState::Exited);
     assert_eq!(hist.items.len(), 3);
-    assert!(matches!(&hist.items[0].kind, ItemKind::User { text } if text == "cek"));
+    assert!(matches!(&hist.items[0].kind, ItemKind::User { text, .. } if text == "cek"));
     assert!(matches!(&hist.items[1].kind, ItemKind::Error { .. }));
     assert!(matches!(
         &hist.items[2].kind,

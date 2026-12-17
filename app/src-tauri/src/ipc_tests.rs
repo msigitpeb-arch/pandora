@@ -312,3 +312,16 @@ async fn bridge_shutdown_core_without_active_connection_is_noop() {
         .await
         .expect("shutdown_core should not hang");
 }
+
+#[test]
+fn rpc_timeout_for_uses_extended_timeout_for_model_sync() {
+    assert_eq!(
+        rpc_timeout_for("agent.refresh_models"),
+        Duration::from_secs(90)
+    );
+    assert_eq!(
+        rpc_timeout_for("agent.install_info"),
+        Duration::from_secs(15)
+    );
+    assert_eq!(rpc_timeout_for("session.send"), Duration::from_secs(15));
+}

@@ -27,7 +27,7 @@ export type CoreSessionPlanEntry = {
 }
 
 export type CoreSessionItem =
-  | { item_id: string; seq: number; kind: 'user'; text: string }
+  | { item_id: string; seq: number; kind: 'user'; text: string; client_message_id?: string }
   | { item_id: string; seq: number; kind: 'agent'; text: string }
   | { item_id: string; seq: number; kind: 'thought'; text: string }
   | {

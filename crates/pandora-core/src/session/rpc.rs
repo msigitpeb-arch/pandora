@@ -11,6 +11,8 @@ use crate::CoreError;
 struct SendParams {
     orchestrator_id: i64,
     text: String,
+    #[serde(default)]
+    client_message_id: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -62,7 +64,10 @@ async fn handle_send(sessions: &SessionManager, req: &Request) -> Response {
         Ok(p) => p,
         Err(resp) => return resp,
     };
-    match sessions.send(p.orchestrator_id, p.text).await {
+    match sessions
+        .send_with_client_id(p.orchestrator_id, p.text, p.client_message_id)
+        .await
+    {
         Ok(item_id) => Response::ok(req.id, json!({ "item_id": item_id })),
         Err(err) => map_err(req.id, err),
     }

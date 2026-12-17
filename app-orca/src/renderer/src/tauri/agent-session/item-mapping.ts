@@ -11,6 +11,7 @@ import {
   type AgentJournalStatusItem,
   type AgentJournalToolCallItem
 } from '../../../../shared/agent-session/journal/agent-session-journal-types'
+import { agentJournalSubmissionKey } from '../../../../shared/agent-session/journal/agent-session-journal-item-key'
 import { toOrcaAgentId } from '../api/tauri-agent-catalog'
 import type { CoreSessionItem, CoreSessionPlanEntry } from './core-types'
 
@@ -171,8 +172,14 @@ export function mapSessionItem(
   revision: number,
   observedAt: number = Date.now()
 ): AgentJournalRenderItem {
+  const itemId =
+    item.kind === 'user' &&
+    typeof item.client_message_id === 'string' &&
+    item.client_message_id.length > 0
+      ? agentJournalSubmissionKey(item.client_message_id)
+      : item.item_id
   return {
-    itemId: item.item_id,
+    itemId,
     revision,
     sequence: item.seq,
     observedAt,

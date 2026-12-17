@@ -76,7 +76,7 @@ fn format_history_lines(items: &[SessionItem], fallback_agent: &str) -> Vec<(boo
     let mut lines = Vec::new();
     for item in items {
         match &item.kind {
-            ItemKind::User { text } => {
+            ItemKind::User { text, .. } => {
                 let body = truncate_message(text, MAX_MESSAGE_CHARS);
                 lines.push((true, format!("User: {body}")));
             }
