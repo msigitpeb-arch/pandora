@@ -2580,7 +2580,7 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "pandora-app"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "pandora-proto",
  "serde",
@@ -2594,7 +2594,7 @@ dependencies = [
 
 [[package]]
 name = "pandora-cli"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "clap",
  "pandora-proto",
@@ -2604,7 +2604,7 @@ dependencies = [
 
 [[package]]
 name = "pandora-core"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "base64 0.22.1",
  "calamine",
@@ -2637,7 +2637,7 @@ dependencies = [
 
 [[package]]
 name = "pandora-proto"
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 dependencies = [
  "interprocess",
  "libc",
