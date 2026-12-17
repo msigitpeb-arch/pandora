@@ -2,7 +2,7 @@ export type CoreSessionState = 'idle' | 'starting' | 'working' | 'blocked' | 'ex
 
 export type CoreAgentChatInfo = {
   protocol: string
-  models: Array<{ id: string; name: string }>
+  models: Array<{ id: string; name: string; unavailable?: string }>
   effort_values: Array<{ id: string; name: string }>
   ack_required: boolean
   ack: boolean
@@ -59,7 +59,7 @@ export type CoreSessionItem =
 export type CoreSessionHistory = {
   items: CoreSessionItem[]
   state: CoreSessionState
-  models: Array<{ id: string; name: string }>
+  models: Array<{ id: string; name: string; unavailable?: string }>
   current_model: string | null
   effort_values: Array<{ id: string; name: string }>
   current_effort: string | null

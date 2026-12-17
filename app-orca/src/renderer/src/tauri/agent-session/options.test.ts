@@ -28,4 +28,29 @@ describe('buildOptionsResult', () => {
     const result = buildOptionsResult(history('claude-haiku-4-5-20251001'))
     expect(result.models[0]).toMatchObject({ id: 'claude-haiku-4-5-20251001', label: 'Haiku 4.5' })
   })
+
+  it('forwards unavailable to unavailableReason and never sets current.model to an unavailable model', () => {
+    const hist: CoreSessionHistory = {
+      items: [],
+      state: 'idle',
+      models: [
+        {
+          id: 'opus-5-5',
+          name: 'Opus 5.5',
+          unavailable: 'Update to 2.1.280+ to use Opus 5.5'
+        },
+        { id: 'sonnet', name: 'Sonnet 5' }
+      ],
+      current_model: 'opus-5-5',
+      effort_values: [],
+      current_effort: null
+    }
+    const result = buildOptionsResult(hist)
+    expect(result.models[0]).toMatchObject({
+      id: 'opus-5-5',
+      unavailableReason: 'Update to 2.1.280+ to use Opus 5.5',
+      isDefault: false
+    })
+    expect(result.current.model).toBeUndefined()
+  })
 })

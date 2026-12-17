@@ -5,21 +5,16 @@ import {
   type AgentLaunchSettingsMutation
 } from '../../../../shared/agent-launch/choices/agent-launch-settings'
 import type { AgentSessionModelCatalogResult } from '../../../../shared/agent-session/agent-session-model-catalog-wire'
+import type { AgentSessionModelOption } from '../../../../shared/agent-session/options/model-catalog/agent-session-model-option'
 import type { RuntimeRpcResponse } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { coreCall, isTauriRuntime } from '../core/core-client'
 import { toCoreAgentId } from './tauri-agent-catalog'
 
 type TuiAgent = Parameters<typeof toCoreAgentId>[0]
+export type { AgentSessionModelOption }
 export interface AgentSessionOptionChoice {
   value: string
   label: string
-}
-export interface AgentSessionModelOption {
-  id: string
-  label: string
-  isDefault: boolean
-  defaultEffort?: string
-  efforts: AgentSessionOptionChoice[]
 }
 
 export interface CoreAgentListItem {
@@ -28,7 +23,7 @@ export interface CoreAgentListItem {
   effort_values?: string[]
   chat?: {
     protocol: string
-    models?: Array<{ id: string; name: string }>
+    models?: Array<{ id: string; name: string; unavailable?: string }>
     effort_values?: Array<{ id: string; name: string }>
     model_efforts?: Record<string, Array<{ id: string; name: string }>>
   } | null
@@ -118,6 +113,7 @@ export function mapCoreAgentModels(item: CoreAgentListItem): AgentSessionModelOp
   if (models.length === 0) return []
   const globalEfforts = mapCoreAgentEfforts(item)
   const modelEffortsMap = item.chat?.model_efforts
+  const defaultIndex = models.findIndex((model) => !model.unavailable)
   return models.map((model, index) => {
     const perModel = modelEffortsMap?.[model.id]
     const efforts =
@@ -128,8 +124,9 @@ export function mapCoreAgentModels(item: CoreAgentListItem): AgentSessionModelOp
     return {
       id: model.id,
       label: model.name || model.id,
-      isDefault: index === 0,
+      isDefault: index === defaultIndex,
       ...(defaultEffort ? { defaultEffort } : {}),
+      ...(model.unavailable ? { unavailableReason: model.unavailable } : {}),
       efforts
     }
   })

@@ -269,7 +269,14 @@ export function agentLaunchSetupModelRows(
   legacyExpanded: boolean,
   modelInArguments: boolean
 ) {
-  type Row = { id: string; label: string; description?: string; legacy?: boolean; unlisted?: true }
+  type Row = {
+    id: string
+    label: string
+    description?: string
+    legacy?: boolean
+    unlisted?: true
+    unavailableReason?: string
+  }
   const sections = modelPickerSections({
     models,
     current: currentModel,

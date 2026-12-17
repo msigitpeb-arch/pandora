@@ -33,12 +33,15 @@ export function buildOptionsResult(hist: CoreSessionHistory): AgentSessionOption
     label: effort.name || effort.id
   }))
   const defaultEffort = hist.current_effort ?? efforts[0]?.value
-  const currentId = resolveListedModelId(hist)
+  const resolvedCurrentId = resolveListedModelId(hist)
+  const listedCurrent = (hist.models ?? []).find((model) => model.id === resolvedCurrentId)
+  const currentId = listedCurrent?.unavailable ? undefined : resolvedCurrentId
   const models: AgentSessionModelOption[] = (hist.models ?? []).map((model) => ({
     id: model.id,
     label: model.name || model.id,
     isDefault: currentId ? model.id === currentId : false,
     ...(defaultEffort ? { defaultEffort } : {}),
+    ...(model.unavailable ? { unavailableReason: model.unavailable } : {}),
     efforts
   }))
   if (currentId && !models.some((model) => model.id === currentId)) {

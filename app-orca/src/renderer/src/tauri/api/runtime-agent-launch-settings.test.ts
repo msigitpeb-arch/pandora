@@ -361,4 +361,32 @@ describe('Tauri Settings > Agents (T2)', () => {
     ])
     expect(mapped[1]?.defaultEffort).toBe('medium')
   })
+
+  it('mapCoreAgentModels skips unavailable models for isDefault and forwards unavailableReason', () => {
+    const mapped = mapCoreAgentModels({
+      id: 'claude',
+      name: 'Claude',
+      chat: {
+        protocol: 'acp',
+        models: [
+          {
+            id: 'opus-5-5',
+            name: 'Opus 5.5',
+            unavailable: 'Update to 2.1.280+ to use Opus 5.5'
+          },
+          { id: 'sonnet-5', name: 'Sonnet 5' }
+        ]
+      }
+    })
+    expect(mapped[0]).toMatchObject({
+      id: 'opus-5-5',
+      isDefault: false,
+      unavailableReason: 'Update to 2.1.280+ to use Opus 5.5'
+    })
+    expect(mapped[1]).toMatchObject({
+      id: 'sonnet-5',
+      isDefault: true
+    })
+    expect(mapped[1]?.unavailableReason).toBeUndefined()
+  })
 })
