@@ -35,6 +35,10 @@ export default defineConfig({
         find: /^.*resources\/logo\.svg$/,
         replacement: resolve('src/renderer/src/tauri/brand/pandora-logo.svg')
       },
+      {
+        find: /^.*resources\/icon\.png(?=\?|$)/,
+        replacement: resolve('../resources/brand/pandora-icon-1024.png')
+      },
       ...webAliases,
       { find: 'node:crypto', replacement: resolve('src/renderer/src/tauri/shims/node-crypto.ts') },
       { find: 'crypto', replacement: resolve('src/renderer/src/tauri/shims/node-crypto.ts') }
