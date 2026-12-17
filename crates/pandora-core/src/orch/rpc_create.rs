@@ -142,7 +142,7 @@ fn resolve_open_in(
     }
 }
 
-pub(super) fn validate_chat_mode(state: &CoreState, agent: &str) -> Result<(), CoreError> {
+pub(crate) fn validate_chat_mode(state: &CoreState, agent: &str) -> Result<(), CoreError> {
     if agent == NO_AGENT {
         return Err(CoreError::Invalid(
             "orchestrator without an agent cannot open in chat mode".into(),

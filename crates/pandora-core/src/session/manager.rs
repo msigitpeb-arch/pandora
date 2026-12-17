@@ -12,12 +12,11 @@ use super::acp::AcpAdapter;
 use super::acp_config::apply_saved_acp_options;
 use super::adapter::{AdapterEvent, ModelOption, ProtocolAdapter, SessionCapabilities};
 use super::claude::ClaudeStreamAdapter;
-use super::context::{build_context_prompt, clear_pending_context, has_pending_context};
-pub use super::history::SessionHistory;
-use super::history::{load_items_from_db, load_session_history, read_setting_str};
+use super::history::{load_items_from_db, load_session_history, read_setting_str, SessionHistory};
 use super::item::{ItemKind, SessionState};
 use super::lifecycle::stop_session_handles;
 use super::models_cache::read_models_cache;
+use super::orchestrator_brief::{mark_prompt_sent, prepare_prompt};
 use super::stderr::{truncate_chars, StderrBuffer};
 use super::turn::{emit_state, TurnBuffer};
 use crate::agents::spec::Protocol;
@@ -63,12 +62,7 @@ impl SessionManager {
         let orch = self.require_chat_orch(orch_id)?;
         let session = self.get_or_create_session(&orch).await?;
         self.ensure_not_busy(&session).await?;
-        let pending = has_pending_context(&self.store, orch_id);
-        let prompt_text = if pending {
-            build_context_prompt(&self.store, orch_id, &orch.agent, &text)?
-        } else {
-            text.clone()
-        };
+        let prompt_text = prepare_prompt(&self.store, &orch, &text)?;
         let (item_id, is_first_user) = {
             let mut buf = session.buffer.lock().await;
             let had_user = buf
@@ -96,9 +90,7 @@ impl SessionManager {
                 .await;
             return Err(err);
         }
-        if pending {
-            clear_pending_context(&self.store, orch_id);
-        }
+        mark_prompt_sent(&self.store, &orch);
         Ok(item_id)
     }
 

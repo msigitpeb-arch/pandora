@@ -3,7 +3,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::rpc::{map_core_error, parse_params, to_json_resp};
-use super::{inbox, tasks};
+use super::{chat_dispatch, inbox, tasks};
 use crate::server::CoreState;
 
 #[derive(Deserialize)]
@@ -30,6 +30,7 @@ struct SetTaskStatusParams {
 struct DispatchTaskParams {
     task_id: i64,
     agent: Option<String>,
+    open_in: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -116,7 +117,13 @@ async fn handle_task_dispatch(state: &CoreState, req: &Request) -> Response {
         Ok(p) => p,
         Err(resp) => return resp,
     };
-    let res = tasks::dispatch_task(state, p.task_id, p.agent.as_deref()).await;
+    let res = match p.open_in.as_deref().unwrap_or("terminal") {
+        "terminal" => tasks::dispatch_task(state, p.task_id, p.agent.as_deref()).await,
+        "chat" => chat_dispatch::dispatch_chat_task(state, p.task_id, p.agent.as_deref()).await,
+        other => Err(crate::CoreError::Invalid(format!(
+            "invalid open_in '{other}': expected 'terminal' or 'chat'"
+        ))),
+    };
     to_json_resp(req.id, res)
 }
 

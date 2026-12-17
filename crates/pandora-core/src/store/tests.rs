@@ -241,6 +241,7 @@ fn existing_projects_default_to_git_kind_after_migration() {
             created_at INTEGER NOT NULL
         );
         CREATE TABLE orchestrator (id INTEGER PRIMARY KEY);
+        CREATE TABLE worker (id INTEGER PRIMARY KEY);
         INSERT INTO project (path, name, created_at) VALUES ('/tmp/legacy', 'legacy', 100);",
     )
     .unwrap();
@@ -260,6 +261,7 @@ fn existing_orchestrators_default_to_root_after_migration_0009() {
     conn.execute_batch(
         "CREATE TABLE project (id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, name TEXT NOT NULL, created_at INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT 'git');
          CREATE TABLE orchestrator (id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL, number INTEGER NOT NULL, slug TEXT, agent TEXT NOT NULL, worktree_path TEXT, branch TEXT, created_at INTEGER NOT NULL, pane_id INTEGER, open_in TEXT NOT NULL DEFAULT 'terminal', agent_session_id TEXT, title TEXT);
+         CREATE TABLE worker (id INTEGER PRIMARY KEY);
          INSERT INTO project (id, path, name, created_at) VALUES (1, '/tmp/p', 'p', 100);
          INSERT INTO orchestrator (id, project_id, number, agent, created_at) VALUES (1, 1, 1, 'claude', 100);",
     )

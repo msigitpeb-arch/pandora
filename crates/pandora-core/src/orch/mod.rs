@@ -1,3 +1,5 @@
+pub mod chat_dispatch;
+pub mod chat_wake;
 pub mod handoff;
 pub mod inbox;
 pub mod prompt;

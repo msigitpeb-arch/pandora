@@ -12,6 +12,7 @@ import { installOsFileDropCancellationGuard } from '../lib/files/drop/os-file-dr
 import { installAppKeyboardRouter } from '../lib/keyboard/app-keyboard-router'
 import { installBodyOverlayAttributes } from '../lib/overlay-interaction/body-overlay-attributes'
 import { installPandoraI18nBrand } from './brand/i18n-brand'
+import { installTauriChildChatTabSync } from './agent-session/child-tab-sync'
 import { hydrateTauriPersistence } from './api/settings-api'
 import { installTauriSettingsShortcut } from './settings-shortcut'
 import { installTauriPreloadApi } from './tauri-preload-api'
@@ -28,6 +29,8 @@ const disposeWindowDrag = installTauriWindowDrag()
 import.meta.hot?.dispose(disposeWindowDrag)
 const disposeSettingsShortcut = installTauriSettingsShortcut()
 import.meta.hot?.dispose(disposeSettingsShortcut)
+const disposeChildChatTabSync = installTauriChildChatTabSync()
+import.meta.hot?.dispose(disposeChildChatTabSync)
 installAppKeyboardRouter()
 applyDocumentTheme('dark', { disableTransitions: false })
 

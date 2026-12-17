@@ -68,7 +68,8 @@ impl CoreState {
             pty.clone(),
             status.clone(),
             events.clone(),
-        );
+        )
+        .with_sessions(sessions.clone());
         let fs_watch = Arc::new(FsWatchManager::new(events.clone()));
         Self {
             started_at: SystemTime::now(),
@@ -103,6 +104,10 @@ impl CoreState {
 
     pub fn pty(&self) -> &PtyManager {
         &self.pty
+    }
+
+    pub fn store(&self) -> &Store {
+        &self.store
     }
 }
 

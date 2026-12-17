@@ -12,6 +12,7 @@ pub mod jsonrpc;
 mod lifecycle;
 mod manager;
 pub(crate) mod models_cache;
+pub mod orchestrator_brief;
 mod paths;
 pub mod process;
 pub mod rpc;
