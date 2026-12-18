@@ -4,10 +4,10 @@ binary = "codex"
 version_args = ["--version"]
 version_pattern = "codex"
 default_args = []
-verified = false
+verified = true
 chat = "terminal"
 docs_url = "https://github.com/openai/codex"
-notes = "Codex belum terpasang di PC uji, aturan dari dokumentasi; flag model/effort dan path [skills] dari docs, belum dicek"
+notes = "Aturan status dicek terhadap codex-cli 0.179; flag model/effort dan path [skills] dari docs, belum dicek"
 
 [model]
 flag = "--model"
@@ -40,7 +40,10 @@ blocked = [
 ]
 idle = [
     '^\s*›\s*$',
+    '^\s*›\s+\S',
     '^\s*\?\s+for shortcuts\b',
+    '\?\s+for shortcuts\b',
+    '^\s*─*\s*Worked for\b',
 ]
 
 [[desktop_apps]]

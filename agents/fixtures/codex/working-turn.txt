@@ -1,0 +1,8 @@
+• Gue Codex, berbasis GPT-6 dari OpenAI.
+
+• Working (3s • esc to interrupt)
+
+› Ask Codex to do anything
+
+  GPT-6.3-Astra medium fast · D:\WorkStation\Personal Project\Dimo
+  ← for agents · ? for shortcuts                       ⚠ 1 warning · f2 to view

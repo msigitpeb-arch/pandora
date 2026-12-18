@@ -44,7 +44,7 @@ Pandora is a desktop app for running multiple coding agents side by side using t
 | Claude Code | `claude` | Yes | Opt-in (`stream-json`) | Chat mode requires opt-in risk notice |
 | Antigravity | `agy` | Yes | Yes (ACP) | Verified against CLI |
 | OpenCode | `opencode` | Yes | Yes (ACP) | Verified against CLI |
-| Codex | `codex` | Yes | No | Status rules from docs; not yet tested against live CLI |
+| Codex | `codex` | Yes | No | Status rules checked against codex-cli 0.179 |
 | Gemini CLI | `gemini` | Yes | No | Status rules from docs; not yet tested against live CLI |
 
 ## Your accounts stay yours
