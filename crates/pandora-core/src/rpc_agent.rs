@@ -4,19 +4,15 @@ use std::time::SystemTime;
 
 use pandora_proto::{ErrorBody, ErrorCode, Message, Request, Response};
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::json;
 use tokio::sync::mpsc;
-use tokio::task::JoinHandle;
 
-use crate::agents::detect::{unverified_reason, Detection};
-use crate::agents::{build_args, detect, AgentSpec, ChatMode, LaunchOptions, Registry, Resume};
+use crate::agents::{build_args, AgentSpec, ChatMode, LaunchOptions, Registry, Resume};
 use crate::chat::ChatService;
 use crate::pty::{PtyManager, SpawnSpec};
+use crate::rpc_agent_list::handle_list;
 use crate::rpc_pane::resolve_spawn_cwd;
-use crate::session::models_cache::{
-    build_agent_chat_info, read_models_cache, AgentChatInfo, ModelsCache,
-};
 use crate::status::{StatusRules, StatusTracker};
 use crate::store::Store;
 use crate::CoreError;
@@ -48,22 +44,6 @@ struct StatusParams {
     pane_id: u64,
 }
 
-#[derive(Serialize)]
-struct AgentListItem {
-    id: String,
-    name: String,
-    verified: bool,
-    unverified_reason: Option<String>,
-    docs_url: String,
-    installed: bool,
-    version: Option<String>,
-    matches: bool,
-    structured: bool,
-    models_flag: bool,
-    effort_values: Vec<String>,
-    chat: Option<AgentChatInfo>,
-}
-
 pub async fn dispatch(
     registry: &Registry,
     pty: &PtyManager,
@@ -87,78 +67,11 @@ pub async fn dispatch(
     Some(out_tx.send(Message::Response(resp)).await.is_ok())
 }
 
-async fn handle_list(registry: &Registry, store: &Store, req_id: u64) -> Response {
-    let handles: Vec<_> = registry
-        .list()
-        .into_iter()
-        .cloned()
-        .map(|spec| {
-            let ack = read_structured_ack(store, &spec.id);
-            let cache = read_models_cache(store, &spec.id);
-            spawn_detect(spec, ack, cache)
-        })
-        .collect();
-    let mut items = Vec::with_capacity(handles.len());
-    for handle in handles {
-        match handle.await {
-            Ok(item) => items.push(item),
-            Err(err) => return err_resp(req_id, ErrorCode::Internal, err.to_string()),
-        }
-    }
-    match serde_json::to_value(items) {
-        Ok(val) => Response::ok(req_id, val),
-        Err(err) => err_resp(req_id, ErrorCode::Internal, err.to_string()),
-    }
-}
-
 pub(crate) fn read_structured_ack(store: &Store, agent_id: &str) -> bool {
     matches!(
         store.get_setting(&format!("agent.structured_ack.{agent_id}")),
         Ok(Some(serde_json::Value::Bool(true)))
     )
-}
-
-fn spawn_detect(
-    spec: AgentSpec,
-    ack: bool,
-    cache: Option<ModelsCache>,
-) -> JoinHandle<AgentListItem> {
-    tokio::task::spawn_blocking(move || {
-        let det = detect(&spec);
-        build_agent_list_item(spec, det, ack, cache.as_ref())
-    })
-}
-
-fn build_agent_list_item(
-    spec: AgentSpec,
-    det: Detection,
-    ack: bool,
-    cache: Option<&ModelsCache>,
-) -> AgentListItem {
-    let verified = spec.verified && (!det.installed || det.matches);
-    let reason = unverified_reason(&spec, &det);
-    let structured = spec.structured.is_some();
-    let models_flag = spec.model.is_some();
-    let effort_values = spec
-        .effort
-        .as_ref()
-        .map(|e| e.values.clone())
-        .unwrap_or_default();
-    let chat = build_agent_chat_info(&spec, ack, cache);
-    AgentListItem {
-        id: spec.id,
-        name: spec.name,
-        verified,
-        unverified_reason: reason,
-        docs_url: spec.docs_url,
-        installed: det.installed,
-        version: det.version,
-        matches: det.matches,
-        structured,
-        models_flag,
-        effort_values,
-        chat,
-    }
 }
 
 pub(crate) struct AgentStartConfig {
@@ -379,7 +292,7 @@ pub(crate) async fn find_binary_core(spec: &AgentSpec) -> Result<PathBuf, CoreEr
     }
 }
 
-fn err_resp(id: u64, code: ErrorCode, msg: impl Into<String>) -> Response {
+pub(crate) fn err_resp(id: u64, code: ErrorCode, msg: impl Into<String>) -> Response {
     Response::err(id, ErrorBody::new(code, msg))
 }
 
