@@ -4,10 +4,10 @@
   "version": "1.0.0-beta.3",
   "identifier": "app.pandora.desktop",
   "build": {
-    "beforeDevCommand": "pnpm -C ../app-orca dev:tauri",
+    "beforeDevCommand": "pnpm -C ../app-pandora dev:tauri",
     "devUrl": "http://127.0.0.1:5174/tauri-index.html",
-    "beforeBuildCommand": "pnpm -C ../app-orca build:tauri",
-    "frontendDist": "../../app-orca/out/tauri"
+    "beforeBuildCommand": "pnpm -C ../app-pandora build:tauri",
+    "frontendDist": "../../app-pandora/out/tauri"
   },
   "app": {
     "windows": [

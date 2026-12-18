@@ -12,4 +12,4 @@ Code rules:
 - No banner, emoji or narrating comments.
 - No secrets in the repo.
 
-Code taken from Orca keeps its MIT notice and is listed in `THIRD_PARTY_NOTICES.md`. Do not copy code from herdr.
+Third-party MIT code keeps its MIT notice and is listed in `THIRD_PARTY_NOTICES.md`. Do not copy code from herdr.

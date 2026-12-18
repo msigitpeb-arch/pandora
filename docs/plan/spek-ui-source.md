@@ -1,14 +1,14 @@
-# Spek UI/UX dari source Orca (2.17–2.22)
+# Spek UI/UX dari source UI upstream (2.17–2.22)
 
-Sumber: source Orca dibaca orchestrator (AGENTS.md bagian 2, keputusan user 14 Des 2026). Isi file ini hanya perilaku, angka, dan nama ikon. Tidak ada kode Orca. Melengkapi dan, bila bertentangan, menggantikan angka perkiraan video di [spek-orca-ui.md](spek-orca-ui.md).
+Sumber: source UI upstream dibaca orchestrator (AGENTS.md bagian 2, keputusan user 14 Des 2026). Isi file ini hanya perilaku, angka, dan nama ikon. Tidak ada kode yang disalin. Melengkapi dan, bila bertentangan, menggantikan angka perkiraan video di [spek-ui.md](spek-ui.md).
 
 ## 0. Keputusan cakupan (user, 14 Des 2026)
 
 - Ditiru: semua halaman yang fungsinya sudah ada di Pandora atau dibuat di tiket ini. Tema gelap saja.
 - Ditunda ke tiket fitur: tab browser, editor Markdown/Monaco, mobile emulator, PR Checks, Ports, Bots, MCP/Plugins, remote SSH/WSL, dikte (mic), Fork dan Rewind chat, tema terang.
 - Integrasi GitHub/GitLab/Linear/Jira: nanti, hanya lewat CLI resmi yang sudah login sendiri (mis. `gh`), tanpa layar login atau token di app. Bukan bagian 2.17–2.22.
-- Judul tab dan nama branch tanpa LLM: judul = pesan pertama dipotong, branch = nama acak Pandora. Daftar nama makhluk laut Orca tidak dipakai.
-- Tidak pernah dibuat: pemilih akun, meter usage yang memanggil API provider, layar login atau OAuth provider, logo/nama Orca, aset gambar Orca. Ikon dari `lucide` (paket aslinya, versi Svelte).
+- Judul tab dan nama branch tanpa LLM: judul = pesan pertama dipotong, branch = nama acak Pandora. Daftar nama makhluk laut tidak dipakai.
+- Tidak pernah dibuat: pemilih akun, meter usage yang memanggil API provider, layar login atau OAuth provider, logo/nama pihak ketiga, aset gambar pihak ketiga. Ikon dari `lucide` (paket aslinya, versi Svelte).
 
 ## 1. Token dan dasar
 
@@ -20,7 +20,7 @@ Sumber: source Orca dibaca orchestrator (AGENTS.md bagian 2, keputusan user 14 D
 | Tinggi | header app 36px, baris tab 32px, pill/tab 26px, header pane split 24px |
 | Celah kartu dan inset shell | 6px |
 | Lebar isi chat | 46rem (736px) |
-| Permukaan | tetap nilai ukur rekaman di DESIGN.md (sidebar #181818, beranda/dialog #1f1f1f, panel chat #272727, composer #2e2e2e): rekaman = tampilan Orca yang user lihat, dan sebagian besar cocok dengan default source (#171717, #1e1e1e, #2a2a2a) |
+| Permukaan | tetap nilai ukur rekaman di DESIGN.md (sidebar #181818, beranda/dialog #1f1f1f, panel chat #272727, composer #2e2e2e): rekaman = tampilan UI upstream yang user lihat, dan sebagian besar cocok dengan default source (#171717, #1e1e1e, #2a2a2a) |
 | Kartu, popover | #1f1f1f |
 | Muted/secondary | #262626, aksen hover #404040 |
 | Teks | utama #f0f0f0, redup #acacac, tombol primer #e5e5e5 (teks gelap di atasnya) |

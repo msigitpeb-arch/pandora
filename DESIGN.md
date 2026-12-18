@@ -4,14 +4,14 @@ Gaya visual Pandora. Diturunkan dari tampilan MIRA v2 ("switch v2"): hangat, ham
 
 ## 1. Prinsip
 
-Sejak 14 Des 2026 tampilan dan alur Pandora mengikuti Orca (keputusan user), diukur dari rekaman layar dan pengamatan app Orca yang berjalan, tanpa membaca source-nya. Detail per alur dan animasi ada di `docs/plan/spek-orca-ui.md`.
+Sejak 14 Des 2026 tampilan dan alur Pandora mengikuti UI upstream (keputusan user), diukur dari rekaman layar dan pengamatan app yang berjalan, tanpa membaca source-nya. Detail per alur dan animasi ada di `docs/plan/spek-ui.md`.
 
 - **Abu-abu netral, aksen biru.** UI memakai abu-abu netral gelap. Biru hanya untuk tombol utama, ring fokus, toggle aktif, dan slider.
 - **Jawaban agent sebagai teks biasa**, pertanyaan user sebagai gelembung di kanan.
 - **Warna status selalu bersama label teks.**
 - **Tanpa gradien dan blur.** Bayangan hanya untuk popover, dialog, dan toast.
 - **Gerak cepat dan halus:** 100–200 ms, dimatikan saat `prefers-reduced-motion`.
-- Nama dan logo Orca tidak dipakai. Logo Pandora tetap.
+- Nama dan logo UI upstream tidak dipakai. Logo Pandora tetap.
 
 ## 2. Token warna
 
@@ -154,7 +154,7 @@ Semua animasi mati di `@media (prefers-reduced-motion: reduce)`.
 
 ## 6a. Latar titik dan judul dithering
 
-Dihapus sejak tampilan mengikuti Orca. Area tengah memakai latar polos. Empty state chat: ikon chat 32px dalam kotak `--raised` radius 8px, "Mulai chat dengan <agent>" 14px 600, satu kalimat `--muted` di bawahnya.
+Dihapus sejak tampilan mengikuti UI upstream. Area tengah memakai latar polos. Empty state chat: ikon chat 32px dalam kotak `--raised` radius 8px, "Mulai chat dengan <agent>" 14px 600, satu kalimat `--muted` di bawahnya.
 
 ## 6b. Sidebar bisa diperkecil
 
@@ -163,7 +163,7 @@ Dihapus sejak tampilan mengikuti Orca. Area tengah memakai latar polos. Empty st
 
 ## 6c. Panel "Lompat ke" (Ctrl K)
 
-Perilakunya mengikuti search di Orca (dari pengamatan tampilan, bukan kode), gayanya mengikuti dokumen ini.
+Perilakunya mengikuti search di UI upstream (dari pengamatan tampilan, bukan kode), gayanya mengikuti dokumen ini.
 
 - Dibuka dari kotak Cari di sidebar, ikon cari di sidebar kecil, atau Ctrl K / Cmd K di mana saja.
 - Modal di atas tengah, lebar `min(880px, 100% - 48px)`, latar `--raised`, radius 16px, bayangan popover, latar belakang digelapkan `rgba(5,5,4,.55)`. Klik di luar menutup.
@@ -180,7 +180,7 @@ Perilakunya mengikuti search di Orca (dari pengamatan tampilan, bukan kode), gay
 - **Sidebar:** dikelompokkan per orchestrator. Baris orchestrator (judul fitur, `O1 · claude · orchestrator`), lalu worker-nya menjorok 24px. Tombol dashed "+ Orchestrator baru" di atas daftar, tepat di bawah baris branch project; di sidebar kecil berupa tombol `+` 36px di bawah garis pemisah. Terminal worker hanya tampil di sidebar.
 - **Buka/tutup per orchestrator:** chevron 24px di kiri baris orchestrator (`aria-expanded`, label "Tutup terminal O1" / "Buka terminal O1"), berputar -90° saat tertutup. Tertutup menyembunyikan semua worker orchestrator itu, juga di sidebar kecil, dan meta baris berubah jadi `O1 · claude · 2 terminal`. Judul orchestrator menjorok 32px, worker 44px.
 - **Beranda, Workspace aktif:** hanya workspace (orchestrator dan project), bukan terminal worker. Meta baris: `O1 · claude · 2 terminal · 1j`.
-- **Orchestrator baru:** dialog "Buat workspace" (Ctrl N) sesuai `docs/plan/spek-orca-ui.md` bagian 3.
+- **Orchestrator baru:** dialog "Buat workspace" (Ctrl N) sesuai `docs/plan/spek-ui.md` bagian 3.
 - **Ganti agent (mode chat):** dari picker model di composer, berlaku untuk pesan berikutnya ("Pindah ke Claude untuk pesan berikutnya"). Thread tetap satu, diberi pemisah "Antigravity → Claude", dan riwayat chat dikirim ke agent baru sebagai konteks di pesan pertamanya. Mode terminal tetap memakai handoff `.pandora/handoff.md`. Semua lewat CLI resmi, tanpa token.
 - **Workflow:** satu board per project. Kartu memberi label orchestrator (`O1`) di pojok kanan baris agent. Segmen filter "Semua / O1 · claude / O2 · agy" di samping tombol Task baru.
 - Label pesan agent di chat memakai agent yang menulisnya, jadi riwayat sebelum dan sesudah ganti agent tetap jelas.
@@ -198,4 +198,4 @@ Perilakunya mengikuti search di Orca (dari pengamatan tampilan, bukan kode), gay
 - Gradien, kaca, blur, glow.
 - Kartu dengan border kiri tebal berwarna, kecuali bar izin dan item nav aktif.
 - Emoji di UI.
-- Nama dan logo Orca atau herdr.
+- Nama dan logo pihak ketiga (selain Pandora) atau herdr.

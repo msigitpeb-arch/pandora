@@ -1,6 +1,6 @@
 # Spek perilaku: alur project, workspace, dan chat
 
-Sumber: pengamatan langsung app Orca 1.4.308 (UI dan daftar proses OS) dan dokumentasi publik orca.dev, 14 Desember 2026. Tidak ada source code Orca yang dibaca. Dokumen ini acuan perilaku untuk Pandora, bukan desain final.
+Sumber: pengamatan langsung app UI upstream 1.4.308 (UI dan daftar proses OS) dan dokumentasi resminya, 14 Desember 2026. Tidak ada source code yang dibaca. Dokumen ini acuan perilaku untuk Pandora, bukan desain final.
 
 ## 1. Add project
 
@@ -65,6 +65,6 @@ Proses agent baru dijalankan saat pesan pertama dikirim, bukan saat tab dibuka. 
 ## 7. Perbedaan yang disengaja di Pandora (AGENTS.md bagian 1)
 
 - Default izin aman: tanpa `--dangerously-skip-permissions`. Permintaan izin tampil sebagai kartu di chat. Bypass hanya kalau user menyalakannya per agent.
-- Tidak ada usage meter yang memanggil API provider. Orca memanggil endpoint usage provider dengan token login; Pandora tidak.
+- Tidak ada usage meter yang memanggil API provider. UI upstream memanggil endpoint usage provider dengan token login; Pandora tidak.
 - Claude chat (stream-json) hanya opt-in dengan label risiko, menunggu keputusan user.
 - Tanpa SSH/remote, tanpa integrasi GitHub/Linear/Jira di tahap ini.

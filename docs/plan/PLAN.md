@@ -19,7 +19,7 @@ Acuan wajib:
 ## Arsitektur singkat
 
 ```
-pandora-app (Tauri v2 + UI Orca)         ──┐
+pandora-app (Tauri v2 + UI upstream)     ──┐
 pandora-cli (dipakai user dan agent)    ──┼── IPC: named pipe (Windows) / Unix socket
                                           │
 pandora-core (daemon Rust) ───────────────┘
@@ -36,7 +36,7 @@ crates/pandora-proto   tipe pesan IPC, dipakai semua program
 crates/pandora-core    daemon
 crates/pandora-cli     CLI
 app/                   Shell Tauri v2 (src-tauri)
-app-orca/              UI React Orca + adapter Tauri
+app-pandora/                    UI React upstream + adapter Tauri
 agents/                aturan per agent (TOML) + rekaman layar untuk test
 docs/plan              plan, progress, tiket
 design/mockup          acuan UI
@@ -310,7 +310,7 @@ Setiap tiket UI: bandingkan dengan artboard mockup yang sama, screenshot sebelum
 - **Selesai kalau:** semua toggle tersimpan di core dan berpengaruh.
 - **Butuh:** 2.1, 1.14
 
-Tiket 2.12–2.15 ditambahkan 2026-12-14 setelah pengamatan alur Orca ([spek-alur-chat.md](spek-alur-chat.md)).
+Tiket 2.12–2.15 ditambahkan 2026-12-14 setelah pengamatan alur UI upstream ([spek-alur-chat.md](spek-alur-chat.md)).
 
 ### 2.12 Mesin chat terstruktur di core
 - **Langkah:**
@@ -342,9 +342,9 @@ Tiket 2.12–2.15 ditambahkan 2026-12-14 setelah pengamatan alur Orca ([spek-alu
 
 ---
 
-## Fase 3: UI Orca di Tauri
+## Fase 3: UI upstream di Tauri
 
-Ditambahkan 15 Des 2026 atas keputusan user (UI/UX, settings, fitur, flow, dan animasi mengikuti Orca 1:1). Detail dan tiket 3.1–3.6: [fase-3-port-orca.md](fase-3-port-orca.md). Fase integrasi dan rilis lama bergeser menjadi Fase 4 (nomor tiket 3.x lama menjadi 4.x).
+Ditambahkan 15 Des 2026 atas keputusan user (UI/UX, settings, fitur, flow, dan animasi mengikuti UI upstream 1:1). Detail dan tiket 3.1–3.6: [fase-3-port-ui.md](fase-3-port-ui.md). Fase integrasi dan rilis lama bergeser menjadi Fase 4 (nomor tiket 3.x lama menjadi 4.x).
 
 ### 3.8 Mode orchestrator dan workspace di folder
 
@@ -360,13 +360,13 @@ Ditambahkan 15 Des 2026 atas keputusan user (UI/UX, settings, fitur, flow, dan a
 ## Fase 4: Integrasi, rilis, dan agent lain
 
 
-### 2.16 Tampilan dan alur mengikuti Orca
+### 2.16 Tampilan dan alur mengikuti UI upstream
 
-Ditambahkan 2026-12-14 atas keputusan user. Spek: [spek-orca-ui.md](spek-orca-ui.md). Beranda, tambah project + worktree ditemukan, buat workspace, chat sampai jawaban, blok tool, ganti model dan agent di tengah chat, judul otomatis, animasi. Tanpa nama/logo Orca, pemilih akun, host remote.
+Ditambahkan 2026-12-14 atas keputusan user. Spek: [spek-ui.md](spek-ui.md). Beranda, tambah project + worktree ditemukan, buat workspace, chat sampai jawaban, blok tool, ganti model dan agent di tengah chat, judul otomatis, animasi. Tanpa nama/logo UI upstream, pemilih akun, host remote.
 
 ### 4.1 Alur end to end
 - **Langkah:**
-  - [ ] Skenario (disesuaikan ke UI Orca sejak Fase 3, 15 Des 2026): tambah project → worktree A dengan Claude dan worktree B dengan Antigravity jalan paralel → status kedua agent di sidebar → terminal → file dan Changes → commit dari terminal/agent ter-refresh → pindah worktree → hapus worktree. Skenario lama (O1 memecah task, kanban, Needs you, handoff) milik UI Svelte yang sudah dihapus; mesin orkestrasi core tetap diuji lewat test core.
+  - [ ] Skenario (disesuaikan ke UI upstream sejak Fase 3, 15 Des 2026): tambah project → worktree A dengan Claude dan worktree B dengan Antigravity jalan paralel → status kedua agent di sidebar → terminal → file dan Changes → commit dari terminal/agent ter-refresh → pindah worktree → hapus worktree. Skenario lama (O1 memecah task, kanban, Needs you, handoff) milik UI Svelte yang sudah dihapus; mesin orkestrasi core tetap diuji lewat test core.
   - [ ] Tulis sebagai checklist uji manual di `docs/uji/e2e.md` + test otomatis dengan agent palsu + langkah uji live `pnpm -C app e2e`.
 - **Selesai kalau:** skenario lulus di Windows, hasil dicatat.
 - **Butuh:** fase 2 selesai
@@ -419,6 +419,6 @@ Ditambahkan 2026-12-14 atas keputusan user. Spek: [spek-orca-ui.md](spek-orca-ui
 - Mode chat terstruktur (`stream-json`), hanya opt-in dengan label risiko.
 - Tema terang.
 
-### 2.17–2.22 UI/UX dari source Orca
+### 2.17–2.22 UI/UX dari source UI upstream
 
-Ditambahkan 2026-12-14 atas keputusan user (clean-room diubah, AGENTS.md bagian 2). Spek: [spek-ui-orca-source.md](spek-ui-orca-source.md). 2.17 token, motion, ikon; 2.18 beranda, tambah project, banner, sidebar; 2.19 dialog workspace dan checklist; 2.20 chat; 2.21 picker, tab, menu +; 2.22 pengaturan, halaman Agent, panel kanan, terminal. Ditunda: tab browser, editor, emulator, PR checks, ports, bots, MCP/plugin, SSH/WSL, dikte, fork/rewind, tema terang, integrasi lewat CLI resmi.
+Ditambahkan 2026-12-14 atas keputusan user (clean-room diubah, AGENTS.md bagian 2). Spek: [spek-ui-source.md](spek-ui-source.md). 2.17 token, motion, ikon; 2.18 beranda, tambah project, banner, sidebar; 2.19 dialog workspace dan checklist; 2.20 chat; 2.21 picker, tab, menu +; 2.22 pengaturan, halaman Agent, panel kanan, terminal. Ditunda: tab browser, editor, emulator, PR checks, ports, bots, MCP/plugin, SSH/WSL, dikte, fork/rewind, tema terang, integrasi lewat CLI resmi.

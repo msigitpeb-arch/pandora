@@ -1,6 +1,6 @@
 {
   "build": {
-    "beforeBuildCommand": "pnpm -C ../app-orca build:tauri && node ../scripts/build-sidecars.mjs"
+    "beforeBuildCommand": "pnpm -C ../app-pandora build:tauri && node ../scripts/build-sidecars.mjs"
   },
   "bundle": {
     "externalBin": ["binaries/pandora-core", "binaries/pandora"]

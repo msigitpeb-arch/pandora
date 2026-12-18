@@ -25,7 +25,7 @@ app/src-tauri/gen/schemas/
 app/src-tauri/binaries/
 .agy-commit-msg
 
-!app-orca/config/scripts/build/
-!app-orca/resources/build/
-app-orca/out/
-app-orca/.cache/
+!app-pandora/config/scripts/build/
+!app-pandora/resources/build/
+app-pandora/out/
+app-pandora/.cache/

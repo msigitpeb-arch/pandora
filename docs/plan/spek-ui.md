@@ -1,10 +1,10 @@
-# Spek UI dan alur mengikuti Orca
+# Spek UI dan alur mengikuti UI upstream
 
-Keputusan user 14 Des 2026: tampilan, alur, dan animasi Pandora mengikuti Orca. Sumber: dua rekaman layar user (`.oc-reports/rekaman/`, tidak di-commit): `Recording 2026-12-14 173053.mp4` (add project, create worktree) dan `chat & clu.mp4` (chat, respon, ganti model dan agent, CLI). Ukuran diambil dari frame 1920×1032 dan dibulatkan ke kelipatan 2. Source Orca tidak dibuka (AGENTS.md bagian 2). Token warna ada di `DESIGN.md`.
+Keputusan user 14 Des 2026: tampilan, alur, dan animasi Pandora mengikuti UI upstream. Sumber: dua rekaman layar user (`.oc-reports/rekaman/`, tidak di-commit): `Recording 2026-12-14 173053.mp4` (add project, create worktree) dan `chat & clu.mp4` (chat, respon, ganti model dan agent, CLI). Ukuran diambil dari frame 1920×1032 dan dibulatkan ke kelipatan 2. Source tidak dibuka (AGENTS.md bagian 2). Token warna ada di `DESIGN.md`.
 
-Teks UI ditulis dalam bahasa Indonesia. Teks Inggris di kurung adalah teks asli Orca sebagai acuan.
+Teks UI ditulis dalam bahasa Indonesia. Teks Inggris di kurung adalah teks asli UI upstream sebagai acuan.
 
-Yang sengaja tidak ditiru: nama dan logo Orca, pemilih akun ("Google account"), host remote/SSH ("Run on", "Add remote host"), integrasi GitHub/GitLab/Jira, usage meter, dan izin "Full access" sebagai default.
+Yang sengaja tidak ditiru: nama dan logo pihak ketiga, pemilih akun ("Google account"), host remote/SSH ("Run on", "Add remote host"), integrasi GitHub/GitLab/Jira, usage meter, dan izin "Full access" sebagai default.
 
 ## 1. Beranda (belum ada project)
 
