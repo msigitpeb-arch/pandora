@@ -135,4 +135,30 @@ describe('pty-api attachPane', () => {
     const spawnCalls = mockState.coreCall.mock.calls.filter(([method]) => method === 'pane.spawn')
     expect(spawnCalls).toHaveLength(1)
   })
+
+  it('strips #orch-N suffix from worktreeId when spawning without pending start', async () => {
+    mockState.coreCall.mockImplementation(async (method: string) => {
+      if (method === 'pane.spawn') return { id: 77 }
+      if (method === 'pane.attach') return { scrollback: '' }
+      return { ok: true }
+    })
+
+    const pty = createTauriPtyApi()
+    const attached = await pty.attachPane!({
+      worktreeId: '5::D:\\x\\Dimo#orch-2',
+      tabId: 'tab-orch-2',
+      leafId: 'leaf-orch-2',
+      cols: 120,
+      rows: 30
+    })
+
+    expect(attached).toEqual({ state: 'attached', terminal: { id: '77' } })
+    expect(mockState.coreCall).toHaveBeenCalledWith('pane.spawn', {
+      command: 'powershell.exe',
+      args: [],
+      cwd: 'D:\\x\\Dimo',
+      cols: 120,
+      rows: 30
+    })
+  })
 })

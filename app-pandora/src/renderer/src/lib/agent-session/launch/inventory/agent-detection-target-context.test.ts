@@ -107,3 +107,16 @@ it('keeps a Windows-host workspace launch identity when the first WSL context ap
     before
   )
 })
+
+it('returns the shared local target in Tauri runtime for #orch-N worktree ids on win32', () => {
+  platform.value = 'win32'
+  ;(window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {}
+  try {
+    seed('wsl')
+    expect(
+      renderHook(() => useAgentDetectionTargetForWorktree('5::D:\\x\\Dimo#orch-2')).result.current
+    ).toEqual({ kind: 'local' })
+  } finally {
+    delete (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
+  }
+})
