@@ -1,6 +1,6 @@
 # Build dan Packaging Pandora
 
-Panduan membangun installer **Pandora** (`1.0.0-beta.2`, unsigned, tanpa updater).
+Panduan membangun installer **Pandora** (`1.0.0-beta.3`, unsigned, tanpa updater).
 
 ## Prasyarat Umum
 
@@ -59,7 +59,7 @@ Build macOS menggunakan workflow `.github/workflows/release.yml` (matrix `macos-
 > **Catatan:** Workflow GitHub Actions baru dapat berjalan setelah repo GitHub dibuat dan branch/tag di-push oleh user.
 
 Cara memicu:
-- Push tag versi (mis. `git tag v1.0.0-beta.2 && git push origin v1.0.0-beta.2`), atau
+- Push tag versi (mis. `git tag v1.0.0-beta.3 && git push origin v1.0.0-beta.3`), atau
 - Jalankan manual dari tab **Actions → Release Bundles → Run workflow** (`workflow_dispatch`).
 
 - **Lokasi hasil:** Unduh artifact `pandora-macos-arm64` dan `pandora-macos-x64` (`.dmg`) dari halaman run GitHub Actions. Workflow ini tidak membuat GitHub Release otomatis dan tidak melakukan signing.
