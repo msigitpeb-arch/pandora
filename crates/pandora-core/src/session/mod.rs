@@ -7,6 +7,7 @@ mod cancel;
 pub mod claude;
 mod claude_auth;
 mod claude_map;
+mod claude_stream_map;
 mod context;
 mod history;
 pub mod item;

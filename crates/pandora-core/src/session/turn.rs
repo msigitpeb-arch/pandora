@@ -44,6 +44,7 @@ pub struct TurnBuffer {
     pub(super) last_emit: HashMap<String, Instant>,
     pub(super) dirty_emit: HashMap<String, usize>,
     pub(super) keyed_items: HashMap<String, usize>,
+    pub(super) unkeyed_agent_idx: Option<usize>,
     pub(super) turn_active: bool,
     pub(super) turn_started_at: Option<Instant>,
 }
@@ -65,6 +66,7 @@ impl TurnBuffer {
             last_emit: HashMap::new(),
             dirty_emit: HashMap::new(),
             keyed_items: HashMap::new(),
+            unkeyed_agent_idx: None,
             turn_active: false,
             turn_started_at: None,
         }
@@ -226,6 +228,7 @@ impl TurnBuffer {
             chosen: None,
         });
         self.turn_indices.push(idx);
+        self.unkeyed_agent_idx = None;
         self.pending_perms.push((idx, request_id));
         emit_item(events, self.orch_id, &self.items[idx]);
         Some(SessionState::Blocked)

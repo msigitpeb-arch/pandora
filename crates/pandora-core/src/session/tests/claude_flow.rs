@@ -1,11 +1,12 @@
 use serde_json::{json, Value};
 
-use super::super::item::{ItemKind, PermissionStatus, SessionState, ToolStatus};
+use super::super::item::{ItemKind, PermissionStatus, SessionItem, SessionState, ToolStatus};
 use super::super::process::build_claude_args;
+use super::claude_dedupe::send_text_delta_at;
 use super::{split_acp_pair, wait_for_blocked, wait_for_idle, FakeAgent};
 use crate::agents::Registry;
 
-async fn read_claude_user(agent: &mut FakeAgent, expected_text: &str) {
+pub(super) async fn read_claude_user(agent: &mut FakeAgent, expected_text: &str) {
     let msg = agent.read_rpc().await;
     assert_eq!(msg["type"], "user");
     assert_eq!(msg["message"]["content"][0]["text"], expected_text);
@@ -26,20 +27,26 @@ async fn send_claude_init(agent: &mut FakeAgent, model: &str) {
         .await;
 }
 
-async fn send_text_delta(agent: &mut FakeAgent, text: &str) {
+pub(super) async fn send_stream_event(agent: &mut FakeAgent, event: Value) {
     agent
-        .write_rpc(json!({
-            "type": "stream_event",
-            "event": {
-                "type": "content_block_delta",
-                "index": 0,
-                "delta": { "type": "text_delta", "text": text }
-            }
-        }))
+        .write_rpc(json!({ "type": "stream_event", "event": event }))
         .await;
 }
 
-async fn send_assistant_text(agent: &mut FakeAgent, msg_id: &str, text: &str) {
+async fn send_text_delta(agent: &mut FakeAgent, text: &str) {
+    send_text_delta_at(agent, 0, text).await;
+}
+
+pub(super) fn assert_single_agent_text(items: &[SessionItem], expected: &str) {
+    let agent_items: Vec<_> = items
+        .iter()
+        .filter(|it| matches!(it.kind, ItemKind::Agent { .. }))
+        .collect();
+    assert_eq!(agent_items.len(), 1);
+    assert!(matches!(&agent_items[0].kind, ItemKind::Agent { text } if text == expected));
+}
+
+pub(super) async fn send_assistant_text(agent: &mut FakeAgent, msg_id: &str, text: &str) {
     agent
         .write_rpc(json!({
             "type": "assistant",
@@ -48,7 +55,11 @@ async fn send_assistant_text(agent: &mut FakeAgent, msg_id: &str, text: &str) {
         .await;
 }
 
-async fn send_claude_result(agent: &mut FakeAgent, duration_ms: u64, stop_reason: Option<&str>) {
+pub(super) async fn send_claude_result(
+    agent: &mut FakeAgent,
+    duration_ms: u64,
+    stop_reason: Option<&str>,
+) {
     let mut val = json!({
         "type": "result",
         "subtype": "success",
@@ -127,13 +138,7 @@ async fn claude_streaming_replaces_with_final_text_and_ignores_rate_limit_status
             .collect::<Vec<_>>(),
         vec!["low", "medium", "high", "xhigh", "max"]
     );
-    let agent_items: Vec<_> = hist
-        .items
-        .iter()
-        .filter(|it| matches!(it.kind, ItemKind::Agent { .. }))
-        .collect();
-    assert_eq!(agent_items.len(), 1);
-    assert!(matches!(&agent_items[0].kind, ItemKind::Agent { text } if text == "Halo dunia!"));
+    assert_single_agent_text(&hist.items, "Halo dunia!");
     assert!(hist.items.iter().any(
         |it| matches!(&it.kind, ItemKind::TurnEnd { stop_reason, .. } if stop_reason == "end_turn")
     ));
