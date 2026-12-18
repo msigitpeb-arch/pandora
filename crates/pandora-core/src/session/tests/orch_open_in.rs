@@ -93,9 +93,8 @@ impl TestHarness {
     }
 }
 
-#[tokio::test]
-async fn orch_create_claude_requires_structured_ack() {
-    let base = unique_temp_dir("pandora-sess-claude-ack");
+async fn assert_requires_structured_ack(agent: &str, name: &str) {
+    let base = unique_temp_dir(&format!("pandora-sess-{agent}-ack"));
     let mut h = TestHarness::new(base.0.join("data"));
     let repo = base.0.join("repo");
     init_git_repo(&repo);
@@ -110,30 +109,40 @@ async fn orch_create_claude_requires_structured_ack() {
     let no_ack = h
         .call(
             "orch.create",
-            json!({ "project_id": project_id, "agent": "claude", "title": "claude-no-ack", "open_in": "chat" }),
+            json!({ "project_id": project_id, "agent": agent, "title": format!("{agent}-no-ack"), "open_in": "chat" }),
         )
         .await;
     let err = no_ack.error.unwrap();
     assert_eq!(err.code, ErrorCode::InvalidMessage);
     assert_eq!(
         err.message,
-        "Chat terstruktur Claude belum diaktifkan di halaman Agent"
+        format!("Structured chat for {name} is not enabled. Turn it on in Settings > Agents.")
     );
 
     h.state
         .store
-        .set_setting("agent.structured_ack.claude", &json!(true))
+        .set_setting(&format!("agent.structured_ack.{agent}"), &json!(true))
         .unwrap();
-    let claude_ok = h
+    let ok = h
         .call(
             "orch.create",
-            json!({ "project_id": project_id, "agent": "claude", "title": "claude-ack", "open_in": "chat", "start": true }),
+            json!({ "project_id": project_id, "agent": agent, "title": format!("{agent}-ack"), "open_in": "chat", "start": true }),
         )
         .await
         .result
         .unwrap();
-    assert_eq!(claude_ok["open_in"], "chat");
-    assert!(claude_ok["pane_id"].is_null());
+    assert_eq!(ok["open_in"], "chat");
+    assert!(ok["pane_id"].is_null());
+}
+
+#[tokio::test]
+async fn orch_create_claude_requires_structured_ack() {
+    assert_requires_structured_ack("claude", "Claude Code").await;
+}
+
+#[tokio::test]
+async fn orch_create_codex_requires_structured_ack() {
+    assert_requires_structured_ack("codex", "Codex").await;
 }
 
 #[tokio::test]

@@ -13,6 +13,7 @@ import {
 const mockState = vi.hoisted(() => ({
   tauri: true,
   ack: false,
+  codexAck: false,
   coreCall: vi.fn()
 }))
 
@@ -25,7 +26,11 @@ vi.mock('../core/core-client', () => ({
 
 import { createTauriRuntimeApi } from '../api/runtime-api'
 import { TAURI_AGENT_SESSION_CAPABILITIES } from './capabilities'
-import { CLAUDE_STRUCTURED_ACK_SETTING_KEY } from './claude-chat-mode'
+import {
+  CLAUDE_STRUCTURED_ACK_SETTING_KEY,
+  hasStructuredChatToggle,
+  structuredAckSettingKey
+} from './claude-chat-mode'
 import { ClaudeChatModeControl } from './ClaudeChatModeControl'
 import { handleAgentSessionAgents } from './roster'
 
@@ -46,6 +51,18 @@ function installMockCoreCall(): void {
           }
         },
         {
+          id: 'codex',
+          name: 'Codex',
+          installed: true,
+          chat: {
+            protocol: 'codex_app_server',
+            models: [{ id: 'gpt-6.3-astra', name: 'GPT-6.3 Astra' }],
+            effort_values: [],
+            ack_required: true,
+            ack: mockState.codexAck
+          }
+        },
+        {
           id: 'agy',
           name: 'Antigravity',
           installed: true,
@@ -56,6 +73,8 @@ function installMockCoreCall(): void {
     if (method === 'setting.set') {
       if (params?.key === CLAUDE_STRUCTURED_ACK_SETTING_KEY) {
         mockState.ack = params.value === true
+      } else if (params?.key === structuredAckSettingKey('codex')) {
+        mockState.codexAck = params.value === true
       }
       return { ok: true }
     }
@@ -71,6 +90,7 @@ describe('ClaudeChatModeControl', () => {
   beforeEach(() => {
     mockState.tauri = true
     mockState.ack = false
+    mockState.codexAck = false
     mockState.coreCall.mockReset()
     installMockCoreCall()
     forgetHostStructuredAgents([LOCAL_EXECUTION_HOST_ID])
@@ -206,5 +226,42 @@ describe('ClaudeChatModeControl', () => {
     expect(container.innerHTML).toBe('')
     expect(screen.queryByRole('switch', { name: 'Chat mode' })).toBeNull()
     expect(mockState.coreCall).not.toHaveBeenCalled()
+  })
+
+  it('exposes structured chat toggle for claude and codex only', () => {
+    expect(hasStructuredChatToggle('claude')).toBe(true)
+    expect(hasStructuredChatToggle('codex')).toBe(true)
+    expect(hasStructuredChatToggle('agy')).toBe(false)
+    expect(hasStructuredChatToggle('gemini')).toBe(false)
+  })
+
+  it('requires checkbox confirmation for codex and sets agent.structured_ack.codex', async () => {
+    render(<ClaudeChatModeControl agentId="codex" />)
+
+    const toggle = screen.getByRole('switch', { name: 'Chat mode' })
+    await waitFor(() => expect(mockState.coreCall).toHaveBeenCalledWith('agent.list', {}))
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+
+    fireEvent.click(toggle)
+
+    expect(screen.getByRole('heading', { name: 'Enable Codex chat mode?' })).toBeTruthy()
+    expect(screen.getByText(/codex app-server \(marked experimental by OpenAI\)/)).toBeTruthy()
+    expect(screen.getByText(/Pandora never reads, stores, or sends your Codex credentials\./)).toBeTruthy()
+    expect(screen.getByText(/OpenAI's terms apply as in the Codex CLI\./)).toBeTruthy()
+    expect(screen.getByText(/Terminal mode stays the safest default\./)).toBeTruthy()
+
+    const enableButton = screen.getByRole('button', { name: 'Enable chat mode' }) as HTMLButtonElement
+    expect(enableButton.disabled).toBe(true)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I understand' }))
+    expect(enableButton.disabled).toBe(false)
+
+    fireEvent.click(enableButton)
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(settingSetCalls()).toEqual([
+      ['setting.set', { key: 'agent.structured_ack.codex', value: true }]
+    ])
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
   })
 })

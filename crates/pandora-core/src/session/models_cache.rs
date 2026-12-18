@@ -101,10 +101,7 @@ pub(crate) fn build_agent_chat_info(
         models,
         effort_values,
         model_efforts,
-        ack_required: matches!(
-            s.protocol,
-            Protocol::ClaudeStream | Protocol::CodexAppServer
-        ),
+        ack_required: s.protocol.requires_ack(),
         ack,
     })
 }

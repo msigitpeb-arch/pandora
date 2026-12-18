@@ -141,7 +141,7 @@ async fn switch_to_claude_requires_ack() {
         .unwrap_err();
     assert_eq!(
         err.to_string(),
-        "Chat terstruktur Claude belum diaktifkan di halaman Agent"
+        "Structured chat for Claude Code is not enabled. Turn it on in Settings > Agents."
     );
 
     store

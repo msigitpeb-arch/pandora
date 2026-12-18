@@ -156,15 +156,13 @@ pub(crate) fn validate_chat_mode(state: &CoreState, agent: &str) -> Result<(), C
         .structured
         .as_ref()
         .ok_or_else(|| CoreError::Invalid(format!("agent '{agent}' does not support chat mode")))?;
-    if structured.protocol == crate::agents::spec::Protocol::ClaudeStream {
-        let ack = state
-            .store
-            .get_setting(&format!("agent.structured_ack.{agent}"))?;
-        if ack != Some(serde_json::Value::Bool(true)) {
-            return Err(CoreError::Invalid(
-                "Chat terstruktur Claude belum diaktifkan di halaman Agent".into(),
-            ));
-        }
+    if structured.protocol.requires_ack()
+        && !crate::rpc_agent::read_structured_ack(&state.store, agent)
+    {
+        return Err(CoreError::Invalid(format!(
+            "Structured chat for {} is not enabled. Turn it on in Settings > Agents.",
+            spec.name
+        )));
     }
     Ok(())
 }

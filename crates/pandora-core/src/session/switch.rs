@@ -8,7 +8,6 @@ use super::lifecycle::stop_session_handles;
 use super::manager::{ensure_model_available, SessionManager};
 use super::model_note::clear_model_change;
 use super::models_cache::read_models_cache;
-use crate::agents::spec::Protocol;
 use crate::events::topics;
 use crate::CoreError;
 
@@ -68,15 +67,13 @@ impl SessionManager {
         let structured = spec.structured.as_ref().ok_or_else(|| {
             CoreError::Invalid(format!("agent '{}' does not support chat mode", spec.id))
         })?;
-        if structured.protocol == Protocol::ClaudeStream {
-            let ack = self
-                .store
-                .get_setting(&format!("agent.structured_ack.{agent}"))?;
-            if ack != Some(serde_json::Value::Bool(true)) {
-                return Err(CoreError::Invalid(
-                    "Chat terstruktur Claude belum diaktifkan di halaman Agent".into(),
-                ));
-            }
+        if structured.protocol.requires_ack()
+            && !crate::rpc_agent::read_structured_ack(&self.store, agent)
+        {
+            return Err(CoreError::Invalid(format!(
+                "Structured chat for {} is not enabled. Turn it on in Settings > Agents.",
+                spec.name
+            )));
         }
         Ok(())
     }

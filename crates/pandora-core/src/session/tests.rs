@@ -6,6 +6,7 @@ mod claude_dedupe;
 mod claude_flow;
 mod codex_flow;
 mod orch_open_in;
+mod switch_ack;
 mod switch_agent;
 
 use std::sync::Arc;

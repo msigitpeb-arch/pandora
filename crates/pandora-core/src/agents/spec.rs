@@ -19,6 +19,12 @@ pub enum Protocol {
     CodexAppServer,
 }
 
+impl Protocol {
+    pub fn requires_ack(self) -> bool {
+        matches!(self, Self::ClaudeStream | Self::CodexAppServer)
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct StructuredModelSpec {
