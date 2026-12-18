@@ -11,7 +11,7 @@ Keputusan user 14 Des 2026: UI/UX, settings, fitur, flow, dan animasi Pandora me
 
 ## Pendekatan
 
-1. Source UI upstream disalin apa adanya ke `ui/` (folder vendor) dengan lisensi MIT. Merek pihak ketiga diganti Pandora.
+1. Source UI upstream disalin apa adanya ke `app-pandora/` (folder vendor) dengan lisensi MIT. Merek pihak ketiga diganti Pandora.
 2. `window.api` versi Tauri dibuat di atas `withFallback()`: namespace yang sudah diport memanggil core Rust lewat `invoke`/event. Yang belum diport memakai nilai default, sehingga UI tetap tampil.
 3. Namespace diport bertahap sesuai prioritas di bawah.
 4. UI Svelte lama dipensiunkan setelah alur utama jalan di UI baru.
@@ -20,7 +20,7 @@ Keputusan user 14 Des 2026: UI/UX, settings, fitur, flow, dan animasi Pandora me
 
 | Tiket | Isi | Selesai bila |
 |---|---|---|
-| 3.1 | Salin renderer + shared ke `ui/`, build web di Tauri dengan `window.api` fallback, ganti merek, title bar Tauri (drag region, minimize/maximize/close) | Pandora membuka UI baru: rail, sidebar, tab, settings tampil sama dengan UI upstream, tanpa data |
+| 3.1 | Salin renderer + shared ke `app-pandora/`, build web di Tauri dengan `window.api` fallback, ganti merek, title bar Tauri (drag region, minimize/maximize/close) | Pandora membuka UI baru: rail, sidebar, tab, settings tampil sama dengan UI upstream, tanpa data |
 | 3.2 | Port namespace inti ke core Rust: `repos`, `projects`, `projectGroups`, `worktrees`, `settings`, `keybindings`, `session`, `shell` (open URL, pilih folder), clipboard, dialog | Tambah project, Create worktree, klik kanan worktree, settings tersimpan |
 | 3.3 | Terminal dan agent: `pty`, `agentStatus`, `hooks`, launch agent (menu +) | Tab agent agy/claude/codex/opencode jalan di terminal seperti UI upstream, status agent di sidebar |
 | 3.4 | `git` dan `fs`: file explorer kanan, source control, diff, editor, search | Panel kanan File/Changes/Checks berfungsi |
@@ -31,5 +31,5 @@ Tab browser, emulator, SSH/WSL, bots, plugin, dan integrasi diport belakangan se
 
 ## Yang perlu diputuskan user
 
-- Batas ukuran file (AGENTS.md bagian 3): sekitar 200 file UI upstream di atas 400 baris, terbesar 4.608. Usulan: folder vendor `ui/` dikecualikan dari batas ukuran, dan aturan tetap berlaku penuh untuk kode baru Pandora (adapter Tauri, core Rust).
+- Batas ukuran file (AGENTS.md bagian 3): sekitar 200 file UI upstream di atas 400 baris, terbesar 4.608. Usulan: folder vendor `app-pandora/` dikecualikan dari batas ukuran, dan aturan tetap berlaku penuh untuk kode baru Pandora (adapter Tauri, core Rust).
 - Cara kerja: penyalinan dilakukan dengan skrip, bukan oleh agy. agy (e2g) dipakai untuk adapter dan port Rust per namespace.

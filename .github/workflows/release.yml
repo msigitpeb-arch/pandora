@@ -66,7 +66,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: |
             app/pnpm-lock.yaml
-            ui/pnpm-lock.yaml
+            app-pandora/pnpm-lock.yaml
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: |
           pnpm -C app install --frozen-lockfile
-          pnpm -C ui install --frozen-lockfile
+          pnpm -C app-pandora install --frozen-lockfile
 
       - name: Build Tauri bundle
         shell: bash

@@ -15,8 +15,8 @@ Salinan di repo dari note vault `D:\Obsidian Vault\02 - Projects\Orca x herdr\Fa
 
 | Bagian | Lokasi | Isi |
 |---|---|---|
-| UI upstream (vendor) | `ui/` | Renderer React upstream, disalin utuh (MIT, atribusi di `THIRD_PARTY_NOTICES.md`). Dikecualikan dari batas ukuran file. |
-| Adapter Pandora | `ui/src/renderer/src/tauri/` | Membangun `window.api` untuk Tauri (`tauri-preload-api.ts`, set `globalThis.__PANDORA_TAURI__ = true`). Per namespace di `tauri/api/*-api.ts`. |
+| UI upstream (vendor) | `app-pandora/` | Renderer React upstream, disalin utuh (MIT, atribusi di `THIRD_PARTY_NOTICES.md`). Dikecualikan dari batas ukuran file. |
+| Adapter Pandora | `app-pandora/src/renderer/src/tauri/` | Membangun `window.api` untuk Tauri (`tauri-preload-api.ts`, set `globalThis.__PANDORA_TAURI__ = true`). Per namespace di `tauri/api/*-api.ts`. |
 | Jembatan ke core | `tauri/core/core-client.ts` | `coreCall(method, params)` dan `onCoreEvent(nama, cb)`. |
 | Core | `crates/pandora-core` | Daemon Rust: project, worktree (orchestrator), PTY, agent, fs, git. |
 | Shell Tauri | `app/` | Shell Tauri (`app/src-tauri`). UI SvelteKit lama dipensiunkan di 3.6; `pnpm -C app dev` menjalankan UI di webview Tauri. |
@@ -65,16 +65,16 @@ Semua dari root repo `D:\WorkStation\Personal Project\Orca x Herdr`.
 
 | Cek | Perintah |
 |---|---|
-| Test UI adapter | `pnpm -C ui exec vitest run --config config/vitest.config.ts src/renderer/src/tauri` |
-| Typecheck | `pnpm -C ui run typecheck:tauri` |
-| Build | `pnpm -C ui run build:tauri` |
-| Boot check (fallback, host luar, setting risiko, settings, terminal, editor) | `pnpm -C ui run check:tauri-boot` |
+| Test UI adapter | `pnpm -C app-pandora exec vitest run --config config/vitest.config.ts src/renderer/src/tauri` |
+| Typecheck | `pnpm -C app-pandora run typecheck:tauri` |
+| Build | `pnpm -C app-pandora run build:tauri` |
+| Boot check (fallback, host luar, setting risiko, settings, terminal, editor) | `pnpm -C app-pandora run check:tauri-boot` |
 | Rust + semua | `scripts\verify.cmd` dengan `CARGO_TARGET_DIR` terpisah; jangan saat app jalan |
 | Core | `cargo test -p pandora-core` |
 
 **Uji live di app sungguhan:**
 1. Jalankan app dengan `PANDORA_HOME` terisolasi, `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333`, `CARGO_TARGET_DIR` terpisah, lalu `pnpm -C app dev` (Vite di port 5174).
-2. `PANDORA_CDP_URL=http://127.0.0.1:9333 PANDORA_LIVE_REPO=<repo uji> PANDORA_LIVE_AGENT=claude pnpm -C app e2e` (menjalankan `check:tauri-live` di `ui/`, langkah a–i: boot, add project, create worktree, menu klik kanan, settings, terminal, agent, files/changes, delete worktree).
+2. `PANDORA_CDP_URL=http://127.0.0.1:9333 PANDORA_LIVE_REPO=<repo uji> PANDORA_LIVE_AGENT=claude pnpm -C app e2e` (menjalankan `check:tauri-live` di `app-pandora/`, langkah a–i: boot, add project, create worktree, menu klik kanan, settings, terminal, agent, files/changes, delete worktree).
 3. Probe manual: Playwright `connectOverCDP('http://127.0.0.1:9333')`, panggil core dari halaman dengan `window.__TAURI_INTERNALS__.invoke('core_call', {method, params})`.
    Kalau port debug tidak pernah terbuka padahal argumen WebView2 benar, cek `netsh int ipv4 show excludedportrange protocol=tcp`: Windows (Hyper-V/WinNAT) bisa mencadangkan rentang yang memuat 9222 setelah reboot. Pakai port lain (mis. 9333) di argumen dan di skrip.
    Saat uji, pilih project uji secara eksplisit: dialog workspace baru memakai project aktif, yang bisa saja repo asli user.
@@ -86,7 +86,7 @@ Hasil terakhir (3.7, 16 Des): vitest tauri 152; typecheck, verify lulus; core 16
 
 - **Halaman Settings tertinggal terbuka** membuat semua langkah uji live gagal beruntun (daftar workspace tidak terlihat). Tutup dengan "Back to app" sebelum menjalankan `check:tauri-live`.
 - **Langkah `i.files_and_changes`** dulu rapuh karena dua bug nyata (refresh file kerja dan watcher worktree), diperbaiki di 4.1. Run pertama setelah app dingin masih bisa timeout klik Stage.
-- **Uji live gagal di satu langkah**: lihat `ui/out/live-fail-<langkah>.png` dan detail diagnostik di pesan FAIL.
+- **Uji live gagal di satu langkah**: lihat `app-pandora/out/live-fail-<langkah>.png` dan detail diagnostik di pesan FAIL.
 - **`verify.cmd` saat app jalan** gagal link (`Permission denied`) karena exe di `CARGO_TARGET_DIR` yang sama terkunci. Hentikan app dulu.
 - **Branch `live-wt-1` sisa** membuat uji ulang gagal di create worktree.
 - **Repo uji butuh identitas git lokal**, kalau tidak commit gagal.

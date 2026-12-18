@@ -26,7 +26,7 @@ async function renderHtml(page, { width, height, html, outPath, omitBackground =
 }
 
 async function main() {
-  const pwUrl = pathToFileURL(resolve(ROOT, 'ui/node_modules/playwright-core/index.mjs')).href
+  const pwUrl = pathToFileURL(resolve(ROOT, 'app-pandora/node_modules/playwright-core/index.mjs')).href
   const { chromium } = await import(pwUrl)
   const svg = readFileSync(SVG_PATH, 'utf8')
   const svgDataUrl = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`

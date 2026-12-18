@@ -36,7 +36,7 @@ crates/pandora-proto   tipe pesan IPC, dipakai semua program
 crates/pandora-core    daemon
 crates/pandora-cli     CLI
 app/                   Shell Tauri v2 (src-tauri)
-ui/                    UI React upstream + adapter Tauri
+app-pandora/                    UI React upstream + adapter Tauri
 agents/                aturan per agent (TOML) + rekaman layar untuk test
 docs/plan              plan, progress, tiket
 design/mockup          acuan UI

@@ -51,7 +51,7 @@ Satu perintah tanpa argumen: `scripts\verify.cmd` (dibuat di tiket 0.1), atau `s
 - `cargo fmt --all -- --check`
 - `cargo clippy --workspace --all-targets -- -D warnings`
 - `cargo test --workspace`
-- `pnpm -C ui run build:tauri`, `pnpm -C ui run typecheck:tauri`, `pnpm -C ui exec vitest run --config config/vitest.config.ts src/renderer/src/tauri`, dan `pnpm -C ui run check:tauri-boot`
+- `pnpm -C app-pandora run build:tauri`, `pnpm -C app-pandora run typecheck:tauri`, `pnpm -C app-pandora exec vitest run --config config/vitest.config.ts src/renderer/src/tauri`, dan `pnpm -C app-pandora run check:tauri-boot`
 
 Tiket boleh menambah cek sendiri, tulis di "Verifikasi akhir".
 

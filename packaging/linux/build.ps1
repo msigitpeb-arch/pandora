@@ -21,7 +21,7 @@ tar -C /src \
   --exclude='target' \
   --exclude='target-e2e' \
   --exclude='dist' \
-  --exclude='ui/out' \
+  --exclude='app-pandora/out' \
   --exclude='app/src-tauri/binaries' \
   -cf - . | tar -C /work -xf -
 tar_status=("${PIPESTATUS[@]}")
@@ -35,7 +35,7 @@ fi
 cd /work
 git config --global --add safe.directory /work
 pnpm -C app install --frozen-lockfile
-pnpm -C ui install --frozen-lockfile
+pnpm -C app-pandora install --frozen-lockfile
 pnpm -C app bundle --bundles deb,appimage
 mkdir -p /out
 find /target/release/bundle/deb -maxdepth 1 -type f -name '*.deb' -exec cp -v {} /out/ \;

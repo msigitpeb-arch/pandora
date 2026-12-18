@@ -38,7 +38,7 @@ Kalau port `9222` tidak pernah terbuka, cek `netsh int ipv4 show excludedportran
 
 `PANDORA_HOME` kini juga memisahkan endpoint IPC core (named pipe di Windows / socket di Unix) dengan akhiran hash dari path tersebut, sehingga core yang di-spawn app dev maupun `pandora-cli` dengan `PANDORA_HOME` yang sama terisolasi dan tidak menyentuh instance Pandora yang sedang dipakai user.
 
-2. Di terminal terpisah, jalankan skrip uji live (`ui/config/scripts/tauri-live-flow.mjs`):
+2. Di terminal terpisah, jalankan skrip uji live (`app-pandora/config/scripts/tauri-live-flow.mjs`):
 
 ```powershell
 $env:PANDORA_LIVE_REPO = "D:\path\to\repo-uji"

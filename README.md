@@ -73,7 +73,7 @@ Requirements: Rust stable (`rustfmt`, `clippy`), Node.js 24, pnpm 12, WebView2 o
 
 ```sh
 pnpm -C app install --frozen-lockfile
-pnpm -C ui install --frozen-lockfile
+pnpm -C app-pandora install --frozen-lockfile
 pnpm -C app dev
 ```
 
