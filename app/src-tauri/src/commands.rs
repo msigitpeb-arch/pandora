@@ -109,7 +109,7 @@ pub fn validate_local_path(raw: &str) -> Result<std::path::PathBuf, String> {
 }
 
 #[cfg(windows)]
-fn strip_verbatim_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
+pub fn strip_verbatim_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
     if let Some(s) = path.to_str() {
         if let Some(stripped) = s.strip_prefix(r"\\?\") {
             if stripped.as_bytes().get(1) == Some(&b':') {
@@ -121,7 +121,7 @@ fn strip_verbatim_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
 }
 
 #[cfg(not(windows))]
-fn strip_verbatim_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
+pub fn strip_verbatim_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
     path
 }
 

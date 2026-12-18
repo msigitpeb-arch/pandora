@@ -80,13 +80,19 @@ export function getEditorHeaderCopyState(
     }
   }
 
-  const displayLabel = getEditorDisplayLabel(file, 'fullPath', t)
+  const isOutsideWorkspace = file.relativePath === file.filePath
+  const displayLabel = getEditorDisplayLabel(
+    file,
+    isOutsideWorkspace ? 'fileName' : 'fullPath',
+    t
+  )
+  const fullLabel = isOutsideWorkspace ? getEditorDisplayLabel(file, 'fullPath', t) : displayLabel
 
   return {
     copyText: file.filePath,
     copyToastLabel: t('auto.components.editor.editorHeader.filePathCopied', 'File path copied'),
     pathLabel: displayLabel,
-    pathTitle: displayLabel
+    pathTitle: fullLabel
   }
 }
 

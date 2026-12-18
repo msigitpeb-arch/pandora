@@ -45,6 +45,13 @@ export function subscribeCoreGitFsChanged(
   })
 }
 
+function isAttachmentImagePath(filePath: string): boolean {
+  if (!/\.(?:png|jpe?g|gif|webp)$/i.test(filePath)) {
+    return false
+  }
+  return filePath.split(/[\\/]/).some((seg) => seg.toLowerCase() === 'attachments')
+}
+
 export function createTauriFsApi(): FilesystemApi['fs'] {
   const mtimeByPath = new Map<string, CachedMtime>()
 
@@ -65,6 +72,12 @@ export function createTauriFsApi(): FilesystemApi['fs'] {
       if (access?.kind === 'chat-image' && isTauriRuntime()) {
         return invoke<{ content: string; isBinary: boolean; size: number; mimeType?: string }>(
           'read_image_preview',
+          { path: filePath }
+        )
+      }
+      if (access?.kind === 'user-file' && isAttachmentImagePath(filePath) && isTauriRuntime()) {
+        return invoke<{ content: string; isBinary: boolean; size: number; mimeType?: string }>(
+          'read_attachment_image',
           { path: filePath }
         )
       }
