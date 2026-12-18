@@ -23,6 +23,10 @@ use crate::store::Store;
 use crate::CoreError;
 
 impl SessionManager {
+    pub async fn send(&self, orch_id: i64, text: String) -> Result<String, CoreError> {
+        self.send_with_client_id(orch_id, text, None).await
+    }
+
     pub(super) async fn ensure_started(
         &self,
         orch: &Orchestrator,
@@ -73,7 +77,7 @@ impl SessionManager {
         .await?;
         *session.stderr.lock().await = Some(proc.stderr.clone());
         let protocol = spec.structured.as_ref().map(|s| s.protocol);
-        let (adapter, info, event_rx) = match protocol {
+        let (adapter, info, event_rx, model_notice) = match protocol {
             Some(Protocol::ClaudeStream) => {
                 let (claude, info, rx) = ClaudeStreamAdapter::connect(
                     proc.stdout,
@@ -83,12 +87,13 @@ impl SessionManager {
                     model,
                     effort,
                 );
-                (ProtocolAdapter::ClaudeStream(claude), info, rx)
+                (ProtocolAdapter::ClaudeStream(claude), info, rx, None)
             }
             _ => {
                 let res = connect_acp_with_config(
                     &self.store,
                     orch.id,
+                    &spec.name,
                     proc.stdout,
                     proc.stdin,
                     &cwd,
@@ -96,7 +101,7 @@ impl SessionManager {
                 )
                 .await;
                 match res {
-                    Ok((acp, info, rx)) => (ProtocolAdapter::Acp(acp), info, rx),
+                    Ok((acp, info, rx, notice)) => (ProtocolAdapter::Acp(acp), info, rx, notice),
                     Err(err) => {
                         log_connect_failure(&mut proc.child, &proc.stderr, orch.id, &err).await;
                         return Err(err);
@@ -115,6 +120,13 @@ impl SessionManager {
             Some(child_handle),
         )
         .await;
+        if let Some(notice) = model_notice {
+            let _ = session
+                .buffer
+                .lock()
+                .await
+                .push_status(&self.store, &self.events, notice);
+        }
         Ok(())
     }
 
@@ -133,19 +145,27 @@ impl SessionManager {
                 .set_orchestrator_agent_session_id(session.orch_id, Some(sid));
         }
         let mut caps = info.capabilities;
-        apply_probed_models(&self.store, agent_id, &mut caps);
+        let protocol = self
+            .registry
+            .get(agent_id)
+            .and_then(|s| s.structured.as_ref())
+            .map(|s| s.protocol);
+        apply_probed_models(&self.store, agent_id, protocol, &mut caps);
         *session.caps.lock().await = caps;
         *session.adapter.lock().await = Some(adapter);
         *session.child_task.lock().await = child_handle;
         let (local_tx, local_rx) = mpsc::channel(256);
         *session.event_tx.lock().await = Some(local_tx.clone());
         forward_events(event_rx, local_tx);
-        tokio::spawn(run_event_loop(
+        let loop_handle = tokio::spawn(run_event_loop(
             Arc::clone(&self.store),
             self.events.clone(),
             Arc::clone(session),
             local_rx,
         ));
+        if let Some(prev) = session.event_loop_task.lock().await.replace(loop_handle) {
+            prev.abort();
+        }
     }
 
     pub(super) async fn spawn_prompt(
@@ -161,7 +181,7 @@ impl SessionManager {
             .ok_or_else(|| CoreError::Invalid("session adapter not ready".into()))?;
         self.set_state(session, SessionState::Working).await;
         let event_tx = session.event_tx.lock().await.clone();
-        tokio::spawn(async move {
+        let prompt_handle = tokio::spawn(async move {
             let start = Instant::now();
             let res = adapter.prompt(&text).await;
             tokio::task::yield_now().await;
@@ -178,6 +198,9 @@ impl SessionManager {
                 let _ = tx.send(ev).await;
             }
         });
+        if let Some(prev) = session.prompt_task.lock().await.replace(prompt_handle) {
+            prev.abort();
+        }
         Ok(())
     }
 }
@@ -239,6 +262,10 @@ async fn run_event_loop(
             }
             if next == SessionState::Exited {
                 *session.adapter.lock().await = None;
+            }
+            drop(st);
+            if matches!(next, SessionState::Idle | SessionState::Exited) {
+                session.turn_notify.notify_waiters();
             }
         }
     }
@@ -304,14 +331,24 @@ fn format_with_stderr(stderr: Option<&StderrBuffer>, summary: &str) -> String {
 async fn connect_acp_with_config(
     store: &Store,
     orch_id: i64,
+    agent_name: &str,
     stdout: tokio::process::ChildStdout,
     stdin: tokio::process::ChildStdin,
     cwd: &std::path::Path,
     saved_session_id: Option<&str>,
-) -> Result<(AcpAdapter, StartInfo, mpsc::Receiver<AdapterEvent>), CoreError> {
+) -> Result<
+    (
+        AcpAdapter,
+        StartInfo,
+        mpsc::Receiver<AdapterEvent>,
+        Option<String>,
+    ),
+    CoreError,
+> {
     let (acp, mut info, rx) = AcpAdapter::connect(stdout, stdin, cwd, saved_session_id).await?;
-    apply_saved_acp_options(store, orch_id, &acp, &mut info.capabilities).await?;
-    Ok((acp, info, rx))
+    let notice =
+        apply_saved_acp_options(store, orch_id, agent_name, &acp, &mut info.capabilities).await?;
+    Ok((acp, info, rx, notice))
 }
 
 async fn log_connect_failure(
@@ -335,6 +372,12 @@ async fn log_connect_failure(
 pub(super) async fn stop_session_handles(session: &OrchestratorSession) {
     *session.adapter.lock().await = None;
     *session.event_tx.lock().await = None;
+    if let Some(handle) = session.prompt_task.lock().await.take() {
+        handle.abort();
+    }
+    if let Some(handle) = session.event_loop_task.lock().await.take() {
+        handle.abort();
+    }
     if let Some(handle) = session.child_task.lock().await.take() {
         handle.abort();
     }

@@ -72,10 +72,14 @@ async fn run_task(cmd: TaskCmd, json: bool) -> Result<(), CliError> {
             let val = call("task.list", json!({ "orchestrator_id": orch_id })).await?;
             render(json, &val, output::print_tasks)
         }
-        TaskCmd::Dispatch { task_id, agent } => {
+        TaskCmd::Dispatch {
+            task_id,
+            agent,
+            open_in,
+        } => {
             let val = call(
                 "task.dispatch",
-                json!({ "task_id": task_id, "agent": agent }),
+                json!({ "task_id": task_id, "agent": agent, "open_in": open_in }),
             )
             .await?;
             render(json, &val, |v| {

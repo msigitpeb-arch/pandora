@@ -3,6 +3,7 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
+mod attachments;
 mod commands;
 mod core_launch;
 mod core_version;
@@ -29,7 +30,10 @@ pub fn run() {
             commands::core_call,
             commands::core_restart,
             commands::open_external_url,
-            commands::open_path
+            commands::open_path,
+            attachments::save_pasted_image,
+            attachments::stat_local_file,
+            attachments::read_image_preview
         ])
         .build(tauri::generate_context!());
     let app = match built {

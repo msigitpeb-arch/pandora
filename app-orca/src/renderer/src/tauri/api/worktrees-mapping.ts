@@ -9,6 +9,14 @@ import { coreCall } from '../core/core-client'
 import { META_KEYS, readMetaBlob } from '../core/meta-store'
 import { registerWorktreeRepoPath } from './git-change-signal'
 import type { CoreProject } from './repos-api'
+import {
+  buildWorktreeId,
+  isRootOrch,
+  parseWorktreeId,
+  resolveRootWorktreeId
+} from './worktree-orch-id'
+
+export { parseWorktreeId }
 
 export type CoreOrch = {
   id: number
@@ -21,6 +29,8 @@ export type CoreOrch = {
   worktree_path: string
   branch?: string | null
   title?: string | null
+  parent_id?: number | null
+  is_orchestrator?: boolean
   created_at: number
 }
 
@@ -51,13 +61,8 @@ export function toFullBranchRef(branch: string | null | undefined): string {
   return branch.startsWith('refs/') ? branch : `refs/heads/${branch}`
 }
 
-export function parseWorktreeId(worktreeId: string): { repoId: string; path: string } {
-  const sep = worktreeId.indexOf('::')
-  if (sep === -1) return { repoId: '', path: worktreeId }
-  return { repoId: worktreeId.slice(0, sep), path: worktreeId.slice(sep + 2) }
-}
-
 export function buildWorktreeRecord(params: {
+  id?: string
   repoId: string
   path: string
   branch: string | null | undefined
@@ -65,10 +70,12 @@ export function buildWorktreeRecord(params: {
   createdAt?: number
   defaultDisplayName?: string
   meta?: Partial<WorktreeMeta>
+  isOrchestrator?: boolean
 }): Worktree {
-  const { repoId, path, branch, isMainWorktree, createdAt, defaultDisplayName, meta } = params
+  const { id, repoId, path, branch, isMainWorktree, createdAt, defaultDisplayName, meta, isOrchestrator } =
+    params
   return {
-    id: `${repoId}::${path}`,
+    id: id ?? buildWorktreeId(repoId, path),
     repoId,
     hostId: 'local',
     path,
@@ -96,7 +103,8 @@ export function buildWorktreeRecord(params: {
     priorWorktreeIds: meta?.priorWorktreeIds,
     workspaceStatus: meta?.workspaceStatus,
     createdAt: meta?.createdAt ?? createdAt,
-    baseRef: meta?.baseRef
+    baseRef: meta?.baseRef,
+    ...(isOrchestrator ? { isOrchestrator: true } : {})
   }
 }
 
@@ -114,14 +122,16 @@ function appendMainWorktree(
   if (!project) return
   registerWorktreeRepoPath(project.path, repoId)
   seen.add(normalizePath(project.path))
+  const id = buildWorktreeId(repoId, project.path)
   const record = buildWorktreeRecord({
+    id,
     repoId,
     path: project.path,
     branch: project.kind === 'folder' ? '' : project.branch,
     isMainWorktree: true,
     createdAt: project.created_at * 1000,
     defaultDisplayName: project.name,
-    meta: metaStore[`${repoId}::${project.path}`]
+    meta: metaStore[id]
   })
   worktrees.push(toDetectedWorktree(record, 'orca-managed'))
 }
@@ -133,19 +143,49 @@ function appendOrchWorktrees(
   seen: Set<string>,
   worktrees: DetectedWorktree[]
 ): void {
-  for (const orch of orches) {
+  const roots = orches.filter(isRootOrch)
+  for (const orch of roots) {
     registerWorktreeRepoPath(orch.worktree_path, repoId)
     const norm = normalizePath(orch.worktree_path)
     if (seen.has(norm)) continue
     seen.add(norm)
+    const id = resolveRootWorktreeId(repoId, orch, roots)
     const record = buildWorktreeRecord({
+      id,
       repoId,
       path: orch.worktree_path,
       branch: orch.branch,
       isMainWorktree: false,
       createdAt: orch.created_at * 1000,
       defaultDisplayName: orch.title || orch.slug || orch.name || basename(orch.worktree_path),
-      meta: metaStore[`${repoId}::${orch.worktree_path}`]
+      meta: metaStore[id],
+      isOrchestrator: Boolean(orch.is_orchestrator)
+    })
+    worktrees.push(toDetectedWorktree(record, 'orca-managed'))
+  }
+}
+
+function appendFolderRootWorktrees(
+  repoId: string,
+  project: CoreProject,
+  roots: CoreOrch[],
+  metaStore: WorktreeMetaStore,
+  worktrees: DetectedWorktree[]
+): void {
+  const sorted = [...roots].sort((a, b) => a.id - b.id)
+  for (const orch of sorted) {
+    registerWorktreeRepoPath(orch.worktree_path, repoId)
+    const id = resolveRootWorktreeId(repoId, orch, sorted)
+    const record = buildWorktreeRecord({
+      id,
+      repoId,
+      path: orch.worktree_path,
+      branch: '',
+      isMainWorktree: true,
+      createdAt: orch.created_at * 1000,
+      defaultDisplayName: orch.title || orch.slug || orch.name || project.name,
+      meta: metaStore[id],
+      isOrchestrator: Boolean(orch.is_orchestrator)
     })
     worktrees.push(toDetectedWorktree(record, 'orca-managed'))
   }
@@ -164,12 +204,14 @@ function appendDiscoveredWorktrees(
       const norm = normalizePath(item.path)
       if (seen.has(norm)) continue
       seen.add(norm)
+      const id = buildWorktreeId(repoId, item.path)
       const record = buildWorktreeRecord({
+        id,
         repoId,
         path: item.path,
         branch: item.branch,
         isMainWorktree: false,
-        meta: metaStore[`${repoId}::${item.path}`]
+        meta: metaStore[id]
       })
       worktrees.push(toDetectedWorktree(record, 'external'))
     }
@@ -186,12 +228,19 @@ export async function fetchDetectedList(repoId: string): Promise<DetectedWorktre
   const project = projects.find((p) => String(p.id) === repoId)
   const seen = new Set<string>()
   const worktrees: DetectedWorktree[] = []
-  appendMainWorktree(repoId, project, metaStore, seen, worktrees)
 
   if (project?.kind === 'folder') {
+    const orches = await coreCall<CoreOrch[]>('orch.list', { project_id: projectId }).catch(() => [])
+    const roots = (Array.isArray(orches) ? orches : []).filter(isRootOrch)
+    if (roots.length === 0) {
+      appendMainWorktree(repoId, project, metaStore, seen, worktrees)
+    } else {
+      appendFolderRootWorktrees(repoId, project, roots, metaStore, worktrees)
+    }
     return { repoId, repoKind: 'folder', authoritative: true, source: 'git', worktrees }
   }
 
+  appendMainWorktree(repoId, project, metaStore, seen, worktrees)
   const [orches, discovered] = await Promise.all([
     coreCall<CoreOrch[]>('orch.list', { project_id: projectId }),
     coreCall<CoreDiscoveredResult>('project.discovered_worktrees', { project_id: projectId })

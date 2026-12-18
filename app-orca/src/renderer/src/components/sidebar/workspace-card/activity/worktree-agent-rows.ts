@@ -24,7 +24,12 @@ import { compareWorktreeAgentRows } from './worktree-agent-row-order'
 import { tabFromWorktreeAttributedStatusEntry } from './worktree-agent-row-fallback-tab'
 import { agentEntrySessionStartedAt as effectiveWorktreeAgentRowStartedAt } from '../../../../../../shared/agent-session/lifecycle/resume/agent-session-start-time'
 import { resolveRowAgentType } from './worktree-agent-row-type'
-import { entryWithRuntimeOrchestration } from './worktree-agent-row-orchestration'
+import {
+  entryWithRuntimeOrchestration,
+  projectOrchestratorAgentRows
+} from './worktree-agent-row-orchestration'
+import { isTauriRuntime } from '@/tauri/core/core-client'
+import { getOrchestrationSettingsSnapshot } from '@/tauri/orchestration/orchestration-settings'
 
 function collectCompletedWorkerParentPaneKeys(args: {
   entries: AgentStatusEntry[]
@@ -83,6 +88,8 @@ export function buildWorktreeAgentRows(args: {
   runtimeAgentOrchestrationByPaneKey?: Record<string, AgentStatusOrchestrationContext>
   paneForegroundAgentByPaneKey?: Record<string, TitleDerivedPaneForeground>
   now: number
+  isOrchestratorWorkspace?: boolean
+  orchestrationEnabled?: boolean
 }): DashboardAgentRow[] {
   const rows: DashboardAgentRow[] = []
   const seenPaneKeys = new Set<string>()
@@ -180,5 +187,11 @@ export function buildWorktreeAgentRows(args: {
 
   // Status pings can reorder entries; sort equal-start agents deterministically.
   rows.sort(compareWorktreeAgentRows)
-  return rows
+  const enabled =
+    args.orchestrationEnabled ??
+    (isTauriRuntime() && getOrchestrationSettingsSnapshot().enabled)
+  return projectOrchestratorAgentRows(rows, {
+    enabled,
+    isOrchestratorWorkspace: Boolean(args.isOrchestratorWorkspace)
+  })
 }

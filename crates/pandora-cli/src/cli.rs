@@ -153,6 +153,8 @@ pub enum TaskCmd {
         task_id: i64,
         #[arg(long)]
         agent: Option<String>,
+        #[arg(long, default_value = "terminal", value_parser = ["terminal", "chat"])]
+        open_in: String,
     },
 }
 

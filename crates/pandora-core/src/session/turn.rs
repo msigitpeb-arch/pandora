@@ -11,6 +11,29 @@ use super::item::{ItemKind, PermissionOption, PermissionStatus, SessionItem, Ses
 use crate::store::Store;
 use crate::CoreError;
 
+pub(super) const AGENT_BUSY_MSG: &str =
+    "The agent is still working. Wait for it to finish, then try again.";
+
+pub(super) async fn record_user_prompt(
+    store: &Store,
+    events: &broadcast::Sender<Event>,
+    buffer: &tokio::sync::Mutex<TurnBuffer>,
+    orch_id: i64,
+    text: &str,
+    client_message_id: Option<String>,
+) -> Result<String, CoreError> {
+    super::attachments::record_user_prompt_with_attachments(
+        store,
+        events,
+        buffer,
+        orch_id,
+        text,
+        client_message_id,
+        Vec::new(),
+    )
+    .await
+}
+
 pub struct TurnBuffer {
     pub(super) orch_id: i64,
     pub(super) worktree_path: Option<PathBuf>,
@@ -21,8 +44,8 @@ pub struct TurnBuffer {
     pub(super) last_emit: HashMap<String, Instant>,
     pub(super) dirty_emit: HashMap<String, usize>,
     pub(super) keyed_items: HashMap<String, usize>,
-    turn_active: bool,
-    turn_started_at: Option<Instant>,
+    pub(super) turn_active: bool,
+    pub(super) turn_started_at: Option<Instant>,
 }
 
 impl TurnBuffer {
@@ -55,29 +78,32 @@ impl TurnBuffer {
         self.items.clone()
     }
 
-    pub fn push_user(
+    pub fn push_agent_switch(
         &mut self,
         store: &Store,
         events: &broadcast::Sender<Event>,
-        text: String,
+        from: (String, Option<String>),
+        to: (String, Option<String>),
     ) -> Result<String, CoreError> {
-        self.turn_active = true;
-        self.turn_started_at = Some(Instant::now());
-        let idx = self.push_item(ItemKind::User { text });
+        let idx = self.push_item(ItemKind::AgentSwitch {
+            from: from.0,
+            to: to.0,
+            from_model: from.1,
+            to_model: to.1,
+        });
         let item = self.items[idx].clone();
         persist_item(store, self.orch_id, &item)?;
         emit_item(events, self.orch_id, &item);
         Ok(item.item_id)
     }
 
-    pub fn push_agent_switch(
+    pub fn push_status(
         &mut self,
         store: &Store,
         events: &broadcast::Sender<Event>,
-        from: String,
-        to: String,
+        text: String,
     ) -> Result<String, CoreError> {
-        let idx = self.push_item(ItemKind::AgentSwitch { from, to });
+        let idx = self.push_item(ItemKind::Status { text });
         let item = self.items[idx].clone();
         persist_item(store, self.orch_id, &item)?;
         emit_item(events, self.orch_id, &item);
@@ -91,6 +117,14 @@ impl TurnBuffer {
             let duration_ms = self.elapsed_turn_ms();
             let _ = self.apply_turn_end(store, events, "error".into(), duration_ms);
         }
+    }
+
+    pub(super) fn cancel_turn(&mut self, store: &Store, events: &broadcast::Sender<Event>) {
+        if !self.turn_active {
+            return;
+        }
+        let duration_ms = self.elapsed_turn_ms();
+        let _ = self.apply_turn_end(store, events, "cancelled".into(), duration_ms);
     }
 
     fn elapsed_turn_ms(&self) -> u64 {
@@ -143,9 +177,15 @@ impl TurnBuffer {
                 self.upsert_keyed_agent(store, events, key, text, true)
             }
             AdapterEvent::ThoughtChunk { text } => self.append_chunk(events, false, text),
-            AdapterEvent::UserChunk { text } => {
-                self.apply_simple(store, events, ItemKind::User { text })
-            }
+            AdapterEvent::UserChunk { text } => self.apply_simple(
+                store,
+                events,
+                ItemKind::User {
+                    text,
+                    client_message_id: None,
+                    attachments: Vec::new(),
+                },
+            ),
             AdapterEvent::ToolCall {
                 tool_id,
                 title,

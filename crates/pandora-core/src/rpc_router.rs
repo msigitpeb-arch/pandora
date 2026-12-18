@@ -118,21 +118,48 @@ async fn handle_orch_remove(
     out_tx: &mpsc::Sender<Message>,
 ) -> Option<bool> {
     let id = req.params.get("id").and_then(|v| v.as_i64());
-    let wt_path = id
-        .and_then(|orch_id| state.store.get_orchestrator(orch_id).ok().flatten())
-        .and_then(|o| o.worktree_path);
+    let orch = id.and_then(|orch_id| state.store.get_orchestrator(orch_id).ok().flatten());
+    let wt_shared = orch
+        .as_ref()
+        .is_some_and(|o| has_sibling_root_with_path(state, o));
     if let Some(orch_id) = id {
+        if let Ok(children) = state.store.list_child_orchestrators(orch_id) {
+            for child in children {
+                state.sessions.stop_orchestrator(child.id).await;
+            }
+        }
         state.sessions.stop_orchestrator(orch_id).await;
-        stop_worktree_panes(state, orch_id).await;
+        if orch.as_ref().is_some_and(|o| o.parent_id.is_none()) && !wt_shared {
+            stop_worktree_panes(state, orch_id).await;
+        }
     }
     let keep =
         rpc_project::dispatch(&state.store, &state.data_dir, &state.events, req, out_tx).await;
-    if let (Some(orch_id), Some(wt)) = (id, wt_path) {
-        if matches!(state.store.get_orchestrator(orch_id), Ok(None)) {
-            state.fs_watch.remove_path(std::path::Path::new(&wt));
+    if let (Some(orch_id), Some(o)) = (id, orch) {
+        if o.parent_id.is_none() && !wt_shared {
+            if let Some(wt) = o.worktree_path {
+                if matches!(state.store.get_orchestrator(orch_id), Ok(None)) {
+                    state.fs_watch.remove_path(std::path::Path::new(&wt));
+                }
+            }
         }
     }
     keep
+}
+
+fn has_sibling_root_with_path(
+    state: &CoreState,
+    target: &crate::store::orchestrator::Orchestrator,
+) -> bool {
+    let Some(wt) = target.worktree_path.as_deref() else {
+        return false;
+    };
+    let Ok(orches) = state.store.list_orchestrators(target.project_id) else {
+        return false;
+    };
+    orches.iter().any(|o| {
+        o.id != target.id && o.parent_id.is_none() && o.worktree_path.as_deref() == Some(wt)
+    })
 }
 
 async fn stop_project_orchestrators(state: &CoreState, req: &Request) {

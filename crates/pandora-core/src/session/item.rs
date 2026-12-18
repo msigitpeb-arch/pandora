@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::broadcast;
 
+use super::attachments::SendAttachment;
 use crate::events::topics;
 use crate::store::Store;
 use crate::CoreError;
@@ -63,6 +64,10 @@ pub struct SessionItem {
 pub enum ItemKind {
     User {
         text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        client_message_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        attachments: Vec<SendAttachment>,
     },
     Agent {
         text: String,
@@ -103,6 +108,13 @@ pub enum ItemKind {
     AgentSwitch {
         from: String,
         to: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from_model: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to_model: Option<String>,
+    },
+    Status {
+        text: String,
     },
 }
 
@@ -119,6 +131,7 @@ impl ItemKind {
             Self::Error { .. } => "error",
             Self::Exited { .. } => "exited",
             Self::AgentSwitch { .. } => "agent_switch",
+            Self::Status { .. } => "status",
         }
     }
 
@@ -128,7 +141,8 @@ impl ItemKind {
             | Self::TurnEnd { .. }
             | Self::Error { .. }
             | Self::Exited { .. }
-            | Self::AgentSwitch { .. } => true,
+            | Self::AgentSwitch { .. }
+            | Self::Status { .. } => true,
             Self::Tool { status, .. } => {
                 matches!(status, ToolStatus::Completed | ToolStatus::Failed)
             }

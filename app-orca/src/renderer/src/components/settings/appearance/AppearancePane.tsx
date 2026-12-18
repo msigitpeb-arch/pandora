@@ -46,6 +46,7 @@ import { AppIconSelector } from './AppIconSelector'
 import { normalizeAppIconId } from '../../../../../shared/app-lifecycle/identity/app-icon'
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { isPandoraTauriRuntime } from '@/tauri/feature-availability'
 import { SHOW_UI_LANGUAGE_SETTING } from '@/i18n/supported-languages'
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -85,6 +86,7 @@ export function AppearancePane({
   const appearanceAccordionDeepLink = useAppStore((state) => state.appearanceAccordionDeepLink)
   const clearAppearanceAccordionDeepLink = appStoreActions.clearAppearanceAccordionDeepLink
   const isWebClient = isWebClientLocation()
+  const isTauri = isPandoraTauriRuntime()
   // Web clients have no local system tray; require desktop Electron.
   const supportsSystemTray = ['win32', 'linux'].includes(getRendererAppPlatform()) && !isWebClient
   const isDesktopMac = getRendererAppPlatform() === 'darwin' && !isWebClient
@@ -166,7 +168,7 @@ export function AppearancePane({
     title: windowSidebarTitle,
     description: windowSidebarSummary
   })
-  const appIconMatches = matchesSettingsSearch(searchQuery, getAppIconEntries())
+  const appIconMatches = !isTauri && matchesSettingsSearch(searchQuery, getAppIconEntries())
 
   return (
     <>

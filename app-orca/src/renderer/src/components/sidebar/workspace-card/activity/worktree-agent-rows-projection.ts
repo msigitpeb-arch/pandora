@@ -6,6 +6,12 @@ import type { AppState } from '@/store/types'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { reuseArrayIfEqual } from './worktree-agent-row-selectors'
 import { createWorktreeAgentHostOwnership } from './worktree-agent-host-ownership'
+import {
+  isWorktreeOrchestrator,
+  projectOrchestratorAgentRows
+} from './worktree-agent-row-orchestration'
+import { isTauriRuntime } from '@/tauri/core/core-client'
+import { getOrchestrationSettingsSnapshot } from '@/tauri/orchestration/orchestration-settings'
 
 export const EMPTY_AGENT_ROWS: DashboardAgentRow[] = []
 
@@ -33,22 +39,37 @@ export function createWorktreeAgentRowsSelector(worktreeId: string, hostId?: Exe
   return (state: AppState): DashboardAgentRow[] => {
     // The keyed projection owns the workspace's rows; a host only filters them.
     const rows = state.agentStatusByPaneKey.projection.list(worktreeId)
+    const orchestrate =
+      isTauriRuntime() &&
+      getOrchestrationSettingsSnapshot().enabled &&
+      isWorktreeOrchestrator(state, worktreeId)
     if (!ownership || rows.length === 0) {
+      const projected = orchestrate
+        ? reuseUnchangedRows(
+            result,
+            applyAgentRowLineage(
+              projectOrchestratorAgentRows(rows, { enabled: true, isOrchestratorWorkspace: true })
+            )
+          )
+        : rows
       previous = rows
-      result = rows
-      return rows
+      result = projected
+      return projected
     }
-    if (rows === previous && !ownership.stale(state)) {
+    if (rows === previous && !ownership.stale(state) && !orchestrate) {
       return result
     }
     previous = rows
     const owned = rows.filter(ownership.record(state, rows))
+    const base = orchestrate
+      ? projectOrchestratorAgentRows(owned, { enabled: true, isOrchestratorWorkspace: true })
+      : owned
     // Same-ID twins on another host are rare; an unfiltered list keeps the projection's rows.
     result =
-      owned.length === rows.length
+      !orchestrate && owned.length === rows.length
         ? rows
         : // Re-lineage clones every row, so keep unchanged ones for card memos.
-          reuseUnchangedRows(result, applyAgentRowLineage(owned))
+          reuseUnchangedRows(result, applyAgentRowLineage(base))
     return result
   }
 }

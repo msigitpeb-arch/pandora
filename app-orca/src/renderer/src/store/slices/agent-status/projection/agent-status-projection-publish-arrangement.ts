@@ -5,6 +5,12 @@ import type { AppState } from '../../../types'
 import { compareWorktreeAgentRows } from '@/components/sidebar/workspace-card/activity/worktree-agent-row-order'
 import { structuralValuesEqualIgnoringUndefined as equal } from '../../../../../../shared/collections/structural-value-equality'
 import { applyAgentRowLineage } from '@/components/dashboard/rows/agent-row-lineage'
+import {
+  isWorktreeOrchestrator,
+  projectOrchestratorAgentRows
+} from '@/components/sidebar/workspace-card/activity/worktree-agent-row-orchestration'
+import { isTauriRuntime } from '@/tauri/core/core-client'
+import { getOrchestrationSettingsSnapshot } from '@/tauri/orchestration/orchestration-settings'
 import type { AgentStatusProjectionState } from './agent-status-projection-state'
 import type { ProjectionTopology } from './agent-status-projection-topology'
 import type { ProjectionRows } from './agent-status-projection-rows'
@@ -83,7 +89,14 @@ export function publishProjectionArrangement(
       sortedRows.push(data.rows.get(key)!)
     }
     sortedRows.sort(compareWorktreeAgentRows)
-    const rows = applyAgentRowLineage(sortedRows)
+    const orchestrate =
+      isTauriRuntime() &&
+      getOrchestrationSettingsSnapshot().enabled &&
+      isWorktreeOrchestrator(state, owner)
+    const arranged = orchestrate
+      ? projectOrchestratorAgentRows(sortedRows, { enabled: true, isOrchestratorWorkspace: true })
+      : sortedRows
+    const rows = applyAgentRowLineage(arranged)
     const keys: string[] = []
     for (let i = 0; i < rows.length; i += 1) {
       const row = rows[i]

@@ -18,6 +18,8 @@ use crate::CoreError;
 struct CreateOrchParams {
     project_id: i64,
     #[serde(default)]
+    parent_id: Option<i64>,
+    #[serde(default)]
     agent: Option<String>,
     #[serde(default)]
     title: String,
@@ -33,6 +35,8 @@ struct CreateOrchParams {
     open_in: Option<String>,
     model: Option<String>,
     effort: Option<String>,
+    #[serde(default)]
+    is_orchestrator: bool,
 }
 
 pub(super) async fn handle_orch_create(state: &CoreState, req: &Request) -> Response {
@@ -84,6 +88,12 @@ fn apply_create_metadata(
             .store
             .set_setting(&format!("orch.{}.title_auto", orch.id), &json!("1"))?;
     }
+    if p.parent_id.is_none() && p.is_orchestrator {
+        state
+            .store
+            .set_orchestrator_is_orchestrator(orch.id, true)?;
+        orch.is_orchestrator = true;
+    }
     save_orch_prefs(
         &state.store,
         orch.id,
@@ -132,7 +142,7 @@ fn resolve_open_in(
     }
 }
 
-pub(super) fn validate_chat_mode(state: &CoreState, agent: &str) -> Result<(), CoreError> {
+pub(crate) fn validate_chat_mode(state: &CoreState, agent: &str) -> Result<(), CoreError> {
     if agent == NO_AGENT {
         return Err(CoreError::Invalid(
             "orchestrator without an agent cannot open in chat mode".into(),
@@ -165,8 +175,9 @@ async fn create_orch_record(
 ) -> Result<Orchestrator, CoreError> {
     let store = Arc::clone(&state.store);
     let data_dir = state.data_dir.clone();
-    let (project_id, agent, title, name, branch, base) = (
+    let (project_id, parent_id, agent, title, name, branch, base) = (
         p.project_id,
+        p.parent_id,
         p.agent.clone(),
         p.title.clone(),
         p.name.clone(),
@@ -176,6 +187,7 @@ async fn create_orch_record(
     tokio::task::spawn_blocking(move || {
         ProjectService::new(&store, &data_dir).create_orchestrator_with(CreateOrchOptions {
             project_id,
+            parent_id,
             agent: agent.as_deref(),
             title: &title,
             name: name.as_deref(),

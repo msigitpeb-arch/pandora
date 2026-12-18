@@ -26,6 +26,7 @@ pub struct Worker {
     pub pane_id: Option<i64>,
     pub status: String,
     pub created_at: i64,
+    pub chat_orch_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,15 +123,28 @@ impl Store {
             pane_id,
             status: status.to_owned(),
             created_at,
+            chat_orch_id: None,
         })
     }
 
     pub fn get_worker(&self, id: i64) -> Result<Option<Worker>, CoreError> {
         let conn = self.lock()?;
         conn.query_row(
-            "SELECT id, orchestrator_id, task_id, agent, pane_id, status, created_at
+            "SELECT id, orchestrator_id, task_id, agent, pane_id, status, created_at, chat_orch_id
              FROM worker WHERE id = ?1",
             [id],
+            map_worker,
+        )
+        .optional()
+        .map_err(Into::into)
+    }
+
+    pub fn get_worker_by_chat_orch(&self, chat_orch_id: i64) -> Result<Option<Worker>, CoreError> {
+        let conn = self.lock()?;
+        conn.query_row(
+            "SELECT id, orchestrator_id, task_id, agent, pane_id, status, created_at, chat_orch_id
+             FROM worker WHERE chat_orch_id = ?1 ORDER BY id DESC LIMIT 1",
+            [chat_orch_id],
             map_worker,
         )
         .optional()
@@ -140,11 +154,23 @@ impl Store {
     pub fn list_workers(&self, orchestrator_id: i64) -> Result<Vec<Worker>, CoreError> {
         let conn = self.lock()?;
         let mut stmt = conn.prepare(
-            "SELECT id, orchestrator_id, task_id, agent, pane_id, status, created_at
+            "SELECT id, orchestrator_id, task_id, agent, pane_id, status, created_at, chat_orch_id
              FROM worker WHERE orchestrator_id = ?1 ORDER BY id ASC",
         )?;
         let rows = stmt.query_map([orchestrator_id], map_worker)?;
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+    }
+
+    pub fn count_running_chat_workers(&self, orchestrator_id: i64) -> Result<usize, CoreError> {
+        let conn = self.lock()?;
+        let count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM worker
+             WHERE orchestrator_id = ?1 AND chat_orch_id IS NOT NULL
+               AND status NOT IN ('done', 'failed', 'prompt_failed')",
+            [orchestrator_id],
+            |row| row.get(0),
+        )?;
+        Ok(count.max(0) as usize)
     }
 
     pub fn update_worker_status(&self, id: i64, status: &str) -> Result<bool, CoreError> {
@@ -158,6 +184,19 @@ impl Store {
         let changed = conn.execute(
             "UPDATE worker SET pane_id = ?2 WHERE id = ?1",
             (id, pane_id),
+        )?;
+        Ok(changed > 0)
+    }
+
+    pub fn update_worker_chat_orch(
+        &self,
+        id: i64,
+        chat_orch_id: Option<i64>,
+    ) -> Result<bool, CoreError> {
+        let conn = self.lock()?;
+        let changed = conn.execute(
+            "UPDATE worker SET chat_orch_id = ?2 WHERE id = ?1",
+            (id, chat_orch_id),
         )?;
         Ok(changed > 0)
     }
@@ -272,6 +311,7 @@ fn map_worker(row: &Row<'_>) -> rusqlite::Result<Worker> {
         pane_id: row.get(4)?,
         status: row.get(5)?,
         created_at: row.get(6)?,
+        chat_orch_id: row.get(7)?,
     })
 }
 

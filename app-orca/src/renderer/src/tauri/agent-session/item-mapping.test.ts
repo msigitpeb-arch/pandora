@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { projectStructuredAgentSessionMessages } from '../../../../shared/agent-session/view/structured-agent-session-message-projection'
 import { mapSessionItem } from './item-mapping'
 
 describe('agent-session item-mapping', () => {
@@ -206,11 +207,42 @@ describe('agent-session item-mapping', () => {
     expect(exited.body).toEqual({ kind: 'status', text: 'Agent exited (code 1).' })
 
     const switched = mapSessionItem(
-      { item_id: 'item-10', seq: 10, kind: 'agent_switch', from: 'agy', to: 'opencode' },
+      {
+        item_id: 'item-10',
+        seq: 10,
+        kind: 'agent_switch',
+        from: 'agy',
+        to: 'opencode',
+        to_model: 'opencode/big-pickle'
+      },
       1,
       900
     )
-    expect(switched.body).toEqual({ kind: 'status', text: 'Switched agent from agy to opencode.' })
+    expect(switched.body).toEqual({
+      kind: 'status',
+      presentation: 'harness-switched',
+      text: 'Switched from antigravity to opencode',
+      harnessSwitch: {
+        fromAgent: 'antigravity',
+        toAgent: 'opencode',
+        toModel: 'opencode/big-pickle'
+      }
+    })
+
+    const status = mapSessionItem(
+      {
+        item_id: 'item-10b',
+        seq: 11,
+        kind: 'status',
+        text: "OpenCode didn't accept model missing. Using Big Pickle instead."
+      },
+      1,
+      950
+    )
+    expect(status.body).toEqual({
+      kind: 'status',
+      text: "OpenCode didn't accept model missing. Using Big Pickle instead."
+    })
 
     const plan = mapSessionItem(
       {
@@ -223,5 +255,35 @@ describe('agent-session item-mapping', () => {
       1000
     )
     expect(plan.body).toEqual({ kind: 'status', text: '[in_progress] Step 1' })
+  })
+
+  it('deduplicates streamed user item with matching client_message_id against optimistic echo', () => {
+    const rendered = mapSessionItem(
+      {
+        item_id: 'item-1',
+        seq: 1,
+        kind: 'user',
+        text: 'halo',
+        client_message_id: 'op-123'
+      },
+      1,
+      100
+    )
+    expect(rendered.itemId).toBe('orca:op-123')
+
+    const messages = projectStructuredAgentSessionMessages(
+      [rendered],
+      [
+        {
+          clientMessageId: 'op-123',
+          body: { kind: 'message', role: 'user', blocks: [{ type: 'text', text: 'halo' }] },
+          queuedAt: 90,
+          phase: 'sending'
+        }
+      ],
+      []
+    )
+    expect(messages).toHaveLength(1)
+    expect(messages[0]?.id).toBe('orca:op-123')
   })
 })

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
+use std::path::Path;
 
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize};
 use tokio::sync::broadcast;
@@ -35,6 +36,14 @@ pub(super) fn pty_size(cols: u16, rows: u16) -> PtySize {
 pub(super) fn build_child_env(
     overrides: &BTreeMap<String, String>,
 ) -> Result<BTreeMap<String, String>, CoreError> {
+    let pandora_bin = crate::cli_env::pandora_cli_path();
+    build_child_env_with_cli(overrides, pandora_bin.as_deref())
+}
+
+fn build_child_env_with_cli(
+    overrides: &BTreeMap<String, String>,
+    pandora_bin: Option<&Path>,
+) -> Result<BTreeMap<String, String>, CoreError> {
     let mut env = crate::env::fresh_env()?;
     #[cfg(unix)]
     {
@@ -50,6 +59,7 @@ pub(super) fn build_child_env(
         }
         env.insert(key.clone(), val.clone());
     }
+    crate::cli_env::apply_pandora_cli_env(&mut env, pandora_bin, None);
     Ok(env)
 }
 
@@ -94,4 +104,34 @@ pub(super) fn build_command(spec: &SpawnSpec) -> Result<CommandBuilder, CoreErro
         cmd.env(key, val);
     }
     Ok(cmd)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn build_child_env_prepends_pandora_cli_case_insensitively() {
+        let dir = crate::cli_env::tests::TempDir::new();
+        let bin_name = if cfg!(windows) {
+            "pandora.exe"
+        } else {
+            "pandora"
+        };
+        let bin = dir.0.join(bin_name);
+        std::fs::write(&bin, b"").unwrap();
+
+        let env = build_child_env_with_cli(&BTreeMap::new(), Some(&bin)).unwrap();
+        let path_keys: Vec<&String> = env
+            .keys()
+            .filter(|k| k.eq_ignore_ascii_case("PATH"))
+            .collect();
+        assert_eq!(path_keys.len(), 1);
+        let first = std::env::split_paths(&env[path_keys[0]]).next().unwrap();
+        assert_eq!(first, dir.0);
+        assert_eq!(
+            env.get("PANDORA_CLI").map(String::as_str),
+            Some(bin.to_string_lossy().as_ref())
+        );
+    }
 }

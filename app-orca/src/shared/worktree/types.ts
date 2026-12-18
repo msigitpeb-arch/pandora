@@ -174,6 +174,7 @@ export type Worktree = {
   taskFolderId?: string
   taskFolderRoot?: string
   taskFolderMembers?: TaskFolderMemberCheckout[]
+  isOrchestrator?: boolean
 } & GitWorktreeInfo
 
 /** Only CLI-created workspaces carry this; missing means not CLI-created, including older rows. */

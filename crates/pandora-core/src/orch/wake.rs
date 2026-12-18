@@ -4,8 +4,10 @@ use std::sync::{Arc, Mutex};
 use pandora_proto::Event;
 use tokio::sync::{broadcast, mpsc};
 
+use super::chat_wake::ChatWakeState;
 use super::prompt;
 use crate::pty::PtyManager;
+use crate::session::SessionManager;
 use crate::status::{AgentState, StatusTracker};
 use crate::store::Store;
 
@@ -70,6 +72,7 @@ pub struct WakeCoordinator {
     pty: PtyManager,
     status: StatusTracker,
     events: broadcast::Sender<Event>,
+    sessions: Option<SessionManager>,
     cmd_tx: Arc<Mutex<Option<mpsc::UnboundedSender<WakeCmd>>>>,
 }
 
@@ -85,8 +88,14 @@ impl WakeCoordinator {
             pty,
             status,
             events,
+            sessions: None,
             cmd_tx: Arc::new(Mutex::new(None)),
         }
+    }
+
+    pub fn with_sessions(mut self, sessions: SessionManager) -> Self {
+        self.sessions = Some(sessions);
+        self
     }
 
     pub fn register_pane(&self, orch_id: i64, pane_id: u64) {
@@ -113,6 +122,7 @@ impl WakeCoordinator {
             Arc::clone(&self.store),
             self.pty.clone(),
             self.status.clone(),
+            self.sessions.clone(),
             self.events.subscribe(),
             rx,
         );
@@ -123,12 +133,15 @@ fn spawn_wake_loop(
     store: Arc<Store>,
     pty: PtyManager,
     status: StatusTracker,
+    sessions: Option<SessionManager>,
     mut events_rx: broadcast::Receiver<Event>,
     mut cmd_rx: mpsc::UnboundedReceiver<WakeCmd>,
 ) {
     tokio::spawn(async move {
         let mut policies: HashMap<i64, WakePolicy> = HashMap::new();
         let mut pane_to_orch: HashMap<u64, i64> = HashMap::new();
+        let mut chat_wake = ChatWakeState::default();
+        let (chat_done_tx, mut chat_done_rx) = mpsc::unbounded_channel();
         loop {
             tokio::select! {
                 cmd = cmd_rx.recv() => match cmd {
@@ -142,20 +155,30 @@ fn spawn_wake_loop(
                         try_wake(&store, &pty, &status, orch_id, policies.entry(orch_id).or_default());
                     }
                     Some(WakeCmd::CheckOrch(orch_id)) => {
-                        let policy = policies.entry(orch_id).or_default();
-                        try_wake(&store, &pty, &status, orch_id, policy);
+                        if !chat_wake.try_wake_chat(&store, sessions.as_ref(), orch_id, &chat_done_tx) {
+                            let policy = policies.entry(orch_id).or_default();
+                            try_wake(&store, &pty, &status, orch_id, policy);
+                        }
                     }
                     None => break,
                 },
+                done = chat_done_rx.recv() => if let Some((orch_id, ok)) = done {
+                    chat_wake.on_send_finished(orch_id, ok);
+                },
                 ev = events_rx.recv() => match ev {
-                    Ok(event) => handle_event(
-                        &event,
-                        &store,
-                        &pty,
-                        &status,
-                        &mut policies,
-                        &pane_to_orch,
-                    ),
+                    Ok(event) => {
+                        if let Some(orch_id) = chat_wake.on_event(&event) {
+                            chat_wake.try_wake_chat(&store, sessions.as_ref(), orch_id, &chat_done_tx);
+                        }
+                        handle_event(
+                            &event,
+                            &store,
+                            &pty,
+                            &status,
+                            &mut policies,
+                            &pane_to_orch,
+                        );
+                    }
                     Err(broadcast::error::RecvError::Lagged(_)) => {}
                     Err(broadcast::error::RecvError::Closed) => break,
                 }

@@ -240,6 +240,8 @@ fn existing_projects_default_to_git_kind_after_migration() {
             name TEXT NOT NULL,
             created_at INTEGER NOT NULL
         );
+        CREATE TABLE orchestrator (id INTEGER PRIMARY KEY);
+        CREATE TABLE worker (id INTEGER PRIMARY KEY);
         INSERT INTO project (path, name, created_at) VALUES ('/tmp/legacy', 'legacy', 100);",
     )
     .unwrap();
@@ -251,4 +253,28 @@ fn existing_projects_default_to_git_kind_after_migration() {
         })
         .unwrap();
     assert_eq!(kind, "git");
+}
+
+#[test]
+fn existing_orchestrators_default_to_root_after_migration_0009() {
+    let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+    conn.execute_batch(
+        "CREATE TABLE project (id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, name TEXT NOT NULL, created_at INTEGER NOT NULL, kind TEXT NOT NULL DEFAULT 'git');
+         CREATE TABLE orchestrator (id INTEGER PRIMARY KEY, project_id INTEGER NOT NULL, number INTEGER NOT NULL, slug TEXT, agent TEXT NOT NULL, worktree_path TEXT, branch TEXT, created_at INTEGER NOT NULL, pane_id INTEGER, open_in TEXT NOT NULL DEFAULT 'terminal', agent_session_id TEXT, title TEXT);
+         CREATE TABLE worker (id INTEGER PRIMARY KEY);
+         INSERT INTO project (id, path, name, created_at) VALUES (1, '/tmp/p', 'p', 100);
+         INSERT INTO orchestrator (id, project_id, number, agent, created_at) VALUES (1, 1, 1, 'claude', 100);",
+    )
+    .unwrap();
+    conn.pragma_update(None, "user_version", 8).unwrap();
+    run_migrations(&mut conn).unwrap();
+    let (parent_id, is_orch): (Option<i64>, bool) = conn
+        .query_row(
+            "SELECT parent_id, is_orchestrator FROM orchestrator WHERE id = 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(parent_id, None);
+    assert!(!is_orch);
 }

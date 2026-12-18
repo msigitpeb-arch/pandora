@@ -20,6 +20,8 @@ pub struct Orchestrator {
     pub agent_session_id: Option<String>,
     pub title: Option<String>,
     pub created_at: i64,
+    pub parent_id: Option<i64>,
+    pub is_orchestrator: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,7 +35,7 @@ pub struct NewOrchestrator<'a> {
 }
 
 impl NewOrchestrator<'_> {
-    fn into_record(self, id: i64, created_at: i64) -> Orchestrator {
+    fn into_record(self, id: i64, created_at: i64, parent_id: Option<i64>) -> Orchestrator {
         Orchestrator {
             id,
             project_id: self.project_id,
@@ -47,6 +49,8 @@ impl NewOrchestrator<'_> {
             agent_session_id: None,
             title: None,
             created_at,
+            parent_id,
+            is_orchestrator: false,
         }
     }
 }
@@ -56,12 +60,20 @@ impl Store {
         &self,
         input: NewOrchestrator<'_>,
     ) -> Result<Orchestrator, CoreError> {
+        self.insert_orchestrator_with_parent(input, None)
+    }
+
+    pub fn insert_orchestrator_with_parent(
+        &self,
+        input: NewOrchestrator<'_>,
+        parent_id: Option<i64>,
+    ) -> Result<Orchestrator, CoreError> {
         let created_at = now_unix();
         let conn = self.lock()?;
         conn.execute(
             "INSERT INTO orchestrator
-             (project_id, number, slug, agent, worktree_path, branch, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+             (project_id, number, slug, agent, worktree_path, branch, created_at, parent_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             (
                 input.project_id,
                 input.number,
@@ -70,15 +82,16 @@ impl Store {
                 input.worktree_path,
                 input.branch,
                 created_at,
+                parent_id,
             ),
         )?;
-        Ok(input.into_record(conn.last_insert_rowid(), created_at))
+        Ok(input.into_record(conn.last_insert_rowid(), created_at, parent_id))
     }
 
     pub fn get_orchestrator(&self, id: i64) -> Result<Option<Orchestrator>, CoreError> {
         let conn = self.lock()?;
         conn.query_row(
-            "SELECT id, project_id, number, slug, agent, worktree_path, branch, pane_id, open_in, agent_session_id, title, created_at
+            "SELECT id, project_id, number, slug, agent, worktree_path, branch, pane_id, open_in, agent_session_id, title, created_at, parent_id, is_orchestrator
              FROM orchestrator WHERE id = ?1",
             [id],
             map_orchestrator,
@@ -90,10 +103,20 @@ impl Store {
     pub fn list_orchestrators(&self, project_id: i64) -> Result<Vec<Orchestrator>, CoreError> {
         let conn = self.lock()?;
         let mut stmt = conn.prepare(
-            "SELECT id, project_id, number, slug, agent, worktree_path, branch, pane_id, open_in, agent_session_id, title, created_at
+            "SELECT id, project_id, number, slug, agent, worktree_path, branch, pane_id, open_in, agent_session_id, title, created_at, parent_id, is_orchestrator
              FROM orchestrator WHERE project_id = ?1 ORDER BY number ASC",
         )?;
         let rows = stmt.query_map([project_id], map_orchestrator)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+    }
+
+    pub fn list_child_orchestrators(&self, parent_id: i64) -> Result<Vec<Orchestrator>, CoreError> {
+        let conn = self.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT id, project_id, number, slug, agent, worktree_path, branch, pane_id, open_in, agent_session_id, title, created_at, parent_id, is_orchestrator
+             FROM orchestrator WHERE parent_id = ?1 ORDER BY number ASC",
+        )?;
+        let rows = stmt.query_map([parent_id], map_orchestrator)?;
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
     }
 
@@ -162,6 +185,19 @@ impl Store {
         Ok(changed > 0)
     }
 
+    pub fn set_orchestrator_is_orchestrator(
+        &self,
+        id: i64,
+        is_orchestrator: bool,
+    ) -> Result<bool, CoreError> {
+        let conn = self.lock()?;
+        let changed = conn.execute(
+            "UPDATE orchestrator SET is_orchestrator = ?2 WHERE id = ?1",
+            (id, i64::from(is_orchestrator)),
+        )?;
+        Ok(changed > 0)
+    }
+
     pub fn list_all_orchestrator_worktrees(&self) -> Result<Vec<String>, CoreError> {
         let conn = self.lock()?;
         let mut stmt =
@@ -197,5 +233,7 @@ fn map_orchestrator(row: &Row<'_>) -> rusqlite::Result<Orchestrator> {
         agent_session_id: row.get(9)?,
         title: row.get(10)?,
         created_at: row.get(11)?,
+        parent_id: row.get(12)?,
+        is_orchestrator: row.get(13)?,
     })
 }

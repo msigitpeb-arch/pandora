@@ -108,6 +108,8 @@ export function useComposerAsyncState(input: ComposerAsyncStateInput) {
 
   const [createMultiple, setCreateMultiple] = useState(false)
 
+  const [isOrchestrator, setIsOrchestrator] = useState(true)
+
   const [advancedOpen, setAdvancedOpen] = useState(
     persistDraft ? Boolean((newWorkspaceDraft?.note ?? '').trim()) : false
   )
@@ -247,6 +249,8 @@ export function useComposerAsyncState(input: ComposerAsyncStateInput) {
     setCreateError,
     createMultiple,
     setCreateMultiple,
+    isOrchestrator,
+    setIsOrchestrator,
     advancedOpen,
     setAdvancedOpen,
     setupChoiceRevealRequest,

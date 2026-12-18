@@ -4,13 +4,17 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::sync::mpsc;
 
-use super::SessionManager;
+use super::{SendAttachment, SessionManager};
 use crate::CoreError;
 
 #[derive(Deserialize)]
 struct SendParams {
     orchestrator_id: i64,
     text: String,
+    #[serde(default)]
+    client_message_id: Option<String>,
+    #[serde(default)]
+    attachments: Vec<SendAttachment>,
 }
 
 #[derive(Deserialize)]
@@ -62,7 +66,15 @@ async fn handle_send(sessions: &SessionManager, req: &Request) -> Response {
         Ok(p) => p,
         Err(resp) => return resp,
     };
-    match sessions.send(p.orchestrator_id, p.text).await {
+    match sessions
+        .send_with_attachments(
+            p.orchestrator_id,
+            p.text,
+            p.client_message_id,
+            p.attachments,
+        )
+        .await
+    {
         Ok(item_id) => Response::ok(req.id, json!({ "item_id": item_id })),
         Err(err) => map_err(req.id, err),
     }

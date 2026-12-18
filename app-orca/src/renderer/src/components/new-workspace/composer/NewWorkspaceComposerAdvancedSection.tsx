@@ -8,19 +8,13 @@ import {
   getComposerWorkspaceSetupLabels,
   getComposerSetupStartupLabel
 } from '../setup/workspace-setup-composer-copy'
-import { toast } from 'sonner'
 import { Collapse } from '@/components/ui/collapse'
 import { cn } from '@/lib/class-names'
-import { TEXT_CONTROL_PASTE_DIRECT_MAX_BYTES } from '@/lib/text-input/paste/text-control-paste-model'
-import {
-  measureTextControlPasteByteLength,
-  pasteTextIntoTextControl,
-  shouldHandleTextControlPaste
-} from '@/lib/text-input/paste/text-control-paste'
-import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import type { SparsePresetDraftState } from '@/components/sparse/SparseCheckoutPresetSelect'
 import type { NewWorkspaceComposerCardProps } from './new-workspace-composer-card-props'
+import { ComposerNoteRow } from './ComposerNoteRow'
+import { ComposerOrchestratorRow } from './ComposerOrchestratorRow'
 
 const LazySparseCheckoutPresetSelect = lazyWithRetry(
   () => import('@/components/sparse/SparseCheckoutPresetSelect'),
@@ -61,6 +55,8 @@ type NewWorkspaceComposerAdvancedSectionProps = Pick<
   | 'activeFolderWorkspaceId'
   | 'note'
   | 'onNoteChange'
+  | 'isOrchestrator'
+  | 'onIsOrchestratorChange'
   | 'setupControlsEnabled'
   | 'setupConfig'
   | 'setupFailure'
@@ -106,6 +102,8 @@ export function NewWorkspaceComposerAdvancedSection({
   activeFolderWorkspaceId = null,
   note,
   onNoteChange,
+  isOrchestrator,
+  onIsOrchestratorChange,
   setupControlsEnabled = true,
   setupConfig,
   setupFailure = null,
@@ -127,7 +125,6 @@ export function NewWorkspaceComposerAdvancedSection({
   const t = useTranslate()
   const hasOpenedAdvanced = useLatchedOpen(advancedOpen)
   const nameInputId = useId()
-  const noteInputId = useId()
   const nestUnderLabelId = useId()
   const checkoutLabelId = useId()
   const hasMoreValues = Boolean(parentWorktreeId || note.trim() || sparseSelectedPresetId)
@@ -141,38 +138,6 @@ export function NewWorkspaceComposerAdvancedSection({
     setPrevHasMoreValues(false)
   }
   const hasOpenedMore = useLatchedOpen(advancedOpen && moreOpen)
-
-  const handleNotePaste = React.useCallback((event: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const text = event.clipboardData.getData('text/plain')
-    const byteLengthMeasurement = measureTextControlPasteByteLength(text, {
-      stopAfterBytes: TEXT_CONTROL_PASTE_DIRECT_MAX_BYTES
-    })
-    if (
-      !byteLengthMeasurement.exceededLimit &&
-      !shouldHandleTextControlPaste(text, { measuredByteLength: byteLengthMeasurement.byteLength })
-    ) {
-      return
-    }
-
-    event.preventDefault()
-    event.stopPropagation()
-    const textarea = event.currentTarget
-    void pasteTextIntoTextControl(textarea, text, {
-      source: 'clipboard',
-      canContinue: (target) => target.ownerDocument.activeElement === target
-    })
-      .then((result) => {
-        if (result.status === 'rejected' && result.reason === 'too-large') {
-          toast.error(
-            translate(
-              'auto.components.NewWorkspaceComposerCard.notePasteTooLarge',
-              'Paste is too large for the note field.'
-            )
-          )
-        }
-      })
-      .catch(() => {})
-  }, [])
 
   const sparseEditorActive = sparseDraftState !== 'idle'
   const showBranchRow =
@@ -249,6 +214,11 @@ export function NewWorkspaceComposerAdvancedSection({
               </div>
             ) : null}
 
+            <ComposerOrchestratorRow
+              checked={isOrchestrator}
+              onCheckedChange={onIsOrchestratorChange}
+            />
+
             {showSetupRow && setupConfig ? (
               <WorkspaceSetupSection
                 layout="compact"
@@ -304,28 +274,13 @@ export function NewWorkspaceComposerAdvancedSection({
                       </div>
                     ) : null}
 
-                    <div className={PROPERTY_ROW_CLASS}>
-                      <label htmlFor={noteInputId} className={PROPERTY_KEY_CLASS}>
-                        {t('auto.components.NewWorkspaceComposerCard.f8728aa4f9', 'Note')}
-                      </label>
-                      <div className="flex min-w-0 items-center">
-                        <textarea
-                          id={noteInputId}
-                          value={note}
-                          onChange={(event) => onNoteChange(event.target.value)}
-                          onPaste={handleNotePaste}
-                          placeholder={t(
-                            'auto.components.NewWorkspaceComposerCard.addNote',
-                            'Add note'
-                          )}
-                          rows={1}
-                          className={cn(
-                            PROPERTY_INPUT_CLASS,
-                            'h-auto min-h-7 max-h-28 resize-none overflow-y-auto py-1 leading-5 scrollbar-sleek [field-sizing:content]'
-                          )}
-                        />
-                      </div>
-                    </div>
+                    <ComposerNoteRow
+                      note={note}
+                      onNoteChange={onNoteChange}
+                      rowClassName={PROPERTY_ROW_CLASS}
+                      keyClassName={PROPERTY_KEY_CLASS}
+                      inputClassName={PROPERTY_INPUT_CLASS}
+                    />
 
                     {hasOpenedAdvanced && showCheckoutRow ? (
                       <div

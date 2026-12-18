@@ -116,7 +116,10 @@ export async function executeWorktreeCreation(
           ...(preparedRequest.parentWorktreeId
             ? { parentWorktreeId: preparedRequest.parentWorktreeId }
             : {}),
-          ...(preparedRequest.note ? { note: preparedRequest.note } : {})
+          ...(preparedRequest.note ? { note: preparedRequest.note } : {}),
+          ...(preparedRequest.isOrchestrator !== undefined
+            ? { isOrchestrator: preparedRequest.isOrchestrator }
+            : {})
         }
       )
   } catch (error) {

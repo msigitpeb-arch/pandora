@@ -144,7 +144,7 @@ impl<'a> ProjectService<'a> {
         let worktree = orch
             .worktree_path
             .as_deref()
-            .filter(|_| project.kind == ProjectKind::Git);
+            .filter(|_| orch.parent_id.is_none() && project.kind == ProjectKind::Git);
         if let Some(wt_str) = worktree {
             remove_worktree(
                 Path::new(&project.path),

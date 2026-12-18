@@ -38,6 +38,7 @@ export type ComposerCardSourceProps = Pick<
   | 'projectError'
   | 'creating'
   | 'note'
+  | 'isOrchestrator'
   | 'baseBranch'
   | 'selectedRepoIsRemote'
   | 'selectedRepoConnectionId'
@@ -105,6 +106,7 @@ export type ComposerCardActionProps = {
   onSetupChoiceRevealed: () => void
   createDisabled: boolean
   onNoteChange: ComposerModel['setNote']
+  onIsOrchestratorChange: ComposerModel['setIsOrchestrator']
   onBaseBranchChange: ComposerModel['handleBaseBranchChange']
   onBaseBranchPrSelect: ComposerModel['handleBaseBranchPrSelect']
   baseBranchLinkedPrNumber: number | null

@@ -156,3 +156,23 @@ fn notifications_empty_then_after_worker_ask_and_read() {
     let all = h.ok_json(&["--json", "notifications", "--all"], &[]);
     assert_eq!(all.as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn task_dispatch_open_in_chat_forwards_open_in_to_rpc() {
+    let h = CliHarness::start("agent-dispatch-chat");
+    let orch_id = setup_orch(&h);
+    let orch_env = [("PANDORA_ORCH_ID", orch_id.as_str())];
+
+    let t = h.ok_json(
+        &["--json", "task", "create", "Chat Task", "--spec", "S"],
+        &orch_env,
+    );
+    let tid = t["id"].as_i64().unwrap().to_string();
+    let out = h.run(&["task", "dispatch", &tid, "--open-in", "chat"], &[]);
+    assert_ne!(out.status.code(), Some(0));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("Orchestrator mode is off"),
+        "expected chat-mode gate error, got: {stderr}"
+    );
+}

@@ -25,6 +25,8 @@ pub struct DispatchResult {
     pub task: Task,
     pub worker: Worker,
     pub pane_id: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chat_orch_id: Option<i64>,
 }
 
 pub fn create_task(
@@ -182,6 +184,7 @@ fn finish_dispatch(
         task: updated_task,
         worker: updated_worker,
         pane_id,
+        chat_orch_id: None,
     })
 }
 
@@ -211,7 +214,7 @@ fn spawn_prompt_delivery(
     });
 }
 
-fn resolve_worker_agent(
+pub(crate) fn resolve_worker_agent(
     override_agent: Option<&str>,
     task_agent: Option<&str>,
     orch_agent: &str,
@@ -237,7 +240,7 @@ fn worker_env(orch_id: i64, worker_id: i64, task_id: i64) -> BTreeMap<String, St
     env
 }
 
-fn format_task_prompt(title: &str, spec: &str) -> String {
+pub(crate) fn format_task_prompt(title: &str, spec: &str) -> String {
     let closing = "Kalau selesai, jalankan: pandora worker done \"<ringkasan>\". Jika ada pertanyaan, jalankan: pandora worker ask \"<pertanyaan>\"";
     if spec.trim().is_empty() {
         format!("{title}\n\n{closing}")
@@ -257,7 +260,7 @@ pub(crate) fn emit_task_changed(events: &broadcast::Sender<Event>, task: &Task) 
     ));
 }
 
-fn require_orchestrator(
+pub(crate) fn require_orchestrator(
     store: &Store,
     orchestrator_id: i64,
 ) -> Result<crate::store::orchestrator::Orchestrator, CoreError> {
@@ -266,7 +269,7 @@ fn require_orchestrator(
         .ok_or_else(|| CoreError::Invalid(format!("no such orchestrator: {orchestrator_id}")))
 }
 
-fn require_task(store: &Store, task_id: i64) -> Result<Task, CoreError> {
+pub(crate) fn require_task(store: &Store, task_id: i64) -> Result<Task, CoreError> {
     store
         .get_task(task_id)?
         .ok_or_else(|| CoreError::Invalid(format!("no such task: {task_id}")))

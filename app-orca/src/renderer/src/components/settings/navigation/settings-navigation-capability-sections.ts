@@ -29,6 +29,7 @@ import {
   UserCog
 } from 'lucide-react'
 import type { SettingsNavigationBuildOptions } from './settings-navigation-build-options'
+import { isTauriRuntime } from '@/tauri/core/core-client'
 
 export function buildCapabilitySettingsSections(
   {
@@ -91,10 +92,15 @@ export function buildCapabilitySettingsSections(
     {
       id: 'orchestration',
       title: t('auto.hooks.useSettingsNavigationMetadata.58a868e8e4', 'Orchestration'),
-      description: t(
-        'auto.hooks.useSettingsNavigationMetadata.cd50cec5d7',
-        'Coordinate multiple coding agents through Orca.'
-      ),
+      description: isTauriRuntime()
+        ? t(
+            'settings.orchestration.navDescription',
+            'Let a chat coordinate sub-agents in its workspace.'
+          )
+        : t(
+            'auto.hooks.useSettingsNavigationMetadata.cd50cec5d7',
+            'Coordinate multiple coding agents through Orca.'
+          ),
       icon: Network,
       searchEntries: getOrchestrationPaneSearchEntries({
         includeLocalRuntimeSettings: !isWebClient

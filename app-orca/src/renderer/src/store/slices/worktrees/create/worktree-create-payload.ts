@@ -48,6 +48,7 @@ export type CreateWorktreeCallOptions = {
   parentWorktreeId?: string
   /** Saved with the workspace, so a task id in it nests the workspace at creation. */
   note?: string
+  isOrchestrator?: boolean
   provisionedRoot?: {
     runtimeId: string
     executionHostId: ExecutionHostId
@@ -136,6 +137,7 @@ function sharedCreateFields(
     ...(attempt.parentWorkspace ? { parentWorkspace: attempt.parentWorkspace } : {}),
     ...(attempt.crossStoreParent ? { crossStoreParent: attempt.crossStoreParent } : {}),
     ...(options?.note ? { comment: options.note } : {}),
+    ...(options?.isOrchestrator !== undefined ? { isOrchestrator: options.isOrchestrator } : {}),
     ...(request.workspaceStatus !== undefined ? { workspaceStatus: request.workspaceStatus } : {}),
     ...(request.linkedGitLabMR !== undefined ? { linkedGitLabMR: request.linkedGitLabMR } : {}),
     ...(request.linkedGitLabIssue !== undefined

@@ -1,0 +1,1 @@
+ALTER TABLE worker ADD COLUMN chat_orch_id INTEGER REFERENCES orchestrator(id) ON DELETE SET NULL;

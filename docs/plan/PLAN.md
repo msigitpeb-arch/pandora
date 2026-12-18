@@ -346,6 +346,17 @@ Tiket 2.12–2.15 ditambahkan 2026-12-14 setelah pengamatan alur Orca ([spek-alu
 
 Ditambahkan 15 Des 2026 atas keputusan user (UI/UX, settings, fitur, flow, dan animasi mengikuti Orca 1:1). Detail dan tiket 3.1–3.6: [fase-3-port-orca.md](fase-3-port-orca.md). Fase integrasi dan rilis lama bergeser menjadi Fase 4 (nomor tiket 3.x lama menjadi 4.x).
 
+### 3.8 Mode orchestrator dan workspace di folder
+
+- **Tujuan:** setiap workspace punya satu chat orchestrator dan chat sub-agent di bawahnya; orchestrator bisa men-spawn sub-agent sendiri saat mode orchestrator menyala. Keputusan user 17 Des 2026.
+- **Langkah:**
+  - [ ] T1 Ganti agent di tengah chat: pilihan agent di picker diteruskan ke `session.switch_agent`, penanda "Antigravity → OpenCode", model ACP yang ditolak tidak diganti diam-diam.
+  - [ ] T2 Migrasi `0009`: `orchestrator.parent_id`, `orchestrator.is_orchestrator`. Project folder bisa punya banyak workspace di folder yang sama; id worktree renderer unik per orchestrator; tab chat berikutnya di workspace = orchestrator anak.
+  - [ ] T3 Settings > Orchestration: saklar "Orchestrator mode" (default mati). Centang "Orchestrator" di Advanced dialog Create workspace. Sidebar: workspace → orchestrator → dropdown sub-agent. Tab urut orchestrator lalu sub.
+  - [ ] T4 `task.dispatch` dengan `open_in=chat` membuat chat anak; laporan sub-agent dikirim ke chat orchestrator saat idle; instruksi `pandora task` di pesan pertama orchestrator; maks 3 sub-agent bersamaan.
+- **Keamanan akun (§1):** izin sub-agent mengikuti Settings > Agents, tanpa flag bypass; mode default mati; orchestrator hanya dibangunkan oleh laporan sub-agent.
+- **Selesai kalau:** test core + vitest lulus, uji live di app dev dengan data terpisah.
+
 ## Fase 4: Integrasi, rilis, dan agent lain
 
 

@@ -31,7 +31,7 @@ vi.mock('../core/core-client', () => ({
 }))
 
 import { createTauriRuntimeApi } from '../api/runtime-api'
-import { registerSession, resetAgentSessionRegistryForTests } from './session-registry'
+import { registerSession, resetAgentSessionRegistryForTests, resolveOrchByWorktree } from './session-registry'
 
 const WORKTREE_PATH = 'D:/wt/or1-chat'
 const WORKTREE_SELECTOR = `id:1::${WORKTREE_PATH}`
@@ -162,7 +162,7 @@ describe('Tauri agent-session create and send lifecycle', () => {
         body: {
           kind: 'message',
           role: 'user',
-          blocks: [{ type: 'image-ref', path: '/tmp/a.png' }]
+          blocks: [{ type: 'unknown-block' }]
         }
       }
     })
@@ -174,7 +174,9 @@ describe('Tauri agent-session create and send lifecycle', () => {
       })
     }
 
-    mockState.coreCall.mockRejectedValueOnce(new Error('agent masih bekerja'))
+    mockState.coreCall.mockRejectedValueOnce(
+      new Error('The agent is still working. Wait for it to finish, then try again.')
+    )
     const busy = await runtime.call({
       method: 'agentSession.send',
       params: {
@@ -223,6 +225,78 @@ describe('Tauri agent-session create and send lifecycle', () => {
           }
         }
       })
+    }
+  })
+
+  it('resolves two roots sharing a path by suffix and creates child on second agentSession.create', async () => {
+    mockState.coreCall.mockImplementation(async (method: string) => {
+      if (method === 'orch.list') {
+        return [
+          { id: 10, project_id: 1, worktree_path: WORKTREE_PATH, parent_id: null },
+          { id: 11, project_id: 1, worktree_path: WORKTREE_PATH, parent_id: 10 },
+          { id: 12, project_id: 1, worktree_path: WORKTREE_PATH, parent_id: null }
+        ]
+      }
+      return null
+    })
+
+    const firstRoot = await resolveOrchByWorktree(WORKTREE_SELECTOR)
+    const secondRoot = await resolveOrchByWorktree(`${WORKTREE_SELECTOR}#orch-12`)
+    expect(firstRoot?.id).toBe(10)
+    expect(secondRoot?.id).toBe(12)
+
+    mockState.coreCall.mockReset()
+    const calls: Array<{ method: string; params: unknown }> = []
+    mockState.coreCall.mockImplementation(async (method: string, params: Record<string, unknown>) => {
+      calls.push({ method, params })
+      if (method === 'orch.list') {
+        return [{ id: 10, project_id: 1, worktree_path: WORKTREE_PATH, open_in: 'chat', parent_id: null }]
+      }
+      if (method === 'orch.create') {
+        return { id: 25, project_id: 1, parent_id: 10, agent: 'claude', open_in: 'chat', worktree_path: WORKTREE_PATH }
+      }
+      if (method === 'session.history') {
+        return {
+          items: params.orchestrator_id === 10 ? [{ item_id: 'item-1', seq: 1, kind: 'user', text: 'hi' }] : [],
+          state: 'idle',
+          models: [],
+          current_model: null,
+          effort_values: [],
+          current_effort: null
+        }
+      }
+      return null
+    })
+
+    const runtime = createTauriRuntimeApi()
+    const res = await runtime.call({
+      method: 'agentSession.create',
+      params: {
+        envelope: {
+          sessionId: 'orca-session-second',
+          clientOperationId: 'op-2',
+          expectedRuntimeFence: null,
+          payloadFingerprint: '0'.repeat(64)
+        },
+        worktree: WORKTREE_SELECTOR,
+        agent: 'claude',
+        options: { model: 'sonnet', effort: 'medium' }
+      }
+    })
+
+    expect(calls.some((c) => c.method === 'orch.create')).toBe(true)
+    const createParams = calls.find((c) => c.method === 'orch.create')?.params
+    expect(createParams).toEqual({
+      project_id: 1,
+      parent_id: 10,
+      agent: 'claude',
+      open_in: 'chat',
+      model: 'sonnet',
+      effort: 'medium'
+    })
+    expect(res.ok).toBe(true)
+    if (res.ok) {
+      expect(res.result).toMatchObject({ ok: true, value: { sessionId: '25' } })
     }
   })
 })

@@ -219,7 +219,7 @@ async fn process_exit_before_initialize_closes_turn_with_error() {
     let hist = mgr.history(orch_id).await.unwrap();
     assert_eq!(hist.state, SessionState::Exited);
     assert_eq!(hist.items.len(), 3);
-    assert!(matches!(&hist.items[0].kind, ItemKind::User { text } if text == "cek"));
+    assert!(matches!(&hist.items[0].kind, ItemKind::User { text, .. } if text == "cek"));
     assert!(matches!(&hist.items[1].kind, ItemKind::Error { .. }));
     assert!(matches!(
         &hist.items[2].kind,
@@ -293,4 +293,81 @@ async fn set_model_rejects_unavailable_model_without_saving_or_sending() {
         store.get_setting(&format!("orch.{orch_id}.model")).unwrap(),
         Some(json!("sonnet"))
     );
+}
+
+#[tokio::test]
+async fn invalid_saved_acp_model_is_deleted_and_emits_status_notice() {
+    let (mgr, orch_id, cr, cw, mut agent) = split_acp_pair("agy");
+    mgr.store
+        .set_setting(&format!("orch.{orch_id}.model"), &json!("missing-model"))
+        .unwrap();
+    let agent_task = tokio::spawn(async move {
+        agy_handshake(&mut agent, "sess-bad-model").await;
+    });
+
+    mgr.attach_duplex(orch_id, cr, cw).await.unwrap();
+    agent_task.await.unwrap();
+
+    let key = format!("orch.{orch_id}.model");
+    assert!(mgr.store.get_setting(&key).unwrap().is_none());
+    let hist = mgr.history(orch_id).await.unwrap();
+    assert_eq!(hist.current_model.as_deref(), Some("gemini-4-hydrogen"));
+    assert!(hist.items.iter().any(|i| matches!(
+        &i.kind,
+        ItemKind::Status { text }
+            if text == "Antigravity didn't accept model missing-model. Using Gemini 4 Hydrogen instead."
+    )));
+}
+
+#[tokio::test]
+async fn acp_session_models_are_not_overwritten_by_resync_cache() {
+    let (mgr, orch_id, cr, cw, mut agent) = split_acp_pair("opencode");
+    mgr.store
+        .set_setting("agent.opencode.models_meta", &json!({ "probed": true }))
+        .unwrap();
+    mgr.store
+        .set_setting(
+            "agent.opencode.models_cache",
+            &json!({
+                "models": [{ "id": "stale-resync-model", "name": "Stale Resync" }],
+                "effort_values": []
+            }),
+        )
+        .unwrap();
+    let agent_task = tokio::spawn(async move {
+        let init = agent.read_rpc().await;
+        agent
+            .write_rpc(json!({
+                "jsonrpc": "2.0",
+                "id": init["id"],
+                "result": { "protocolVersion": 1, "agentCapabilities": { "loadSession": true } }
+            }))
+            .await;
+        let new_req = agent.read_rpc().await;
+        agent
+            .write_rpc(json!({
+                "jsonrpc": "2.0",
+                "id": new_req["id"],
+                "result": {
+                    "sessionId": "sess-oc",
+                    "models": {
+                        "availableModels": [
+                            { "modelId": "opencode/big-pickle", "name": "Big Pickle" }
+                        ],
+                        "currentModelId": "opencode/big-pickle"
+                    }
+                }
+            }))
+            .await;
+    });
+
+    mgr.attach_duplex(orch_id, cr, cw).await.unwrap();
+    agent_task.await.unwrap();
+
+    let hist = mgr.history(orch_id).await.unwrap();
+    assert_eq!(
+        hist.models,
+        vec![ModelOption::new("opencode/big-pickle", "Big Pickle")]
+    );
+    assert_eq!(hist.current_model.as_deref(), Some("opencode/big-pickle"));
 }

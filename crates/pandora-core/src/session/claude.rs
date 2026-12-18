@@ -7,6 +7,7 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader
 use tokio::sync::{mpsc, oneshot, Mutex};
 
 use super::adapter::{AdapterEvent, ModelOption, SessionCapabilities, StartInfo};
+use super::attachments::{build_claude_user_message, SendAttachment};
 use super::claude_map::{parse_stdout_line, ClaudeAction, StreamParseState};
 use crate::agents::AgentSpec;
 use crate::CoreError;
@@ -87,6 +88,15 @@ impl ClaudeStreamAdapter {
     }
 
     pub async fn prompt(&self, text: &str) -> Result<String, CoreError> {
+        self.prompt_with_attachments(text, &[]).await
+    }
+
+    pub async fn prompt_with_attachments(
+        &self,
+        text: &str,
+        attachments: &[SendAttachment],
+    ) -> Result<String, CoreError> {
+        let payload = build_claude_user_message(text, attachments)?;
         let (tx, rx) = oneshot::channel();
         {
             let mut guard = self.pending_turn.lock().await;
@@ -96,13 +106,6 @@ impl ClaudeStreamAdapter {
             *guard = Some(tx);
         }
         self.cancel_requested.store(false, Ordering::SeqCst);
-        let payload = json!({
-            "type": "user",
-            "message": {
-                "role": "user",
-                "content": [{ "type": "text", "text": text }],
-            }
-        });
         if let Err(err) = self.write_json(&payload).await {
             *self.pending_turn.lock().await = None;
             return Err(err);
@@ -362,10 +365,13 @@ async fn handle_turn_result(
     stop_reason: String,
     error_message: Option<String>,
 ) {
-    if let Some(message) = error_message {
-        let _ = handles.event_tx.send(AdapterEvent::Error { message }).await;
+    let was_cancelled = handles.cancel_requested.swap(false, Ordering::SeqCst);
+    if !was_cancelled {
+        if let Some(message) = error_message {
+            let _ = handles.event_tx.send(AdapterEvent::Error { message }).await;
+        }
     }
-    let final_reason = if handles.cancel_requested.swap(false, Ordering::SeqCst) {
+    let final_reason = if was_cancelled {
         "cancelled".to_owned()
     } else {
         stop_reason

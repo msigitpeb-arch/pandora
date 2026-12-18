@@ -1,95 +1,94 @@
-<div align="center">
+<p align="center">
+  <img src="docs/assets/pandora-icon.png" alt="Pandora" width="128" />
+</p>
 
-<img src="app/src-tauri/icons/128x128.png" alt="Pandora" width="96" height="96" />
+<h1 align="center">Pandora</h1>
 
-# Pandora
+<p align="center">
+  Run Claude Code, Antigravity, OpenCode, Codex, and Gemini CLI side by side, on your own subscriptions.
+</p>
 
-Run many coding agents side by side, each in its own worktree, using the official CLIs you already signed in to.
+<p align="center">
+  <a href="https://github.com/msigitpeb-arch/pandora/actions/workflows/ci.yml"><img src="https://github.com/msigitpeb-arch/pandora/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
+  <a href="https://github.com/msigitpeb-arch/pandora/releases"><img src="https://img.shields.io/github/v/release/msigitpeb-arch/pandora?include_prereleases&style=flat" alt="Latest release" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat" alt="License: MIT" /></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat" alt="Platforms: Windows, macOS, Linux" />
+  <a href="https://github.com/msigitpeb-arch/pandora/stargazers"><img src="https://img.shields.io/github/stars/msigitpeb-arch/pandora?style=flat" alt="GitHub stars" /></a>
+</p>
 
-[![CI](https://github.com/msigitpeb-arch/pandora/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/msigitpeb-arch/pandora/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/msigitpeb-arch/pandora?include_prereleases&label=release)](https://github.com/msigitpeb-arch/pandora/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+<p align="center">
+  <a href="#download">Download</a> ·
+  <a href="https://github.com/msigitpeb-arch/pandora/releases">Releases</a> ·
+  <a href="#contributing">Contributing</a> ·
+  <a href="#license">License</a>
+</p>
 
-[Download](https://github.com/msigitpeb-arch/pandora/releases) · [Build from source](docs/build.md) · [Security](.github/SECURITY.md)
+## What it is
 
-</div>
+Pandora is a desktop app for running multiple coding agents side by side using the official CLIs you already signed in to. A Tauri v2 shell and React UI connect to a background Rust daemon (`pandora-core`) that manages PTY terminals, git worktrees, and local state. Closing or restarting the window keeps sessions alive in the core so you can resume where you left off.
 
 ## Features
 
-| Feature | What it does |
-|---|---|
-| Worktree per task | Each workspace gets its own git worktree, so agents never edit the same checkout. |
-| Terminals that survive | Terminals live in a background Rust core. Closing the window or restarting the app keeps sessions running. |
-| Any agent, any model | Start Claude Code, Antigravity, OpenCode, Codex or Gemini CLI in a tab. Pick the model per agent in Settings. |
-| Chat mode | Structured chat for Antigravity and OpenCode over ACP. Claude chat is opt-in behind a risk notice. |
-| Permission prompts stay yours | Pandora never answers a permission prompt for you. Full access is off until you turn it on per agent. |
-| Git panel | Status, diff, stage, commit, pull and push for every worktree. Changes made by agents show up within a second. |
-| Editor and file tree | Open, edit and search files inside the project and its worktrees. |
-| Agent status | See which agents are working, waiting on you, or done. |
-| Recovery | If the core stops, the app restarts it and resumes agents with their official resume flag. |
-| `pandora` CLI | Script projects, worktrees and agents from your own shell. |
+- **Chat or terminal per agent**: Use structured chat (ACP for Antigravity and OpenCode; opt-in `stream-json` for Claude Code) or full interactive PTY terminals.
+- **Workspace and worktree isolation**: Give each task its own git worktree, or create multiple isolated workspaces inside a plain folder project.
+- **Switch agent or model mid-chat**: Change the active agent or model during a conversation while preserving context and recording a handoff marker.
+- **Optional orchestrator mode**: Enable an orchestrator workspace that dispatches work to child sub-agent chats (3 at once by default, configurable in Settings) and wakes on replies.
+- **Model picker and CLI sync**: Select models and reasoning effort per agent family, synced directly from your installed CLIs.
+- **Attachments, file tree, and Git panel**: Attach files or images in chat, browse and edit files, and review diffs or commit changes per worktree.
+- **Scriptable `pandora` CLI**: Manage projects, workspaces, and agent sessions from your own shell via `pandora-cli`.
 
 ## Supported agents
 
-| Agent | Terminal | Chat |
+| Agent | Binary | Terminal | Chat | Notes |
+|---|---|---|---|---|
+| Claude Code | `claude` | Yes | Opt-in (`stream-json`) | Chat mode requires opt-in risk notice |
+| Antigravity | `agy` | Yes | Yes (ACP) | Verified against CLI |
+| OpenCode | `opencode` | Yes | Yes (ACP) | Verified against CLI |
+| Codex | `codex` | Yes | No | Status rules from docs; not yet tested against live CLI |
+| Gemini CLI | `gemini` | Yes | No | Status rules from docs; not yet tested against live CLI |
+
+## Your accounts stay yours
+
+Pandora is a local launcher, not a proxy or provider client.
+
+- **Official CLIs only**: Sign in through each provider's official CLI. Pandora has no login screen and no OAuth flow.
+- **No credential access**: Pandora never reads, stores, copies, or sends tokens, cookies, API keys, or credential files.
+- **No hidden API calls**: Pandora never calls provider APIs, including for usage or quota polling, and has no account switching.
+- **Safe permission defaults**: Bypass flags (`--dangerously-skip-permissions`, `--yolo`, etc.) are off by default unless you enable them per agent.
+- **No telemetry**: Nothing is sent out. See [AGENTS.md](AGENTS.md) and [Security policy](.github/SECURITY.md).
+
+## Download
+
+Download the latest build from [Releases](https://github.com/msigitpeb-arch/pandora/releases). Install and sign in to each agent CLI yourself first.
+
+| OS | File | Notes |
 |---|---|---|
-| Claude Code (`claude`) | Yes | Opt-in |
-| Antigravity (`agy`) | Yes | Yes |
-| OpenCode (`opencode`) | Yes | Yes |
-| Codex (`codex`) | Yes | No |
-| Gemini CLI (`gemini`) | Yes | No |
+| Windows (x64) | `Pandora_<version>_x64-setup.exe` (`pandora-windows-x64`) | Unsigned NSIS installer. If SmartScreen appears, choose **More info** -> **Run anyway**. |
+| macOS (Apple Silicon, Intel) | `.dmg` (`pandora-macos-arm64`, `pandora-macos-x64`) | Unsigned. Right-click `Pandora.app` -> **Open** on first launch, or run `xattr -dr com.apple.quarantine /Applications/Pandora.app`. |
+| Linux (x64) | `.deb` / `.AppImage` (`pandora-linux-x64`) | Unsigned. Run `chmod +x Pandora_*.AppImage` before executing the AppImage. |
 
-Codex and Gemini CLI status detection follows their documentation and has not been tested against the real CLIs yet.
+## Build from source
 
-## Install
-
-Download the installer for your platform from [Releases](https://github.com/msigitpeb-arch/pandora/releases):
-
-- Windows: `Pandora_<version>_x64-setup.exe`
-- macOS: `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`)
-- Linux: `.deb` or `.AppImage`
-
-Builds are not signed yet.
-
-- Windows: if SmartScreen shows "Windows protected your PC", choose **More info → Run anyway**.
-- macOS: right-click `Pandora.app` and choose **Open** the first time, or run `xattr -dr com.apple.quarantine /Applications/Pandora.app`.
-- Linux AppImage: `chmod +x Pandora_*.AppImage` before running it.
-
-Install and sign in to each agent CLI yourself first. Pandora only runs them.
-
-## Account safety
-
-Pandora is a launcher, not a client of any provider.
-
-- Sign-in always happens in the official CLI. Pandora has no login screen and no OAuth flow.
-- Pandora never reads, stores or sends tokens, cookies, API keys or credential files.
-- Pandora never calls a provider API, including for usage or quota.
-- There is no account switching.
-- No telemetry.
-
-The full rules are in [AGENTS.md](AGENTS.md).
-
-## Developing
-
-Requirements: Rust stable (with `rustfmt` and `clippy`), Node.js 24, pnpm, WebView2 on Windows, Xcode Command Line Tools on macOS, and the WebKitGTK packages from `.github/workflows/ci.yml` on Linux.
+Requirements: Rust stable (`rustfmt`, `clippy`), Node.js 24, pnpm 12, WebView2 on Windows, Xcode Command Line Tools on macOS, or the WebKitGTK packages listed in [ci.yml](.github/workflows/ci.yml) on Linux.
 
 ```sh
-pnpm -C app install
-pnpm -C app-orca install
+pnpm -C app install --frozen-lockfile
+pnpm -C app-orca install --frozen-lockfile
 pnpm -C app dev
 ```
 
-| Task | Command |
-|---|---|
-| Full verification | `scripts/verify.cmd` (Windows), `scripts/verify.sh` (macOS/Linux) |
-| Live e2e (Windows only: needs WebView2 CDP) | `pnpm -C app e2e` |
-| Installers | see [docs/build.md](docs/build.md) |
+To build release installers locally:
 
-Layout: `crates/` holds the Rust core, CLI and protocol; `app/` is the Tauri shell; `app-orca/` is the React UI.
-Plan and status: [docs/plan/PLAN.md](docs/plan/PLAN.md), [docs/plan/PROGRESS.md](docs/plan/PROGRESS.md).
-Contributing: [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md).
+```sh
+pnpm -C app bundle
+```
+
+See [docs/build.md](docs/build.md) for platform-specific packaging details, including building Linux bundles via Docker on Windows.
+
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) and [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) before opening a pull request. Branch from `main`, keep changes minimal, and run `scripts/verify.cmd` (Windows) or the checks in [ci.yml](.github/workflows/ci.yml) before pushing.
 
 ## License
 
-[MIT](LICENSE). The React UI in `app-orca/` is adapted from [Orca](https://github.com/stablyai/orca) (MIT). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). The React UI in `app-orca/` is adapted from [Orca](https://github.com/stablyai/orca) (MIT); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full notices and ported files.

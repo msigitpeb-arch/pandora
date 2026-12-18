@@ -131,6 +131,7 @@ export type WorktreeCreationRequest = {
   pendingFirstAgentMessageRename: boolean
   /** Post-create note persisted as the worktree comment. */
   note: string
+  isOrchestrator?: boolean
   // Seed the first terminal only when backend did not launch it; null for blank shells.
   startupPlan: AgentStartupPlan | null
   quickPrompt: string

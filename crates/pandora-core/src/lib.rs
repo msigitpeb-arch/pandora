@@ -16,6 +16,7 @@ pub mod agents;
 pub mod attach;
 pub mod chat;
 pub mod cli;
+pub mod cli_env;
 pub mod env;
 pub mod events;
 pub mod fs_ops;

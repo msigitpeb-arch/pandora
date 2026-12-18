@@ -133,7 +133,8 @@ const ROW = {
   pendingActivationSpawn: 'unwritten',
   recovery: 'unwritten',
   restoredFromSession: 'unwritten',
-  sessionTitleFromHost: 'unwritten'
+  sessionTitleFromHost: 'unwritten',
+  isOrchestrator: 'unwritten'
 } as const satisfies Record<keyof TerminalTab, DiskFieldWritten>
 
 const ENTRY_FIELDS = {
@@ -148,7 +149,8 @@ const ENTRY_FIELDS = {
   sortOrder: TAB_ORDER,
   isPreview: tab('isPreview'),
   agentSessionAgent: tab('agentSessionAgent'),
-  lastFocusedAt: own('view', 'lastFocusedAt')
+  lastFocusedAt: own('view', 'lastFocusedAt'),
+  isOrchestrator: 'unwritten'
 } as const
 
 const TERMINAL_ENTRY = {

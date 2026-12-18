@@ -278,4 +278,13 @@ describe('Tauri safe defaults and unsupported stubs', () => {
     )
     expect(remoteLoad).not.toHaveBeenCalled()
   })
+
+  it('keeps settings ui methods next to paste support', () => {
+    const api = createTauriPreloadApi()
+    expect(typeof api.ui?.get).toBe('function')
+    expect(typeof api.ui?.set).toBe('function')
+    expect(typeof api.ui?.recordFeatureInteraction).toBe('function')
+    expect(typeof api.ui?.saveClipboardImageAsTempFile).toBe('function')
+    expect(typeof api.ui?.onSystemResumed).toBe('function')
+  })
 })
