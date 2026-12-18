@@ -174,11 +174,11 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread")]
     async fn orch_set_chat_rejects_agent_without_structured() {
-        let (root, _store, orch, state) = setup_state("set-chat-codex");
+        let (root, _store, orch, state) = setup_state("set-chat-gemini");
         let req = Request::new(
             2,
             "orch.set_chat",
-            json!({ "id": orch.id, "agent": "codex" }),
+            json!({ "id": orch.id, "agent": "gemini" }),
         );
         let resp = handle_orch_set_chat(&state, &req).await;
         assert!(resp.error.is_some());

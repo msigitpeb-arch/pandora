@@ -4,6 +4,7 @@ mod auto_title;
 mod cancel_force_stop;
 mod claude_dedupe;
 mod claude_flow;
+mod codex_flow;
 mod orch_open_in;
 mod switch_agent;
 

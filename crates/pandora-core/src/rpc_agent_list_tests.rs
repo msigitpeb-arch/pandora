@@ -164,7 +164,9 @@ async fn agent_list_exposes_cached_models_without_structured_spec() {
     let arr = items.as_array().unwrap();
 
     let codex = arr.iter().find(|x| x["id"] == "codex").unwrap();
-    assert!(codex["chat"].is_null());
+    assert_eq!(codex["chat"]["protocol"], "codex_app_server");
+    assert_eq!(codex["chat"]["ack_required"], true);
+    assert_eq!(codex["chat"]["ack"], false);
     assert_eq!(
         codex["models"],
         json!([

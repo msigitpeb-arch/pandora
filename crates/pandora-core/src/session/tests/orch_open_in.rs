@@ -144,7 +144,7 @@ async fn orch_create_open_in_chat_validation_and_no_pty() {
     let bad = h
         .call(
             "orch.create",
-            json!({ "project_id": 1, "agent": "codex", "title": "t", "open_in": "chat" }),
+            json!({ "project_id": 1, "agent": "gemini", "title": "t", "open_in": "chat" }),
         )
         .await;
     assert_eq!(bad.error.unwrap().code, ErrorCode::InvalidMessage);

@@ -59,3 +59,8 @@ macos = ["/Applications/ChatGPT.app", "~/Applications/ChatGPT.app"]
 windows_msix = ["OpenAI.ChatGPT-Desktop_2p2nqsd0c76g0"]
 linux = []
 bundled_cli = "codex-cli/bin/codex"
+
+[structured]
+protocol = "codex_app_server"
+args = ["app-server"]
+models = []

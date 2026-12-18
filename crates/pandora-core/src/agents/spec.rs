@@ -16,6 +16,7 @@ pub enum ChatMode {
 pub enum Protocol {
     Acp,
     ClaudeStream,
+    CodexAppServer,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]

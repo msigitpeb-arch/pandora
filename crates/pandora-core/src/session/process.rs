@@ -114,15 +114,23 @@ fn resolve_launch_args(
     bypass: bool,
     agent_session_id: Option<&str>,
 ) -> Result<(Vec<String>, Option<String>), CoreError> {
-    if spec.structured.as_ref().map(|s| s.protocol) == Some(Protocol::ClaudeStream) {
-        let (sid, is_resume) = match agent_session_id {
-            Some(id) => (id.to_owned(), true),
-            None => (uuid::Uuid::new_v4().to_string(), false),
-        };
-        let args = build_claude_args(spec, model, effort, bypass, &sid, is_resume)?;
-        return Ok((args, Some(sid)));
+    match spec.structured.as_ref().map(|s| s.protocol) {
+        Some(Protocol::ClaudeStream) => {
+            let (sid, is_resume) = match agent_session_id {
+                Some(id) => (id.to_owned(), true),
+                None => (uuid::Uuid::new_v4().to_string(), false),
+            };
+            let args = build_claude_args(spec, model, effort, bypass, &sid, is_resume)?;
+            Ok((args, Some(sid)))
+        }
+        Some(Protocol::CodexAppServer) => {
+            let structured = spec.structured.as_ref().ok_or_else(|| {
+                CoreError::Invalid(format!("agent '{}' has no [structured]", spec.id))
+            })?;
+            Ok((structured.args.clone(), None))
+        }
+        _ => Ok((build_structured_args(spec, bypass)?, None)),
     }
-    Ok((build_structured_args(spec, bypass)?, None))
 }
 
 pub fn build_session_env(store: &Store, orch_id: i64) -> BTreeMap<String, String> {
@@ -275,5 +283,17 @@ mod tests {
             env.get("PANDORA_CLI").map(String::as_str),
             Some(bin.to_string_lossy().as_ref())
         );
+    }
+
+    #[test]
+    fn codex_launch_args_ignore_bypass_flag() {
+        let reg = crate::agents::Registry::builtin().unwrap();
+        let codex = reg.get("codex").unwrap();
+        let (off, sid_off) = super::resolve_launch_args(codex, None, None, false, None).unwrap();
+        let (on, sid_on) = super::resolve_launch_args(codex, None, None, true, None).unwrap();
+        assert_eq!(off, vec!["app-server"]);
+        assert_eq!(on, vec!["app-server"]);
+        assert!(sid_off.is_none());
+        assert!(sid_on.is_none());
     }
 }
