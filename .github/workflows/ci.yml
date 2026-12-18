@@ -39,7 +39,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: |
             app/pnpm-lock.yaml
-            app-orca/pnpm-lock.yaml
+            ui/pnpm-lock.yaml
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -49,11 +49,11 @@ jobs:
         shell: bash
         run: |
           pnpm -C app install --frozen-lockfile
-          pnpm -C app-orca install --frozen-lockfile
+          pnpm -C ui install --frozen-lockfile
 
       - name: Build Tauri UI
         shell: bash
-        run: pnpm -C app-orca run build:tauri
+        run: pnpm -C ui run build:tauri
 
       - name: Check Rust formatting
         shell: bash
@@ -69,12 +69,12 @@ jobs:
 
       - name: Typecheck Tauri UI
         shell: bash
-        run: pnpm -C app-orca run typecheck:tauri
+        run: pnpm -C ui run typecheck:tauri
 
       - name: Test Tauri UI
         shell: bash
-        run: pnpm -C app-orca exec vitest run --config config/vitest.config.ts src/renderer/src/tauri
+        run: pnpm -C ui exec vitest run --config config/vitest.config.ts src/renderer/src/tauri
 
       - name: Boot check Tauri UI
         shell: bash
-        run: pnpm -C app-orca run check:tauri-boot
+        run: pnpm -C ui run check:tauri-boot

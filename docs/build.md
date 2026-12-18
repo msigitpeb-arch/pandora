@@ -13,7 +13,7 @@ Sebelum build pertama kali di mesin lokal:
 
 ```powershell
 pnpm -C app install --frozen-lockfile
-pnpm -C app-orca install --frozen-lockfile
+pnpm -C ui install --frozen-lockfile
 ```
 
 ## Sidecar (`pandora-core` & `pandora`)
@@ -22,7 +22,7 @@ Sidecar (`pandora-core` dan `pandora`) **hanya dibangun saat bundling rilis** me
 
 `beforeBuildCommand` di `app/src-tauri/tauri.release.conf.json` otomatis menjalankan:
 
-1. `pnpm -C ../app-orca build:tauri`
+1. `pnpm -C ../ui build:tauri`
 2. `node ../scripts/build-sidecars.mjs`
 
 Skrip `scripts/build-sidecars.mjs` membangun `pandora-core` dan `pandora-cli` dalam mode `--release` (menghormati `CARGO_TARGET_DIR` dan `TAURI_ENV_TARGET_TRIPLE`), lalu menyalin binary ke `app/src-tauri/binaries/<nama>-<triple>[.exe]` (di-ignore git).
@@ -70,7 +70,7 @@ Diuji 16 Des 2026 di Apple Silicon (Node 26, pnpm 12.26, Rust 1.99). Butuh Xcode
 
 ```bash
 pnpm -C app install --frozen-lockfile
-pnpm -C app-orca install --frozen-lockfile
+pnpm -C ui install --frozen-lockfile
 pnpm -C app bundle --bundles dmg
 ```
 

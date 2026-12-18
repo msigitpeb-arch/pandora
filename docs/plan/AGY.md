@@ -51,7 +51,7 @@ Satu perintah tanpa argumen: `scripts\verify.cmd` (dibuat di tiket 0.1), atau `s
 - `cargo fmt --all -- --check`
 - `cargo clippy --workspace --all-targets -- -D warnings`
 - `cargo test --workspace`
-- `pnpm -C app-orca run build:tauri`, `pnpm -C app-orca run typecheck:tauri`, `pnpm -C app-orca exec vitest run --config config/vitest.config.ts src/renderer/src/tauri`, dan `pnpm -C app-orca run check:tauri-boot`
+- `pnpm -C ui run build:tauri`, `pnpm -C ui run typecheck:tauri`, `pnpm -C ui exec vitest run --config config/vitest.config.ts src/renderer/src/tauri`, dan `pnpm -C ui run check:tauri-boot`
 
 Tiket boleh menambah cek sendiri, tulis di "Verifikasi akhir".
 
@@ -71,7 +71,7 @@ Berhenti, isi "Titik jeda", status `blocked`, tulis alasannya di log dan di "Tit
 
 1. Apa pun yang menyentuh token, cookie, API key, file kredensial, login, atau akun provider. Juga fitur yang melanggar AGENTS.md bagian 1 (OAuth, API provider, ganti akun, bypass default, telemetri).
 2. Push, merge ke `main`, rebase, force, hapus branch, `git reset --hard`, `git clean`, atau menghapus kode yang bukan hasil fase ini.
-3. Membaca atau menyalin source code herdr atau Orca.
+3. Membaca atau menyalin source code herdr atau UI upstream.
 4. Memasang software di luar dependency proyek (installer sistem, driver, global tool selain yang sudah ada), atau mengubah setting sistem dan PATH user.
 5. Butuh perangkat atau OS yang tidak tersedia (mis. uji macOS/Linux): tandai "belum diuji di <OS>", jangan berhenti untuk ini.
 6. Semua tiket fase sudah `done` atau `blocked`. Tulis ringkasan fase di log.

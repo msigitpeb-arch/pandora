@@ -8,8 +8,7 @@
     "build": "tauri build",
     "bundle": "tauri build --config src-tauri/tauri.release.conf.json",
     "tauri": "tauri",
-    "tauri:orca": "tauri dev",
-    "e2e": "pnpm -C ../app-orca run check:tauri-live"
+    "e2e": "pnpm -C ../ui run check:tauri-live"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0"

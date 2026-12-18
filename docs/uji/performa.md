@@ -57,7 +57,7 @@ Puncak WebView2: 4,7% di menit ke-14.
 ```powershell
 $env:PANDORA_PERF_WORKTREE = "nama-proyek-di-sidebar"
 $env:PANDORA_PERF_MINUTES = "60"
-pnpm -C app-orca run perf:soak
+pnpm -C ui run perf:soak
 ```
 
-Opsi lain: `PANDORA_PERF_TERMINALS` (default 10), `PANDORA_PERF_INTERVAL_SEC` (default 30), `PANDORA_PERF_OUT` (default `app-orca/out/perf`). Hasil: `samples.csv` dan `summary.json` di folder keluaran. Jangan klik atau membuka terminal lain di app selama uji.
+Opsi lain: `PANDORA_PERF_TERMINALS` (default 10), `PANDORA_PERF_INTERVAL_SEC` (default 30), `PANDORA_PERF_OUT` (default `ui/out/perf`). Hasil: `samples.csv` dan `summary.json` di folder keluaran. Jangan klik atau membuka terminal lain di app selama uji.

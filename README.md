@@ -73,7 +73,7 @@ Requirements: Rust stable (`rustfmt`, `clippy`), Node.js 24, pnpm 12, WebView2 o
 
 ```sh
 pnpm -C app install --frozen-lockfile
-pnpm -C app-orca install --frozen-lockfile
+pnpm -C ui install --frozen-lockfile
 pnpm -C app dev
 ```
 
@@ -91,4 +91,4 @@ Read [AGENTS.md](AGENTS.md) and [.github/CONTRIBUTING.md](.github/CONTRIBUTING.m
 
 ## License
 
-[MIT](LICENSE). The React UI in `app-orca/` is adapted from [Orca](https://github.com/stablyai/orca) (MIT); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full notices and ported files.
+MIT. Includes third-party code under the MIT license; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
