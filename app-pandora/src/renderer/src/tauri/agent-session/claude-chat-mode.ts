@@ -10,14 +10,28 @@ import {
 import { coreCall, isTauriRuntime } from '../core/core-client'
 import type { CoreAgentListEntry } from './core-types'
 
-export const CLAUDE_STRUCTURED_ACK_SETTING_KEY = 'agent.structured_ack.claude'
+export type StructuredChatAgentId = 'claude' | 'codex'
 
-export async function readClaudeChatAck(): Promise<boolean> {
+export function hasStructuredChatToggle(agentId: string): agentId is StructuredChatAgentId {
+  return agentId === 'claude' || agentId === 'codex'
+}
+
+export function structuredAckSettingKey(agentId: StructuredChatAgentId): string {
+  return `agent.structured_ack.${agentId}`
+}
+
+export const CLAUDE_STRUCTURED_ACK_SETTING_KEY = structuredAckSettingKey('claude')
+
+export async function readStructuredChatAck(agentId: StructuredChatAgentId): Promise<boolean> {
   if (!isTauriRuntime()) return false
   const entries = await coreCall<CoreAgentListEntry[]>('agent.list', {})
   if (!Array.isArray(entries)) return false
-  const claude = entries.find((entry) => entry.id === 'claude')
-  return claude?.chat?.ack === true
+  const entry = entries.find((item) => item.id === agentId)
+  return entry?.chat?.ack === true
+}
+
+export async function readClaudeChatAck(): Promise<boolean> {
+  return readStructuredChatAck('claude')
 }
 
 export async function refreshLocalStructuredAgentsRoster(): Promise<void> {
@@ -29,30 +43,52 @@ export async function refreshLocalStructuredAgentsRoster(): Promise<void> {
   )
 }
 
-export async function setClaudeChatAck(ack: boolean): Promise<void> {
+export async function setStructuredChatAck(
+  agentId: StructuredChatAgentId,
+  ack: boolean
+): Promise<void> {
   if (!isTauriRuntime()) return
-  await coreCall('setting.set', { key: CLAUDE_STRUCTURED_ACK_SETTING_KEY, value: ack })
+  await coreCall('setting.set', { key: structuredAckSettingKey(agentId), value: ack })
   await refreshLocalStructuredAgentsRoster()
 }
 
-function notifyClaudeChatModeError(
+export async function setClaudeChatAck(ack: boolean): Promise<void> {
+  return setStructuredChatAck('claude', ack)
+}
+
+const CHAT_MODE_ERRORS: Record<
+  StructuredChatAgentId,
+  { enable: [string, string]; disable: [string, string] }
+> = {
+  claude: {
+    enable: ['settings.agents.claudeChatModeEnableFailed', 'Could not enable Claude chat mode.'],
+    disable: ['settings.agents.claudeChatModeDisableFailed', 'Could not disable Claude chat mode.']
+  },
+  codex: {
+    enable: ['settings.agents.codexChatModeEnableFailed', 'Could not enable Codex chat mode.'],
+    disable: ['settings.agents.codexChatModeDisableFailed', 'Could not disable Codex chat mode.']
+  }
+}
+
+function notifyStructuredChatModeError(
   t: ReturnType<typeof useTranslate>,
+  agentId: StructuredChatAgentId,
   next: boolean,
   error: unknown
 ): void {
-  toast.error(
-    next
-      ? t('settings.agents.claudeChatModeEnableFailed', 'Could not enable Claude chat mode.')
-      : t('settings.agents.claudeChatModeDisableFailed', 'Could not disable Claude chat mode.')
-  )
-  console.warn('[tauri-claude-chat-mode] failed to update structured ack', error)
+  const [key, fallback] = next ? CHAT_MODE_ERRORS[agentId].enable : CHAT_MODE_ERRORS[agentId].disable
+  toast.error(t(key, fallback))
+  console.warn(`[tauri-${agentId}-chat-mode] failed to update structured ack`, error)
 }
 
-function useInitialClaudeChatAck(setAck: (value: boolean) => void): void {
+function useInitialStructuredChatAck(
+  agentId: StructuredChatAgentId,
+  setAck: (value: boolean) => void
+): void {
   useEffect(() => {
     if (!isTauriRuntime()) return
     let cancelled = false
-    void readClaudeChatAck()
+    void readStructuredChatAck(agentId)
       .then((value) => {
         if (!cancelled) setAck(value)
       })
@@ -60,32 +96,32 @@ function useInitialClaudeChatAck(setAck: (value: boolean) => void): void {
     return () => {
       cancelled = true
     }
-  }, [setAck])
+  }, [agentId, setAck])
 }
 
-export function useClaudeChatMode() {
+export function useStructuredChatMode(agentId: StructuredChatAgentId = 'claude') {
   const t = useTranslate()
   const [ack, setAck] = useState(false)
   const [saving, setSaving] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
 
-  useInitialClaudeChatAck(setAck)
+  useInitialStructuredChatAck(agentId, setAck)
 
   const applyAck = useCallback(
     async (next: boolean): Promise<boolean> => {
       setSaving(true)
       try {
-        await setClaudeChatAck(next)
+        await setStructuredChatAck(agentId, next)
         setAck(next)
         return true
       } catch (error) {
-        notifyClaudeChatModeError(t, next, error)
+        notifyStructuredChatModeError(t, agentId, next, error)
         return false
       } finally {
         setSaving(false)
       }
     },
-    [t]
+    [agentId, t]
   )
 
   const handleSwitchChange = useCallback(
@@ -109,4 +145,8 @@ export function useClaudeChatMode() {
   }, [saving])
 
   return { ack, saving, dialogOpen, handleSwitchChange, confirmEnable, cancelEnable }
+}
+
+export function useClaudeChatMode() {
+  return useStructuredChatMode('claude')
 }

@@ -49,6 +49,18 @@ impl TurnBuffer {
             }
             return idx;
         }
+        if is_final {
+            if let Some(idx) = self.unkeyed_agent_idx.take() {
+                if self.turn_indices.last().copied() == Some(idx) {
+                    if let ItemKind::Agent { text } = &mut self.items[idx].kind {
+                        *text = chunk;
+                    }
+                    self.keyed_items.insert(key, idx);
+                    return idx;
+                }
+            }
+        }
+        self.unkeyed_agent_idx = None;
         let idx = self.push_item(ItemKind::Agent { text: chunk });
         self.turn_indices.push(idx);
         self.keyed_items.insert(key, idx);
@@ -82,6 +94,7 @@ impl TurnBuffer {
             };
             let idx = self.push_item(kind);
             self.turn_indices.push(idx);
+            self.unkeyed_agent_idx = if is_agent { Some(idx) } else { None };
             idx
         };
         self.emit_throttled(events, idx);
@@ -123,6 +136,7 @@ impl TurnBuffer {
             detail,
         });
         self.turn_indices.push(idx);
+        self.unkeyed_agent_idx = None;
         let item = &self.items[idx];
         if item.kind.is_final_for_persist() {
             let _ = persist_item(store, self.orch_id, item);
@@ -182,6 +196,7 @@ impl TurnBuffer {
                 entries: new_entries,
             });
             self.turn_indices.push(idx);
+            self.unkeyed_agent_idx = None;
             idx
         };
         emit_item(events, self.orch_id, &self.items[idx]);
@@ -189,6 +204,7 @@ impl TurnBuffer {
 
     pub(super) fn flush_turn(&mut self, store: &Store, events: &broadcast::Sender<Event>) {
         self.flush_throttled(events);
+        self.unkeyed_agent_idx = None;
         for idx in self.turn_indices.drain(..) {
             if let Some(item) = self.items.get(idx) {
                 let _ = persist_item(store, self.orch_id, item);

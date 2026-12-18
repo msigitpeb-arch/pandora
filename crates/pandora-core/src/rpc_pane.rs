@@ -139,8 +139,16 @@ pub(crate) fn resolve_spawn_cwd(
             .ok_or_else(|| format!("orchestrator {orch_id} has no worktree"))?;
         return Ok(PathBuf::from(wt));
     }
-    cwd.or_else(dirs::home_dir)
-        .ok_or_else(|| "cannot determine default cwd".to_owned())
+    if let Some(dir) = cwd {
+        if !dir.is_dir() {
+            return Err(format!(
+                "working directory does not exist: {}",
+                dir.display()
+            ));
+        }
+        return Ok(dir);
+    }
+    dirs::home_dir().ok_or_else(|| "cannot determine default cwd".to_owned())
 }
 
 fn handle_write(pty: &PtyManager, req: &Request) -> Response {
@@ -338,5 +346,16 @@ mod tests {
             .unwrap();
         let cwd = resolve_spawn_cwd(&store, Some(orch.id), None).unwrap();
         assert_eq!(cwd, PathBuf::from("/tmp/wt-demo"));
+    }
+
+    #[test]
+    fn resolve_spawn_cwd_rejects_nonexistent_directory() {
+        let store = Store::open_in_memory().unwrap();
+        let missing = std::env::temp_dir().join("pandora-nonexistent-cwd-test-xyz");
+        let err = resolve_spawn_cwd(&store, None, Some(missing)).unwrap_err();
+        assert!(
+            err.contains("working directory does not exist:"),
+            "unexpected error: {err}"
+        );
     }
 }

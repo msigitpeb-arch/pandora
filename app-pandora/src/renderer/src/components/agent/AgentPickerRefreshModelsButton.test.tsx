@@ -153,4 +153,37 @@ describe('AgentPickerRefreshModelsButton visibility and Tauri sync', () => {
     })
     expect(retrySpy).not.toHaveBeenCalled()
   })
+
+  it('shows for terminal-only codex in Tauri, hides for gemini, and calls agent.refresh_models with codex', async () => {
+    setTauriRuntime(true)
+    const coreCallSpy = vi.spyOn(coreClient, 'coreCall').mockResolvedValue(null)
+    const reloadSpy = vi.spyOn(agentInstallInfo, 'reloadAgentInstallInfo').mockResolvedValue([])
+    const retrySpy = vi.spyOn(acquisition, 'retryAgentPickerCatalog').mockImplementation(() => {})
+
+    const geminiView = renderRefreshButton(
+      makeEntry('gemini', {
+        rows: [{ kind: 'cli', agent: 'gemini', chat: false }],
+        surfaces: ['terminal'],
+        defaultSurface: 'terminal'
+      })
+    )
+    expect(screen.queryByRole('button', { name: 'Refresh models' })).toBeNull()
+    geminiView.unmount()
+
+    renderRefreshButton(
+      makeEntry('codex', {
+        rows: [{ kind: 'cli', agent: 'codex', chat: false }],
+        surfaces: ['terminal'],
+        defaultSurface: 'terminal'
+      })
+    )
+    const btn = screen.getByRole('button', { name: 'Refresh models' })
+    fireEvent.click(btn)
+
+    await waitFor(() => {
+      expect(coreCallSpy).toHaveBeenCalledWith('agent.refresh_models', { agent_id: 'codex' })
+      expect(retrySpy).toHaveBeenCalledWith('refresh-keys', 'codex', true)
+    })
+    expect(reloadSpy).toHaveBeenCalled()
+  })
 })

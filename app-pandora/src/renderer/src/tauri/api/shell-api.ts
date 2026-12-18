@@ -38,11 +38,8 @@ export function createTauriShellApi(): Partial<ShellApi> {
     }),
     pickAttachments: async (): Promise<string[]> => {
       if (!isTauriRuntime()) return []
-      const res = await invoke<string | string[] | null>('plugin:dialog|open', {
-        options: { multiple: true }
-      })
-      if (Array.isArray(res)) return res
-      return res ? [res] : []
+      const res = await invoke<string[] | null>('pick_attachments')
+      return Array.isArray(res) ? res : []
     },
     pickDirectory: async ({ defaultPath }): Promise<string | null> => {
       if (!isTauriRuntime()) return null

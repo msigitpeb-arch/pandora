@@ -197,4 +197,66 @@ describe('Tauri agent-session roster and capabilities', () => {
       })
     ).toEqual({ supported: true })
   })
+
+  it('gates Codex chat behind chat.ack_required and ack, enabling imagePrompts when opted in', async () => {
+    const codexUnacked = SAMPLE_AGENTS.map((entry) =>
+      entry.id === 'codex'
+        ? {
+            ...entry,
+            chat: {
+              protocol: 'codex_app_server',
+              models: [],
+              effort_values: [],
+              ack_required: true,
+              ack: false
+            }
+          }
+        : entry
+    )
+    const codexAcked = codexUnacked.map((entry) =>
+      entry.id === 'codex' && entry.chat ? { ...entry, chat: { ...entry.chat, ack: true } } : entry
+    )
+    const caps = [
+      STRUCTURED_AGENT_SESSION_RUNTIME_CAPABILITY,
+      STRUCTURED_AGENT_SESSION_REGISTERED_AGENTS_RUNTIME_CAPABILITY
+    ]
+    const runtime = createTauriRuntimeApi()
+
+    mockState.coreCall.mockResolvedValueOnce(codexUnacked)
+    const unackedRes = await runtime.call({ method: 'agentSession.agents', params: {} })
+    const unackedRows = unackedRes.ok
+      ? (unackedRes.result as { agents: Array<{ agent: string }> }).agents
+      : []
+    expect(unackedRows.map((a) => a.agent)).not.toContain('codex')
+    expect(
+      resolveStructuredNativeChatSupport({
+        agent: 'codex',
+        executionHostId: 'local',
+        hostCapabilities: caps,
+        hostStructuredAgents: unackedRows.map((a) => a.agent),
+        requireHostRegistration: true
+      })
+    ).toEqual({ supported: false, blocker: 'agent-without-structured-session' })
+
+    mockState.coreCall.mockResolvedValueOnce(codexAcked)
+    const ackedRes = await runtime.call({ method: 'agentSession.agents', params: {} })
+    const ackedRows = ackedRes.ok
+      ? (
+          ackedRes.result as {
+            agents: Array<{ agent: string; capabilities: { imagePrompts: boolean } }>
+          }
+        ).agents
+      : []
+    expect(ackedRows.map((a) => a.agent)).toEqual(['antigravity', 'opencode', 'codex'])
+    expect(ackedRows.find((a) => a.agent === 'codex')?.capabilities.imagePrompts).toBe(true)
+    expect(
+      resolveStructuredNativeChatSupport({
+        agent: 'codex',
+        executionHostId: 'local',
+        hostCapabilities: caps,
+        hostStructuredAgents: ackedRows.map((a) => a.agent),
+        requireHostRegistration: true
+      })
+    ).toEqual({ supported: true })
+  })
 })

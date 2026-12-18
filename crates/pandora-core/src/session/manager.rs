@@ -9,11 +9,9 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::{broadcast, mpsc, Mutex, Notify};
 use tokio::task::JoinHandle;
 
-use super::acp::AcpAdapter;
-use super::acp_config::apply_saved_acp_options;
 use super::adapter::{AdapterEvent, ModelOption, ProtocolAdapter, SessionCapabilities};
-use super::claude::ClaudeStreamAdapter;
-use super::history::{load_items_from_db, load_session_history, read_setting_str, SessionHistory};
+use super::connect::connect_by_protocol;
+use super::history::{load_items_from_db, load_session_history, SessionHistory};
 use super::item::SessionState;
 use super::lifecycle::stop_session_handles;
 use super::model_note::record_model_change;
@@ -21,7 +19,6 @@ use super::models_cache::read_models_cache;
 use super::orchestrator_brief::{mark_prompt_sent, prepare_prompt};
 use super::stderr::{truncate_chars, StderrBuffer};
 use super::turn::{emit_state, record_user_prompt, TurnBuffer};
-use crate::agents::spec::Protocol;
 use crate::agents::Registry;
 use crate::store::orchestrator::Orchestrator;
 use crate::store::Store;
@@ -115,37 +112,17 @@ impl SessionManager {
             .registry
             .get(&orch.agent)
             .ok_or_else(|| CoreError::Invalid(format!("unknown agent: {}", orch.agent)))?;
-        let protocol = spec.structured.as_ref().map(|s| s.protocol);
-        let (adapter, info, event_rx, model_notice) = match protocol {
-            Some(Protocol::ClaudeStream) => {
-                let model = read_setting_str(&self.store, &format!("orch.{orch_id}.model"));
-                let effort = read_setting_str(&self.store, &format!("orch.{orch_id}.effort"));
-                let (claude, info, rx) = ClaudeStreamAdapter::connect(
-                    reader,
-                    writer,
-                    spec,
-                    orch.agent_session_id.clone(),
-                    model,
-                    effort,
-                );
-                (ProtocolAdapter::ClaudeStream(claude), info, rx, None)
-            }
-            _ => {
-                let cwd = PathBuf::from(orch.worktree_path.as_deref().unwrap_or("."));
-                let (acp, mut info, rx) =
-                    AcpAdapter::connect(reader, writer, &cwd, orch.agent_session_id.as_deref())
-                        .await?;
-                let notice = apply_saved_acp_options(
-                    &self.store,
-                    orch.id,
-                    &spec.name,
-                    &acp,
-                    &mut info.capabilities,
-                )
-                .await?;
-                (ProtocolAdapter::Acp(acp), info, rx, notice)
-            }
-        };
+        let cwd = PathBuf::from(orch.worktree_path.as_deref().unwrap_or("."));
+        let (adapter, info, event_rx, model_notice) = connect_by_protocol(
+            &self.store,
+            &orch,
+            spec,
+            reader,
+            writer,
+            &cwd,
+            orch.agent_session_id.clone(),
+        )
+        .await?;
         self.finish_connect(&session, &orch.agent, adapter, info, event_rx, None)
             .await;
         if let Some(notice) = model_notice {

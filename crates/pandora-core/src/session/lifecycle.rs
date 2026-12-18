@@ -6,10 +6,8 @@ use pandora_proto::Event;
 use tokio::sync::{broadcast, mpsc};
 use tokio::task::JoinHandle;
 
-use super::acp::AcpAdapter;
-use super::acp_config::apply_saved_acp_options;
 use super::adapter::{AdapterEvent, ProtocolAdapter, StartInfo};
-use super::claude::ClaudeStreamAdapter;
+use super::connect::connect_by_protocol;
 use super::history::read_setting_str;
 use super::item::SessionState;
 use super::manager::{OrchestratorSession, SessionManager};
@@ -17,7 +15,6 @@ use super::models_cache::{apply_probed_models, read_update_hint};
 use super::process::spawn_structured_process;
 use super::stderr::{truncate_chars, StderrBuffer};
 use super::turn::emit_state;
-use crate::agents::spec::Protocol;
 use crate::store::orchestrator::Orchestrator;
 use crate::store::Store;
 use crate::CoreError;
@@ -76,37 +73,21 @@ impl SessionManager {
         )
         .await?;
         *session.stderr.lock().await = Some(proc.stderr.clone());
-        let protocol = spec.structured.as_ref().map(|s| s.protocol);
-        let (adapter, info, event_rx, model_notice) = match protocol {
-            Some(Protocol::ClaudeStream) => {
-                let (claude, info, rx) = ClaudeStreamAdapter::connect(
-                    proc.stdout,
-                    proc.stdin,
-                    spec,
-                    proc.session_id,
-                    model,
-                    effort,
-                );
-                (ProtocolAdapter::ClaudeStream(claude), info, rx, None)
-            }
-            _ => {
-                let res = connect_acp_with_config(
-                    &self.store,
-                    orch.id,
-                    &spec.name,
-                    proc.stdout,
-                    proc.stdin,
-                    &cwd,
-                    orch.agent_session_id.as_deref(),
-                )
-                .await;
-                match res {
-                    Ok((acp, info, rx, notice)) => (ProtocolAdapter::Acp(acp), info, rx, notice),
-                    Err(err) => {
-                        log_connect_failure(&mut proc.child, &proc.stderr, orch.id, &err).await;
-                        return Err(err);
-                    }
-                }
+        let (adapter, info, event_rx, model_notice) = match connect_by_protocol(
+            &self.store,
+            orch,
+            spec,
+            proc.stdout,
+            proc.stdin,
+            &cwd,
+            proc.session_id,
+        )
+        .await
+        {
+            Ok(res) => res,
+            Err(err) => {
+                log_connect_failure(&mut proc.child, &proc.stderr, orch.id, &err).await;
+                return Err(err);
             }
         };
         let (merged_rx, child_handle) =
@@ -326,29 +307,6 @@ fn format_with_stderr(stderr: Option<&StderrBuffer>, summary: &str) -> String {
         Some(buf) => buf.format_error(summary),
         None => truncate_chars(summary, 500),
     }
-}
-
-async fn connect_acp_with_config(
-    store: &Store,
-    orch_id: i64,
-    agent_name: &str,
-    stdout: tokio::process::ChildStdout,
-    stdin: tokio::process::ChildStdin,
-    cwd: &std::path::Path,
-    saved_session_id: Option<&str>,
-) -> Result<
-    (
-        AcpAdapter,
-        StartInfo,
-        mpsc::Receiver<AdapterEvent>,
-        Option<String>,
-    ),
-    CoreError,
-> {
-    let (acp, mut info, rx) = AcpAdapter::connect(stdout, stdin, cwd, saved_session_id).await?;
-    let notice =
-        apply_saved_acp_options(store, orch_id, agent_name, &acp, &mut info.capabilities).await?;
-    Ok((acp, info, rx, notice))
 }
 
 async fn log_connect_failure(

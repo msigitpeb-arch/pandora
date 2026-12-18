@@ -168,47 +168,39 @@ mod tests {
     #[test]
     fn gemini_and_codex_documented_rules() {
         let reg = crate::agents::Registry::builtin().unwrap();
-
-        let gemini = reg.status_rules("gemini").unwrap();
-        assert_eq!(
-            classify(gemini, &["I need to ask permission first.".to_owned()]),
-            None
-        );
-        assert_eq!(
-            classify(gemini, &["⠋ Thinking... (esc to cancel, 4s)".to_owned()]),
-            Some(AgentState::Working)
-        );
-        assert_eq!(
-            classify(gemini, &["? Allow execution of: 'ls'?".to_owned()]),
-            Some(AgentState::Blocked)
-        );
-        assert_eq!(
-            classify(
-                gemini,
-                &["│ >   Type your message or @path/to/file".to_owned()]
+        let cases: &[(&str, &[&str], Option<AgentState>)] = &[
+            ("gemini", &["I need to ask permission first."], None),
+            ("gemini", &["⠋ Thinking... (esc to cancel, 4s)"], Some(AgentState::Working)),
+            ("gemini", &["? Allow execution of: 'ls'?"], Some(AgentState::Blocked)),
+            ("gemini", &["│ >   Type your message or @path/to/file"], Some(AgentState::Idle)),
+            ("codex", &["Would you like to proceed later?"], None),
+            ("codex", &["• Working (3s • esc to interrupt)"], Some(AgentState::Working)),
+            (
+                "codex",
+                &[
+                    "• Working (3s • esc to interrupt)",
+                    "› Ask Codex to do anything",
+                    "  ← for agents · ? for shortcuts                       ⚠ 1 warning · f2 to view",
+                ],
+                Some(AgentState::Working),
             ),
-            Some(AgentState::Idle)
-        );
-
-        let codex = reg.status_rules("codex").unwrap();
-        assert_eq!(
-            classify(codex, &["Would you like to proceed later?".to_owned()]),
-            None
-        );
-        assert_eq!(
-            classify(codex, &["• Working (3s • esc to interrupt)".to_owned()]),
-            Some(AgentState::Working)
-        );
-        assert_eq!(
-            classify(
-                codex,
-                &["Would you like to run the following command?".to_owned()]
+            ("codex", &["Would you like to run the following command?"], Some(AgentState::Blocked)),
+            ("codex", &["›", "? for shortcuts"], Some(AgentState::Idle)),
+            (
+                "codex",
+                &[
+                    "  Worked for 4s • 11:48 AM",
+                    "› Ask Codex to do anything",
+                    "  ← for agents · ? for shortcuts                       ⚠ 1 warning · f2 to view",
+                ],
+                Some(AgentState::Idle),
             ),
-            Some(AgentState::Blocked)
-        );
-        assert_eq!(
-            classify(codex, &["›".to_owned(), "? for shortcuts".to_owned()]),
-            Some(AgentState::Idle)
-        );
+            ("codex", &["› Ask Codex to do anything"], Some(AgentState::Idle)),
+        ];
+        for (agent, lines, expected) in cases {
+            let rules = reg.status_rules(agent).unwrap();
+            let owned: Vec<String> = lines.iter().map(|s| (*s).to_owned()).collect();
+            assert_eq!(classify(rules, &owned), *expected, "agent={agent}");
+        }
     }
 }

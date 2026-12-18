@@ -1,6 +1,7 @@
 import type { PaneAttachReply, PaneAttachRequest } from '../../../../shared/terminal/pty/lifecycle/pane-attach-reply'
 import type { PtySpawnOptions, PtySpawnResult } from './pty-agent-launch'
 import { buildRestartAgentLaunch, type TrackedPaneLaunch } from './pty-recovery'
+import { parseWorktreeId } from './worktree-orch-id'
 import {
   bindPanePtyId,
   clearPaneWindowTabState,
@@ -15,9 +16,8 @@ export interface PaneAttacherDeps {
 }
 
 function extractWorktreePath(worktreeId: string): string | undefined {
-  const sep = worktreeId.indexOf('::')
-  if (sep < 0) return undefined
-  const path = worktreeId.slice(sep + 2)
+  if (!worktreeId.includes('::')) return undefined
+  const { path } = parseWorktreeId(worktreeId)
   return path.length > 0 ? path : undefined
 }
 

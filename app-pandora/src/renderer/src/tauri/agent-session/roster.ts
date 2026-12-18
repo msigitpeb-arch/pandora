@@ -7,7 +7,12 @@ import type { StructuredAgentCreateSupportReply } from '../../../../shared/agent
 import type { RuntimeRpcResponse } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { coreCall, isTauriRuntime } from '../core/core-client'
 import { toCoreAgentId, toOrcaAgentId } from '../api/tauri-agent-catalog'
-import { isRecord, okAgentSessionRpc, readNonEmptyString } from './capabilities'
+import {
+  isRecord,
+  okAgentSessionRpc,
+  readNonEmptyString,
+  supportsImagePrompts
+} from './capabilities'
 import type { CoreAgentListEntry } from './core-types'
 import { resolveOrchByWorktree } from './session-registry'
 
@@ -53,8 +58,13 @@ export async function handleAgentSessionAgents(): Promise<
     for (const entry of entries) {
       if (!isCoreAgentChatEligible(entry)) continue
       const orcaId = toOrcaAgentId(entry.id)
-      if (!orcaId || orcaId === 'codex') continue
-      agents.push({ agent: orcaId, capabilities: MINIMAL_AGENT_CAPABILITIES })
+      if (!orcaId) continue
+      agents.push({
+        agent: orcaId,
+        capabilities: supportsImagePrompts(orcaId)
+          ? { ...MINIMAL_AGENT_CAPABILITIES, imagePrompts: true }
+          : MINIMAL_AGENT_CAPABILITIES
+      })
     }
     return okAgentSessionRpc('tauri-agent-session-agents', { agents })
   } catch {

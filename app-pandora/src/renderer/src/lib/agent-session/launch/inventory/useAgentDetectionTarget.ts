@@ -11,6 +11,7 @@ import type { AgentDetectionTarget } from './useDetectedAgents'
 import type { AppState } from '@/store/types'
 import { getLocalDetectionContextKey } from './local-detection-context-key'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../../shared/workspace/identity/floating-workspace-id'
+import { isTauriRuntime } from '@/tauri/core/core-client'
 
 export const AGENT_DETECTION_LOCAL_TARGET_KEY = 'local'
 
@@ -33,6 +34,9 @@ export function getAgentDetectionTargetKeyForWorktree(
   state: AgentDetectionOwnerState,
   worktreeId: string | null
 ): string | undefined {
+  if (isTauriRuntime()) {
+    return AGENT_DETECTION_LOCAL_TARGET_KEY
+  }
   if (worktreeId === null) {
     return AGENT_DETECTION_LOCAL_TARGET_KEY
   }
@@ -114,6 +118,9 @@ export function getContextualAgentDetectionTargetKeyForWorktree(
   state: AppState,
   worktreeId: string | null
 ): string | undefined {
+  if (isTauriRuntime()) {
+    return AGENT_DETECTION_LOCAL_TARGET_KEY
+  }
   return withLocalDetectionContext(
     getAgentDetectionTargetKeyForWorktree(state, worktreeId),
     state,

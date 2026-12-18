@@ -17,10 +17,12 @@ const PASTED_IMAGE_NAME = new RegExp(
   `^orca-paste-(?:\\d+-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}${AGENT_SESSION_PASTED_IMAGE_SUFFIX_SOURCE}|\\d{13}\\.png)$`,
   'i'
 )
+const TAURI_PASTED_IMAGE_NAME = /^paste-\d+-\d+\.(?:png|jpe?g|gif|webp)$/i
 
 /** Use friendly UI labels for Orca clipboard-image temp filenames. */
 export function isNativeChatPastedImagePath(path: string): boolean {
-  return PASTED_IMAGE_NAME.test(getRuntimePathBasename(path))
+  const base = getRuntimePathBasename(path)
+  return PASTED_IMAGE_NAME.test(base) || TAURI_PASTED_IMAGE_NAME.test(base)
 }
 
 /** True for a long text paste Orca saved as a file (`orca-paste-<ts>-<uuid>.txt`). */

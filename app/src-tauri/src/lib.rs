@@ -11,18 +11,21 @@ mod ipc;
 mod recovery;
 
 use ipc::CoreBridge;
-use tauri::{Manager, RunEvent, WindowEvent};
+use tauri::{DragDropEvent, Manager, RunEvent, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let built = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(CoreBridge::default())
+        .manage(attachments::AllowedImagePaths::default())
         .on_window_event(|window, event| {
             if matches!(event, WindowEvent::Destroyed) && window.label() == "main" {
                 tauri::async_runtime::block_on(
                     window.app_handle().state::<CoreBridge>().shutdown_core(),
                 );
+            } else if let WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {
+                attachments::allow_paths(&window.state::<attachments::AllowedImagePaths>(), paths);
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -33,7 +36,9 @@ pub fn run() {
             commands::open_path,
             attachments::save_pasted_image,
             attachments::stat_local_file,
-            attachments::read_image_preview
+            attachments::read_image_preview,
+            attachments::read_attachment_image,
+            attachments::pick_attachments
         ])
         .build(tauri::generate_context!());
     let app = match built {

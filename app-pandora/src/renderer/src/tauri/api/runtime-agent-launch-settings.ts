@@ -17,15 +17,29 @@ export interface AgentSessionOptionChoice {
   label: string
 }
 
+export interface CoreAgentModelEntry {
+  id: string
+  name: string
+  unavailable?: string
+}
+
+export interface CoreAgentEffortEntry {
+  id: string
+  name: string
+}
+
 export interface CoreAgentListItem {
   id: string
   name: string
   effort_values?: string[]
+  models?: CoreAgentModelEntry[]
+  model_efforts?: Record<string, CoreAgentEffortEntry[]>
+  cached_effort_values?: CoreAgentEffortEntry[]
   chat?: {
     protocol: string
-    models?: Array<{ id: string; name: string; unavailable?: string }>
-    effort_values?: Array<{ id: string; name: string }>
-    model_efforts?: Record<string, Array<{ id: string; name: string }>>
+    models?: CoreAgentModelEntry[]
+    effort_values?: CoreAgentEffortEntry[]
+    model_efforts?: Record<string, CoreAgentEffortEntry[]>
   } | null
 }
 
@@ -99,8 +113,12 @@ export async function handleMutateAgentLaunch(params: unknown, deps: RuntimeAgen
 }
 
 export function mapCoreAgentEfforts(item: CoreAgentListItem): AgentSessionOptionChoice[] {
-  if (item.chat?.effort_values && item.chat.effort_values.length > 0) {
-    return item.chat.effort_values.map((effort) => ({
+  const effortValues =
+    item.chat?.effort_values && item.chat.effort_values.length > 0
+      ? item.chat.effort_values
+      : item.cached_effort_values
+  if (effortValues && effortValues.length > 0) {
+    return effortValues.map((effort) => ({
       value: effort.id,
       label: effort.name || effort.id
     }))
@@ -109,10 +127,11 @@ export function mapCoreAgentEfforts(item: CoreAgentListItem): AgentSessionOption
 }
 
 export function mapCoreAgentModels(item: CoreAgentListItem): AgentSessionModelOption[] {
-  const models = item.chat?.models ?? []
+  const chatModels = item.chat?.models
+  const models = chatModels && chatModels.length > 0 ? chatModels : (item.models ?? [])
   if (models.length === 0) return []
   const globalEfforts = mapCoreAgentEfforts(item)
-  const modelEffortsMap = item.chat?.model_efforts
+  const modelEffortsMap = item.chat?.model_efforts ?? item.model_efforts
   const defaultIndex = models.findIndex((model) => !model.unavailable)
   return models.map((model, index) => {
     const perModel = modelEffortsMap?.[model.id]

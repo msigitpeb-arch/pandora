@@ -50,7 +50,7 @@ describe('tauri attachments (+ button and image paste)', () => {
 
   it('plus button calls Tauri dialog and adds image attachment chip', async () => {
     invokeMock.mockImplementation(async (cmd: string) => {
-      if (cmd === 'plugin:dialog|open') return ['/tmp/photo.png']
+      if (cmd === 'pick_attachments') return ['/tmp/photo.png']
       if (cmd === 'stat_local_file') {
         return { size: 123, isDirectory: false, isFile: true, isSymlink: false, mtimeMs: 1 }
       }
@@ -98,9 +98,12 @@ describe('tauri attachments (+ button and image paste)', () => {
       await new Promise((r) => setTimeout(r, 20))
     })
 
-    expect(invokeMock).toHaveBeenCalledWith('plugin:dialog|open', {
-      options: { multiple: true }
-    })
+    expect(invokeMock).toHaveBeenCalledWith('pick_attachments')
+    expect(invokeMock).not.toHaveBeenCalledWith(
+      'register_picked_attachments',
+      expect.anything()
+    )
+    expect(invokeMock).not.toHaveBeenCalledWith('plugin:dialog|open', expect.anything())
     expect(result.current.attachments.imageAttachments.map((a) => a.path)).toEqual([
       '/tmp/photo.png'
     ])
@@ -213,5 +216,47 @@ describe('tauri attachments (+ button and image paste)', () => {
 
     expect(result.current.attachments.imageAttachments).toEqual([])
     expect(setNotice).toHaveBeenCalled()
+  })
+
+  it('readFile routes user-file attachment images to read_attachment_image and others to core', async () => {
+    const fs = createTauriFsApi()
+    invokeMock.mockResolvedValue({
+      content: 'AQID',
+      isBinary: true,
+      size: 3,
+      mimeType: 'image/png'
+    })
+    coreCallMock.mockResolvedValue({
+      content: 'hello',
+      isBinary: false,
+      size: 5,
+      mtimeMs: 1
+    })
+
+    const imgRes = await fs.readFile({
+      filePath: 'C:\\x\\attachments\\shared\\paste-1-1.png',
+      access: { kind: 'user-file' }
+    })
+    expect(invokeMock).toHaveBeenCalledWith('read_attachment_image', {
+      path: 'C:\\x\\attachments\\shared\\paste-1-1.png'
+    })
+    expect(coreCallMock).not.toHaveBeenCalled()
+    expect(imgRes).toEqual({
+      content: 'AQID',
+      isBinary: true,
+      size: 3,
+      mimeType: 'image/png'
+    })
+
+    await fs.readFile({
+      filePath: 'C:\\x\\other\\paste-1-1.png',
+      access: { kind: 'user-file' }
+    })
+    await fs.readFile({
+      filePath: 'C:\\x\\attachments\\shared\\notes.txt',
+      access: { kind: 'user-file' }
+    })
+    expect(coreCallMock).toHaveBeenCalledTimes(2)
+    expect(invokeMock).toHaveBeenCalledTimes(1)
   })
 })

@@ -1,14 +1,11 @@
 use serde_json::{json, Value};
 
 use super::adapter::AdapterEvent;
+use super::claude_stream_map::parse_stream_event;
+pub(super) use super::claude_stream_map::StreamParseState;
 use super::item::{truncate_detail, PermissionOption, ToolStatus};
 
 const MAX_TITLE_CHARS: usize = 120;
-
-#[derive(Default)]
-pub(super) struct StreamParseState {
-    pub current_msg_id: Option<String>,
-}
 
 pub(super) enum ClaudeAction {
     Ignore,
@@ -48,7 +45,7 @@ pub(super) fn parse_stdout_line(state: &mut StreamParseState, line: &str) -> Cla
     match kind {
         "system" => parse_system(&val),
         "stream_event" => parse_stream_event(state, &val),
-        "assistant" => parse_assistant(&val),
+        "assistant" => parse_assistant(state, &val),
         "user" => parse_user(&val),
         "control_request" => parse_control_request(&val),
         "control_response" => parse_control_response(&val),
@@ -85,65 +82,7 @@ fn parse_system(val: &Value) -> ClaudeAction {
     }
 }
 
-fn parse_stream_event(state: &mut StreamParseState, val: &Value) -> ClaudeAction {
-    let Some(event) = val.get("event") else {
-        return ClaudeAction::Ignore;
-    };
-    let ev_type = event.get("type").and_then(Value::as_str).unwrap_or("");
-    match ev_type {
-        "message_start" => {
-            state.current_msg_id = event
-                .pointer("/message/id")
-                .and_then(Value::as_str)
-                .map(str::to_owned);
-            ClaudeAction::Ignore
-        }
-        "message_stop" => {
-            state.current_msg_id = None;
-            ClaudeAction::Ignore
-        }
-        "content_block_delta" => parse_block_delta(state, event),
-        _ => ClaudeAction::Ignore,
-    }
-}
-
-fn parse_block_delta(state: &StreamParseState, event: &Value) -> ClaudeAction {
-    let Some(delta) = event.get("delta") else {
-        return ClaudeAction::Ignore;
-    };
-    let delta_type = delta.get("type").and_then(Value::as_str).unwrap_or("");
-    let index = event.get("index").and_then(Value::as_u64).unwrap_or(0);
-    match delta_type {
-        "text_delta" => {
-            let text = delta.get("text").and_then(Value::as_str).unwrap_or("");
-            if text.is_empty() {
-                return ClaudeAction::Ignore;
-            }
-            let ev = match &state.current_msg_id {
-                Some(msg_id) => AdapterEvent::KeyedAgentChunk {
-                    key: format!("{msg_id}:{index}"),
-                    text: text.to_owned(),
-                },
-                None => AdapterEvent::AgentChunk {
-                    text: text.to_owned(),
-                },
-            };
-            ClaudeAction::Events(vec![ev])
-        }
-        "thinking_delta" => {
-            let text = delta.get("thinking").and_then(Value::as_str).unwrap_or("");
-            if text.is_empty() {
-                return ClaudeAction::Ignore;
-            }
-            ClaudeAction::Events(vec![AdapterEvent::ThoughtChunk {
-                text: text.to_owned(),
-            }])
-        }
-        _ => ClaudeAction::Ignore,
-    }
-}
-
-fn parse_assistant(val: &Value) -> ClaudeAction {
+fn parse_assistant(state: &mut StreamParseState, val: &Value) -> ClaudeAction {
     // The turn's error result reports it once, as a sign-in note instead of a chat reply.
     if super::claude_auth::assistant_auth_failure(val) {
         return ClaudeAction::Ignore;
@@ -155,40 +94,49 @@ fn parse_assistant(val: &Value) -> ClaudeAction {
     let Some(content) = msg.get("content").and_then(Value::as_array) else {
         return ClaudeAction::Ignore;
     };
-    let mut events = Vec::new();
-    for (idx, block) in content.iter().enumerate() {
-        let btype = block.get("type").and_then(Value::as_str).unwrap_or("");
-        match btype {
-            "text" => {
-                let text = block.get("text").and_then(Value::as_str).unwrap_or("");
-                events.push(AdapterEvent::KeyedAgentFinal {
-                    key: format!("{msg_id}:{idx}"),
-                    text: text.to_owned(),
-                });
-            }
-            "tool_use" => {
-                let tool_id = block
-                    .get("id")
-                    .and_then(Value::as_str)
-                    .unwrap_or("")
-                    .to_owned();
-                let name = block.get("name").and_then(Value::as_str).unwrap_or("tool");
-                let title = summarize_tool_title(name, block.get("input"));
-                events.push(AdapterEvent::ToolCall {
-                    tool_id,
-                    title,
-                    tool_kind: name.to_owned(),
-                    status: ToolStatus::InProgress,
-                    detail: None,
-                });
-            }
-            _ => {}
-        }
-    }
+    let events: Vec<_> = content
+        .iter()
+        .filter_map(|block| parse_assistant_block(state, msg_id, block))
+        .collect();
     if events.is_empty() {
         ClaudeAction::Ignore
     } else {
         ClaudeAction::Events(events)
+    }
+}
+
+fn parse_assistant_block(
+    state: &mut StreamParseState,
+    msg_id: &str,
+    block: &Value,
+) -> Option<AdapterEvent> {
+    let btype = block.get("type").and_then(Value::as_str).unwrap_or("");
+    match btype {
+        "text" => {
+            let key = state.next_assistant_text_key(msg_id);
+            let text = block.get("text").and_then(Value::as_str).unwrap_or("");
+            Some(AdapterEvent::KeyedAgentFinal {
+                key,
+                text: text.to_owned(),
+            })
+        }
+        "tool_use" => {
+            let tool_id = block
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_owned();
+            let name = block.get("name").and_then(Value::as_str).unwrap_or("tool");
+            let title = summarize_tool_title(name, block.get("input"));
+            Some(AdapterEvent::ToolCall {
+                tool_id,
+                title,
+                tool_kind: name.to_owned(),
+                status: ToolStatus::InProgress,
+                detail: None,
+            })
+        }
+        _ => None,
     }
 }
 

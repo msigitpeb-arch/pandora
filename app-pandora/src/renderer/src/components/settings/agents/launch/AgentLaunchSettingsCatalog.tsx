@@ -75,7 +75,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { chatProgramInstalled } from '../../../../../../shared/agent-launch/picker/agent-launch-picker-rows'
 import { isTauriRuntime } from '@/tauri/core/core-client'
 import { AgentInstallInfoControl } from '@/tauri/agent-session/AgentInstallInfoControl'
-import { ClaudeChatModeControl } from '@/tauri/agent-session/ClaudeChatModeControl'
+import { ClaudeChatModeControl, hasStructuredChatToggle } from '@/tauri/agent-session/ClaudeChatModeControl'
 
 export type AgentPermissionsRenderer = (props: AgentPermissionsSettingProps) => React.ReactNode
 
@@ -326,7 +326,7 @@ export function AgentLaunchSettingsCatalog({
         : undefined,
       reserveOpensAsSlot: Boolean(local),
       chatModeControl:
-        local && agent.id === 'claude' && isTauriRuntime() ? <ClaudeChatModeControl /> : undefined,
+        local && hasStructuredChatToggle(agent.id) && isTauriRuntime() ? <ClaudeChatModeControl agentId={agent.id} /> : undefined,
       installInfoControl:
         local && isTauriRuntime() ? <AgentInstallInfoControl agentId={agent.id} /> : undefined,
       chatRuntime:

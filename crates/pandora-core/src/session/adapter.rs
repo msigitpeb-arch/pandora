@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::acp::AcpAdapter;
 use super::attachments::SendAttachment;
 use super::claude::ClaudeStreamAdapter;
+use super::codex::CodexAdapter;
 use super::item::{PermissionOption, PlanEntry, ToolStatus};
 use crate::CoreError;
 
@@ -99,6 +100,7 @@ pub enum AdapterEvent {
 pub enum ProtocolAdapter {
     Acp(AcpAdapter),
     ClaudeStream(ClaudeStreamAdapter),
+    CodexAppServer(CodexAdapter),
 }
 
 impl ProtocolAdapter {
@@ -114,6 +116,7 @@ impl ProtocolAdapter {
         match self {
             Self::Acp(acp) => acp.prompt_with_attachments(text, attachments).await,
             Self::ClaudeStream(claude) => claude.prompt_with_attachments(text, attachments).await,
+            Self::CodexAppServer(codex) => codex.prompt_with_attachments(text, attachments).await,
         }
     }
 
@@ -121,6 +124,7 @@ impl ProtocolAdapter {
         match self {
             Self::Acp(acp) => acp.cancel().await,
             Self::ClaudeStream(claude) => claude.cancel().await,
+            Self::CodexAppServer(codex) => codex.cancel().await,
         }
     }
 
@@ -132,6 +136,7 @@ impl ProtocolAdapter {
         match self {
             Self::Acp(acp) => acp.reply_permission(request_id, option_id).await,
             Self::ClaudeStream(claude) => claude.reply_permission(request_id, option_id).await,
+            Self::CodexAppServer(codex) => codex.reply_permission(request_id, option_id).await,
         }
     }
 
@@ -143,6 +148,7 @@ impl ProtocolAdapter {
         match self {
             Self::Acp(acp) => acp.set_model(model, effort).await,
             Self::ClaudeStream(claude) => claude.set_model(model, effort).await,
+            Self::CodexAppServer(codex) => codex.set_model(model, effort).await,
         }
     }
 }

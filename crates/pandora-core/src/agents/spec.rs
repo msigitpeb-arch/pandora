@@ -16,6 +16,13 @@ pub enum ChatMode {
 pub enum Protocol {
     Acp,
     ClaudeStream,
+    CodexAppServer,
+}
+
+impl Protocol {
+    pub fn requires_ack(self) -> bool {
+        matches!(self, Self::ClaudeStream | Self::CodexAppServer)
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]

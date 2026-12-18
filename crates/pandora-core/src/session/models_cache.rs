@@ -48,7 +48,7 @@ pub(crate) fn apply_probed_models(
     protocol: Option<Protocol>,
     caps: &mut SessionCapabilities,
 ) {
-    let skip_overwrite = protocol != Some(Protocol::ClaudeStream) && !caps.models.is_empty();
+    let skip_overwrite = protocol == Some(Protocol::Acp) && !caps.models.is_empty();
     let probed = store
         .get_setting(&format!("agent.{agent_id}.models_meta"))
         .ok()
@@ -101,7 +101,7 @@ pub(crate) fn build_agent_chat_info(
         models,
         effort_values,
         model_efforts,
-        ack_required: s.protocol == Protocol::ClaudeStream,
+        ack_required: s.protocol.requires_ack(),
         ack,
     })
 }

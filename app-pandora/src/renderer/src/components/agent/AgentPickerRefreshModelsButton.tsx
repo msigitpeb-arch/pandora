@@ -10,7 +10,7 @@ import {
   refreshAgentModels,
   reloadAgentInstallInfo
 } from '@/tauri/api/agent-install-info'
-import { toCoreAgentId } from '@/tauri/api/tauri-agent-catalog'
+import { toCoreAgentId, type CoreAgentId } from '@/tauri/api/tauri-agent-catalog'
 import { isTauriRuntime } from '@/tauri/core/core-client'
 import { retryAgentPickerCatalog } from './agent-launch-picker-acquisition'
 import { keepsRicherAgentModelListing } from '../../../../shared/agent-session/options/model-catalog/agent-model-catalog-ownership'
@@ -19,12 +19,15 @@ import type { AgentPickerEntry } from '../../../../shared/agent-launch/picker/ag
 // A fast answer still spins long enough to read as a refresh.
 const MIN_SPIN_MS = 400
 
+const CORE_MODEL_SYNC_AGENTS = new Set<CoreAgentId>(['agy', 'opencode', 'codex', 'claude'])
+
 function canRefreshAgentPickerModels(entry: AgentPickerEntry): boolean {
   if (!entry.ownerKey || !entry.surfaces.length || entry.catalogRead === 'unsupported') {
     return false
   }
   if (isTauriRuntime()) {
-    return entry.surfaces.includes('chat') && toCoreAgentId(entry.agent) !== null
+    const coreId = toCoreAgentId(entry.agent)
+    return coreId !== null && CORE_MODEL_SYNC_AGENTS.has(coreId)
   }
   return keepsRicherAgentModelListing(entry.agent)
 }
