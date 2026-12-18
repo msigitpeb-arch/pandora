@@ -17,6 +17,12 @@ export const TAURI_AGENT_SESSION_CAPABILITIES = [
 
 export const TAURI_RUNTIME_META = { runtimeId: 'tauri-local' } as const
 
+const IMAGE_PROMPT_AGENTS = new Set(['claude', 'codex'])
+
+export function supportsImagePrompts(agentId?: string): boolean {
+  return agentId !== undefined && IMAGE_PROMPT_AGENTS.has(agentId)
+}
+
 export function okAgentSessionRpc<T>(id: string, result: T): RuntimeRpcResponse<T> {
   return { id, ok: true, result, _meta: TAURI_RUNTIME_META }
 }

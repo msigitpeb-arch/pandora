@@ -104,19 +104,48 @@ function ChatModeRiskAck({
   )
 }
 
+function ChatModeDialogFooter({
+  understood,
+  saving,
+  onClose,
+  onConfirm
+}: {
+  understood: boolean
+  saving: boolean
+  onClose: () => void
+  onConfirm: () => Promise<void>
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <DialogFooter>
+      <DialogCancel onClick={onClose} />
+      <Button
+        type="button"
+        size="sm"
+        disabled={!understood || saving}
+        onClick={() => void onConfirm()}
+      >
+        {t('settings.agents.claudeChatDialog.enable', 'Enable chat mode')}
+      </Button>
+    </DialogFooter>
+  )
+}
+
+type ClaudeChatModeDialogProps = {
+  agentId?: StructuredChatAgentId
+  open: boolean
+  saving?: boolean
+  onConfirm: () => void | Promise<void>
+  onCancel: () => void
+}
+
 export function ClaudeChatModeDialog({
   agentId = 'claude',
   open,
   saving = false,
   onConfirm,
   onCancel
-}: {
-  agentId?: StructuredChatAgentId
-  open: boolean
-  saving?: boolean
-  onConfirm: () => void | Promise<void>
-  onCancel: () => void
-}): React.JSX.Element {
+}: ClaudeChatModeDialogProps): React.JSX.Element {
   const t = useTranslate()
   const [understood, setUnderstood] = useState(false)
 
@@ -145,17 +174,12 @@ export function ClaudeChatModeDialog({
           saving={saving}
           onUnderstoodChange={setUnderstood}
         />
-        <DialogFooter>
-          <DialogCancel onClick={handleClose} />
-          <Button
-            type="button"
-            size="sm"
-            disabled={!understood || saving}
-            onClick={() => void handleConfirm()}
-          >
-            {t('settings.agents.claudeChatDialog.enable', 'Enable chat mode')}
-          </Button>
-        </DialogFooter>
+        <ChatModeDialogFooter
+          understood={understood}
+          saving={saving}
+          onClose={handleClose}
+          onConfirm={handleConfirm}
+        />
       </DialogContent>
     </Dialog>
   )

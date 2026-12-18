@@ -286,4 +286,63 @@ describe('agent-session item-mapping', () => {
     expect(messages).toHaveLength(1)
     expect(messages[0]?.id).toBe('orca:op-123')
   })
+
+  it('maps codex tool kinds and Allow for session (allow_always) permission option', () => {
+    for (const toolKind of ['execute', 'edit', 'mcp', 'search'] as const) {
+      const tool = mapSessionItem(
+        {
+          item_id: `tool-${toolKind}`,
+          seq: 1,
+          kind: 'tool',
+          tool_id: `call-${toolKind}`,
+          title: `Tool ${toolKind}`,
+          tool_kind: toolKind,
+          status: 'completed'
+        },
+        1,
+        100
+      )
+      expect(tool.body).toMatchObject({
+        kind: 'tool-call',
+        name: `Tool ${toolKind}`,
+        input: { kind: toolKind },
+        state: 'completed'
+      })
+    }
+
+    const sessionAllow = mapSessionItem(
+      {
+        item_id: 'item-perm-session',
+        seq: 2,
+        kind: 'permission',
+        request_id: 'req-session',
+        title: 'Run command?',
+        options: [
+          { id: 'allow-once', name: 'Allow once', kind: 'allow_once' },
+          { id: 'allow-session', name: 'Allow for session', kind: 'allow_always' },
+          { id: 'reject-once', name: 'Decline', kind: 'reject_once' }
+        ],
+        status: 'allowed',
+        chosen: 'allow-session'
+      },
+      1,
+      200
+    )
+    expect(sessionAllow.body).toEqual({
+      kind: 'approval',
+      title: 'Run command?',
+      detail: null,
+      options: [
+        { id: 'allow-once', label: 'Allow once', intent: 'allow_once' },
+        { id: 'allow-session', label: 'Allow for session', intent: 'allow_always' },
+        { id: 'reject-once', label: 'Decline', intent: 'reject_once' }
+      ],
+      resolution: {
+        state: 'resolved',
+        selectedOptionId: 'allow-session',
+        resolvedBy: 'local',
+        resolvedAt: 200
+      }
+    })
+  })
 })

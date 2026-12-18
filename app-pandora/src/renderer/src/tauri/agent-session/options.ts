@@ -14,10 +14,11 @@ import {
   errorMessage,
   isRecord,
   okAgentSessionRpc,
-  readNonEmptyString
+  readNonEmptyString,
+  supportsImagePrompts
 } from './capabilities'
 import { epochForOrch, type CoreSessionHistory } from './core-types'
-import { getOrchSequence, resolveOrchId } from './session-registry'
+import { getOrchSequence, getSessionMeta, resolveOrchId } from './session-registry'
 
 // The CLI reports the resolved id (claude-opus-5) while its list names the alias "Opus 5".
 function resolveListedModelId(hist: CoreSessionHistory): string | undefined {
@@ -27,7 +28,10 @@ function resolveListedModelId(hist: CoreSessionHistory): string | undefined {
   return (hist.models ?? []).find((model) => model.name === label)?.id ?? current
 }
 
-export function buildOptionsResult(hist: CoreSessionHistory): AgentSessionOptionsResult {
+export function buildOptionsResult(
+  hist: CoreSessionHistory,
+  agent?: string
+): AgentSessionOptionsResult {
   const efforts: AgentSessionOptionChoice[] = (hist.effort_values ?? []).map((effort) => ({
     value: effort.id,
     label: effort.name || effort.id
@@ -64,7 +68,7 @@ export function buildOptionsResult(hist: CoreSessionHistory): AgentSessionOption
     steering: 'queue',
     forkSupport: 'unsupported',
     rewind: { supported: false, reason: 'unsupported' },
-    acceptsImages: false
+    acceptsImages: supportsImagePrompts(agent)
   }
 }
 
@@ -83,7 +87,10 @@ export async function handleAgentSessionOptions(
   }
   try {
     const hist = await coreCall<CoreSessionHistory>('session.history', { orchestrator_id: orchId })
-    return okAgentSessionRpc('tauri-agent-session-options', buildOptionsResult(hist))
+    return okAgentSessionRpc(
+      'tauri-agent-session-options',
+      buildOptionsResult(hist, getSessionMeta(orchId)?.agent)
+    )
   } catch (error) {
     return errAgentSessionRpc('tauri-agent-session-options', 'unavailable', errorMessage(error))
   }

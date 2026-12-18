@@ -53,4 +53,52 @@ describe('buildOptionsResult', () => {
     })
     expect(result.current.model).toBeUndefined()
   })
+
+  it('maps Codex models, effort_values, and acceptsImages per agent', () => {
+    const codexHist: CoreSessionHistory = {
+      items: [],
+      state: 'idle',
+      models: [
+        { id: 'gpt-5.3-codex', name: 'GPT-5.3 Codex' },
+        { id: 'gpt-5.2-codex', name: 'GPT-5.2 Codex' }
+      ],
+      current_model: 'gpt-5.3-codex',
+      effort_values: [
+        { id: 'low', name: 'Low' },
+        { id: 'medium', name: 'Medium' },
+        { id: 'high', name: 'High' }
+      ],
+      current_effort: 'high'
+    }
+    const codexResult = buildOptionsResult(codexHist, 'codex')
+    expect(codexResult.models).toEqual([
+      {
+        id: 'gpt-5.3-codex',
+        label: 'GPT-5.3 Codex',
+        isDefault: true,
+        defaultEffort: 'high',
+        efforts: [
+          { value: 'low', label: 'Low' },
+          { value: 'medium', label: 'Medium' },
+          { value: 'high', label: 'High' }
+        ]
+      },
+      {
+        id: 'gpt-5.2-codex',
+        label: 'GPT-5.2 Codex',
+        isDefault: false,
+        defaultEffort: 'high',
+        efforts: [
+          { value: 'low', label: 'Low' },
+          { value: 'medium', label: 'Medium' },
+          { value: 'high', label: 'High' }
+        ]
+      }
+    ])
+    expect(codexResult.current).toEqual({ model: 'gpt-5.3-codex', effort: 'high' })
+    expect(codexResult.acceptsImages).toBe(true)
+    expect(buildOptionsResult(codexHist, 'claude').acceptsImages).toBe(true)
+    expect(buildOptionsResult(codexHist, 'antigravity').acceptsImages).toBe(false)
+    expect(buildOptionsResult(codexHist).acceptsImages).toBe(false)
+  })
 })
