@@ -16,14 +16,15 @@ pnpm -C app install --frozen-lockfile
 pnpm -C app-pandora install --frozen-lockfile
 ```
 
-## Build sekali klik (macOS dan Linux)
+## Build sekali klik (Windows, macOS, Linux)
 
-Di root repo ada dua peluncur yang memanggil `scripts/build-unix.sh`:
+Repo harus hasil `git clone` (build frontend membaca `git rev-parse HEAD`); folder dari ZIP tidak bisa di-build. Di root repo ada tiga peluncur:
 
+- **Windows:** double-click `build-windows.cmd` (memanggil `scripts/build-windows.ps1`). Hasil: `dist\windows\*.exe`. Git, Rust, dan Node yang belum ada ditawarkan untuk dipasang lewat `winget`. Rust MSVC butuh Visual Studio Build Tools (workload C++); kalau link gagal, pasang itu dulu.
 - **macOS:** double-click `build-macos.command` di Finder. Hasil: `dist/macos/*.dmg` dan `dist/macos/Pandora.app` (arsitektur Mac itu sendiri). Kalau Gatekeeper menolak file yang diunduh, klik kanan → **Open**, atau jalankan `xattr -d com.apple.quarantine build-macos.command`.
 - **Linux:** double-click `build-linux.sh` lalu pilih **Run** (Nautilus: aktifkan *Allow executing file as program*), atau jalankan `./build-linux.sh` dari terminal. Hasil: `dist/linux/*.deb` dan `dist/linux/*.AppImage`.
 
-Skrip mengecek Xcode Command Line Tools (macOS) atau paket WebKitGTK lewat `apt-get` (Debian/Ubuntu), Rust, Node.js 24+, dan pnpm 12. Yang belum ada ditawarkan untuk dipasang (rustup resmi, Homebrew atau NodeSource untuk Node, npm untuk pnpm) dan baru dipasang setelah dijawab `y`. Distro non-Debian harus memasang paket sistemnya sendiri.
+Peluncur macOS dan Linux memanggil `scripts/build-unix.sh`. Skrip mengecek Xcode Command Line Tools (macOS) atau paket WebKitGTK lewat `apt-get` (Debian/Ubuntu), Rust, Node.js 24+, dan pnpm 12. Yang belum ada ditawarkan untuk dipasang (rustup resmi, Homebrew atau NodeSource untuk Node, npm untuk pnpm) dan baru dipasang setelah dijawab `y`. Distro non-Debian harus memasang paket sistemnya sendiri.
 
 ## Sidecar (`pandora-core` & `pandora`)
 
