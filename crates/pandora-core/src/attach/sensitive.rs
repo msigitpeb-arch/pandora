@@ -14,7 +14,8 @@ fn check_filename(path: &Path) -> Option<&'static str> {
     if name == ".env" || name.starts_with(".env.") {
         return Some("environment file");
     }
-    if name.starts_with("credentials") {
+    let stripped = name.trim_start_matches('.');
+    if stripped.starts_with("credentials") || name == "auth.json" {
         return Some("credentials file");
     }
     if name.ends_with(".pem")
@@ -50,7 +51,28 @@ mod tests {
     fn detects_sensitive_names_and_contents() {
         assert!(is_sensitive(Path::new(".env"), b"").is_some());
         assert!(is_sensitive(Path::new(".env.local"), b"").is_some());
-        assert!(is_sensitive(Path::new("Credentials.json"), b"").is_some());
+        assert_eq!(
+            is_sensitive(Path::new("Credentials.json"), b""),
+            Some("credentials file")
+        );
+        assert_eq!(
+            is_sensitive(Path::new(".credentials.json"), b""),
+            Some("credentials file")
+        );
+        assert_eq!(
+            is_sensitive(Path::new(".Credentials.JSON"), b""),
+            Some("credentials file")
+        );
+        assert_eq!(
+            is_sensitive(Path::new("auth.json"), b""),
+            Some("credentials file")
+        );
+        assert_eq!(
+            is_sensitive(Path::new("AUTH.json"), b""),
+            Some("credentials file")
+        );
+        assert_eq!(is_sensitive(Path::new("author.json"), b""), None);
+        assert_eq!(is_sensitive(Path::new("auth.json.bak"), b""), None);
         assert!(is_sensitive(Path::new("server.pem"), b"").is_some());
         assert!(is_sensitive(Path::new("id_ed25519"), b"").is_some());
         assert!(is_sensitive(
