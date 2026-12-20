@@ -104,7 +104,7 @@ fn execute_open_action(action: OpenAction) -> Result<(), String> {
             cmd.arg(&dir);
         }
         OpenAction::Reveal(file) => {
-            let parent = file.parent().unwrap_or_else(|| file.as_path());
+            let parent = file.parent().unwrap_or(file.as_path());
             cmd.arg(parent);
         }
     }
