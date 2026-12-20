@@ -71,7 +71,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 3.6 | Pensiunkan UI Svelte, e2e UI baru | done | 0861ec67 | 2026-12-15 |
 | 3.7 | Celah UI di Tauri setelah beta 1 | done | 7458457a | blank terminal, settings agent, avatar, chat |
 | 3.8 | Mode orchestrator dan workspace di folder | done | 2e714256 | tiket `tickets/3.8.md` |
-| 3.9 | Sidebar, auto-allow sub-agent, tour, chat default on | doing | | tiket `tickets/3.9.md` |
+| 3.9 | Sidebar, auto-allow sub-agent, tour, chat default on | done | d00f24dd | tiket `tickets/3.9.md` |
 | 4.1 | Alur end to end | done | fb2f7f57 | 2026-12-15 |
 | 4.2 | Agent gelombang 2 | done | a1a71e64 | Gemini/Codex dari docs, belum diuji |
 | 4.3 | Resume dan pemulihan | done | e1eb878d | live 11/11 termasuk kill core |
@@ -84,6 +84,9 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 
 Temuan yang belum masuk tiket mana pun. Pindahkan ke tiket saat dikerjakan, hapus dari sini saat selesai.
 
+- [ ] `ClaudeChatModeDialog.tsx` tidak dipakai lagi setelah 3.9 (tunggu keputusan user untuk dihapus).
+- [ ] `SettingsSidebar.tsx` 412 baris (vendor Orca) perlu split terpisah. (3.9)
+- [ ] Popup `chat-mode-intro` dan auto-allow sub-agent belum diuji live. (3.9)
 - [ ] Tombol "+" per project di sidebar ("Create new worktree for <project>") tidak membuka dialog; tombol "New workspace" jalan. (3.7)
 - [ ] Override command agent di Settings > Agents tersimpan tapi belum dipakai saat launch. (3.7 T2)
 - [ ] Settings > Agents "Available to install" menampilkan perintah instalasi CLI upstream (merek pihak ketiga, AGENTS.md §2). (3.7)
@@ -112,6 +115,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-20, Claude Code + agy (e2g), 3.9 selesai (`feat/3.9-orchestrator-onboarding`, belum di-push): sidebar tidak crash saat orchestrator aktif; opt-in sub-agent tanpa izin + dialog konfirmasi; chat Claude/Codex default on + popup info; tour Settings/Agents/Orchestration + Reset tips. Verify penuh OK.
 - 2026-12-20, Claude Code + agy (e2g), 3.9 dimulai (`feat/3.9-orchestrator-onboarding`): fix sidebar, auto-allow sub-agent opt-in, tour onboarding, chat Claude/Codex default on (AGENTS.md §1 diubah atas keputusan user).
 - 2026-12-18, Claude Code + agy (e2g), fix 3.8 Codex (`fix/3.8-codex-picker-status`): picker Codex memakai model hasil sync + tombol refresh; status Codex 0.179 kembali idle setelah giliran; menu + menampilkan agent dan tab #orch-N mulai di folder project; gambar paste bisa dibuka dan baca gambar dibatasi ke lampiran/pilihan user; jawaban Claude tidak dobel; chat Codex opt-in lewat `codex app-server` resmi (approval on-request, sandbox workspace-write, reviewer user, tanpa akses kredensial).
 - 2026-12-18, Claude Code + agy (e2g), fix 3.8 lanjutan (`feat/3.8-orchestrator-mode`): tombol stop menghentikan paksa giliran agent setelah 5 dtk bila interrupt diabaikan; tombol + dan paste gambar di composer Tauri berfungsi, lampiran dikirim ke Claude/ACP sebagai gambar atau daftar path; CLI `pandora` ada di PATH setiap sesi chat/terminal (PANDORA_CLI, tanpa ubah PATH sistem). Ikon/logo Pandora baru (dither coffer) di app, installer, favicon; README GitHub baru.
