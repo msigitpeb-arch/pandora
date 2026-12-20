@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** tidak ada. 3.9 `done`, di-merge ke `main` lewat PR #8 (sidebar, auto-allow sub-agent opt-in, chat Claude/Codex default on, tour onboarding). **Tiket berikutnya: 4.5 review keamanan** (lalu 4.6, 4.7). TODO di luar tiket ada di bagian "TODO di luar tiket" di bawah.
+- **Tiket aktif:** tidak ada. 3.9 `done`, di-merge ke `main` lewat PR #8 (sidebar, auto-allow sub-agent opt-in, chat Claude/Codex default on, tour onboarding). 4.5 `done` di `feat/4.5-review-keamanan` (belum PR). **Tiket berikutnya: 4.6 paket dan onboarding** (lalu 4.7). TODO di luar tiket ada di bagian "TODO di luar tiket" di bawah.
 - **Branch:** `main` (`ac0e1c85`, tag `v1.0.0-beta.4`). Tiket berikutnya dikerjakan di `feat/<id>-<nama>` dari `main` (AGENTS.md §4–5).
-- **Langkah berikutnya:** rilis terbaru `v1.0.0-beta.4` (20 Des, GitHub Release prerelease, 5 installer dari workflow Release Bundles). Uji live popup chat dan auto-allow sub-agent di installer beta.4, lalu mulai 4.5. Baca `KNOWLEDGE.md` dulu.
+- **Langkah berikutnya:** buat PR `feat/4.5-review-keamanan` ke `main` atas perintah user, lalu mulai 4.6. Rilis terbaru `v1.0.0-beta.4` (20 Des). Uji live popup chat dan auto-allow sub-agent di installer beta.4 masih terbuka. Baca `KNOWLEDGE.md` dulu.
 - **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
 
 ### Catatan fase sebelumnya
@@ -76,7 +76,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 4.2 | Agent gelombang 2 | done | a1a71e64 | Gemini/Codex dari docs, belum diuji |
 | 4.3 | Resume dan pemulihan | done | e1eb878d | live 11/11 termasuk kill core |
 | 4.4 | Performa | done | d23c9617 | 1 jam 10 terminal, tanpa kebocoran |
-| 4.5 | Review keamanan | doing | | |
+| 4.5 | Review keamanan | done | `4ba312f4` | |
 | 4.6 | Paket dan onboarding | todo | | |
 | 4.7 | Rilis v1 | todo | | |
 
@@ -84,6 +84,8 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 
 Temuan yang belum masuk tiket mana pun. Pindahkan ke tiket saat dikerjakan, hapus dari sini saat selesai.
 
+- [ ] CSP: cabut `blob:` dari `script-src` setelah uji live editor Monaco dan terminal tanpa pelanggaran CSP. (4.5 S5)
+- [ ] Client pipe Windows memeriksa pemilik server (`GetNamedPipeServerProcessId` + SID) supaya user lokal lain tidak bisa mendahului pipe. (4.5 A3)
 - [ ] `SettingsSidebar.tsx` 412 baris (vendor Orca) perlu split terpisah. (3.9)
 - [ ] Popup `chat-mode-intro` dan auto-allow sub-agent belum diuji live. (3.9)
 - [ ] Tombol "+" per project di sidebar ("Create new worktree for <project>") tidak membuka dialog; tombol "New workspace" jalan. (3.7)
@@ -114,6 +116,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-20, Claude Code (e2g, agy), 4.5 review keamanan: tidak ada jalur baca kredensial atau panggilan API provider. Diperbaiki: filter lampiran kredensial, auto-allow hanya allow_once, redaksi stderr di log, open_path tanpa eksekusi + peluncur app desktop terverifikasi, CSP diperketat, CI permissions read. Diterima user: A1–A6 (lihat tiket).
 - 2026-12-20, Claude Code, rilis `v1.0.0-beta.4`: PR #8 (3.9) dan PR #9 (bump versi) di-merge, tag di `ac0e1c85`, Release Bundles sukses, GitHub Release prerelease dengan 5 installer.
 - 2026-12-20, Claude Code + agy (e2g), 3.9 selesai (`feat/3.9-orchestrator-onboarding`, belum di-push): sidebar tidak crash saat orchestrator aktif; opt-in sub-agent tanpa izin + dialog konfirmasi; chat Claude/Codex default on + popup info; tour Settings/Agents/Orchestration + Reset tips. Verify penuh OK.
 - 2026-12-20, Claude Code + agy (e2g), 3.9 dimulai (`feat/3.9-orchestrator-onboarding`): fix sidebar, auto-allow sub-agent opt-in, tour onboarding, chat Claude/Codex default on (AGENTS.md §1 diubah atas keputusan user).
