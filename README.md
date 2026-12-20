@@ -83,6 +83,8 @@ To build release installers locally:
 pnpm -C app bundle
 ```
 
+On macOS or Linux you can instead double-click `build-macos.command` or `build-linux.sh` in the repo root. They check the toolchain, offer to install what is missing, build, and put the installers in `dist/macos/` or `dist/linux/`.
+
 See [docs/build.md](docs/build.md) for platform-specific packaging details, including building Linux bundles via Docker on Windows.
 
 ## Contributing
