@@ -146,25 +146,7 @@ impl SessionManager {
         option_id: Option<&str>,
     ) -> Result<(), CoreError> {
         let session = self.get_live_session(orch_id).await?;
-        let adapter = session
-            .adapter
-            .lock()
-            .await
-            .clone()
-            .ok_or_else(|| CoreError::Invalid("session is not running".into()))?;
-        adapter.reply_permission(request_id, option_id).await?;
-        let still_blocked = session.buffer.lock().await.resolve_permission(
-            &self.store,
-            &self.events,
-            request_id,
-            option_id,
-        );
-        let mut st = session.state.lock().await;
-        if *st == SessionState::Blocked && !still_blocked {
-            *st = SessionState::Working;
-            emit_state(&self.events, orch_id, SessionState::Working);
-        }
-        Ok(())
+        reply_session_permission(&self.store, &self.events, &session, request_id, option_id).await
     }
 
     pub async fn set_model(
@@ -337,6 +319,33 @@ impl SessionManager {
         *session.state.lock().await = next;
         emit_state(&self.events, session.orch_id, next);
     }
+}
+
+pub(super) async fn reply_session_permission(
+    store: &Store,
+    events: &broadcast::Sender<Event>,
+    session: &OrchestratorSession,
+    request_id: &str,
+    option_id: Option<&str>,
+) -> Result<(), CoreError> {
+    let adapter = session
+        .adapter
+        .lock()
+        .await
+        .clone()
+        .ok_or_else(|| CoreError::Invalid("session is not running".into()))?;
+    adapter.reply_permission(request_id, option_id).await?;
+    let still_blocked = session
+        .buffer
+        .lock()
+        .await
+        .resolve_permission(store, events, request_id, option_id);
+    let mut st = session.state.lock().await;
+    if *st == SessionState::Blocked && !still_blocked {
+        *st = SessionState::Working;
+        emit_state(events, session.orch_id, SessionState::Working);
+    }
+    Ok(())
 }
 
 pub(crate) fn ensure_model_available(models: &[ModelOption], id: &str) -> Result<(), CoreError> {

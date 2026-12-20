@@ -234,6 +234,31 @@ async fn run_event_loop(
         let Some(ev) = prepare_event(&session, &store, &events, ev).await else {
             continue;
         };
+        let ev = match ev {
+            AdapterEvent::PermissionRequest {
+                request_id,
+                title,
+                options,
+            } => {
+                if super::auto_allow::try_auto_allow(
+                    &store,
+                    &events,
+                    &session,
+                    &request_id,
+                    &options,
+                )
+                .await
+                {
+                    continue;
+                }
+                AdapterEvent::PermissionRequest {
+                    request_id,
+                    title,
+                    options,
+                }
+            }
+            other => other,
+        };
         let next_state = session.buffer.lock().await.apply_event(&store, &events, ev);
         if let Some(next) = next_state {
             let mut st = session.state.lock().await;

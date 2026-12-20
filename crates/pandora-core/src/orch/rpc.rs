@@ -11,7 +11,7 @@ use super::{rpc_create, rpc_switch, rpc_task, WakeCoordinator};
 use crate::agents::{LaunchOptions, Registry};
 use crate::chat::ChatService;
 use crate::pty::PtyManager;
-use crate::rpc_agent::{resolve_agent_bypass, start_agent_pane, AgentStartConfig};
+use crate::rpc_agent::{resolve_effective_agent_bypass, start_agent_pane, AgentStartConfig};
 use crate::server::CoreState;
 use crate::status::StatusTracker;
 use crate::store::orchestrator::NO_AGENT;
@@ -178,7 +178,7 @@ fn build_orch_start_config(
     if opts.effort.is_none() && spec.is_some_and(|s| s.effort.is_some()) {
         opts.effort = read_str_setting(store, &format!("orch.{}.effort", orch.id));
     }
-    let default_bypass = resolve_agent_bypass(store, &orch.agent);
+    let default_bypass = resolve_effective_agent_bypass(store, &orch.agent, Some(orch.id));
     let (cols, rows, launch_opts) = opts.normalized(default_bypass);
     Ok(AgentStartConfig {
         agent: orch.agent,
