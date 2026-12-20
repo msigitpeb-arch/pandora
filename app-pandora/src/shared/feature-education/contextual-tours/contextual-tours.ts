@@ -12,6 +12,7 @@ export type ContextualTourId =
   | 'floating-workspace'
   | 'workspace-creation'
   | 'projects-collapse-all'
+  | 'chat-mode-intro'
 
 export type ContextualTourStepControl =
   | { kind: 'auto-rename-branch-from-work' }
@@ -272,6 +273,22 @@ export const CONTEXTUAL_TOURS = [
         title: 'Choose what agent starts the work',
         body: 'Pick the agent that should be opened when this worktree is created.',
         targetSelector: '[data-contextual-tour-target="workspace-creation-agent"]'
+      }
+    ]
+  },
+  {
+    id: 'chat-mode-intro',
+    kind: 'announcement',
+    preserveFocus: true,
+    steps: [
+      {
+        id: 'chat-mode-intro-step',
+        title: 'Chatting with an agent',
+        body: "Chat runs the official agent CLI you are signed in to, so it uses your own plan and limits. Commands and file edits ask for approval unless you give the agent Full access in Settings > Agents. For Claude, Anthropic's terms for your plan apply. Turn chat off per agent in Settings > Chat UI.",
+        targetSelector: '[data-contextual-tour-target="chat-composer"]',
+        requiredForStart: true,
+        preferredPlacement: 'top',
+        primaryAction: { kind: 'complete', label: 'Got it' }
       }
     ]
   }

@@ -68,9 +68,9 @@ pub async fn dispatch(
 }
 
 pub(crate) fn read_structured_ack(store: &Store, agent_id: &str) -> bool {
-    matches!(
+    !matches!(
         store.get_setting(&format!("agent.structured_ack.{agent_id}")),
-        Ok(Some(serde_json::Value::Bool(true)))
+        Ok(Some(serde_json::Value::Bool(false)))
     )
 }
 

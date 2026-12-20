@@ -186,16 +186,28 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn orch_set_chat_rejects_claude_without_ack() {
-        let (root, _store, orch, state) = setup_state("set-chat-claude");
+    async fn orch_set_chat_allows_claude_by_default_and_rejects_when_turned_off() {
+        let (root, store, orch, state) = setup_state("set-chat-claude");
+        store
+            .set_setting("agent.structured_ack.claude", &json!(false))
+            .unwrap();
         let req = Request::new(
             2,
             "orch.set_chat",
             json!({ "id": orch.id, "agent": "claude" }),
         );
         let resp = handle_orch_set_chat(&state, &req).await;
-        let err = resp.error.expect("claude without ack must fail");
-        assert!(err.message.contains("Claude"));
+        let err = resp.error.expect("claude when turned off must fail");
+        assert_eq!(
+            err.message,
+            "Chat for Claude Code is turned off. Turn it on in Settings > Chat UI."
+        );
+
+        store.delete_setting("agent.structured_ack.claude").unwrap();
+        let ok_resp = handle_orch_set_chat(&state, &req).await;
+        let updated: Orchestrator = serde_json::from_value(ok_resp.result.unwrap()).unwrap();
+        assert_eq!(updated.agent, "claude");
+        assert_eq!(updated.open_in, "chat");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

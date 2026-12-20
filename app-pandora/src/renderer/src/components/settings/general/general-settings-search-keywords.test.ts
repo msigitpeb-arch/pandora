@@ -47,7 +47,7 @@ describe('Remaining settings search keywords and gates across locales', () => {
       'verschachteln'
     )
     expect(getGeneralWorkspaceSettingKeywords(GENERAL_SETTING_ANCHORS.worktrees)).toContain(
-      'Nicht-Orca'
+      'Nicht-Pandora'
     )
     expect(getGeneralWorkspaceSettingKeywords(GENERAL_SETTING_ANCHORS.worktrees)).toContain(
       'Anzeigen'

@@ -278,6 +278,20 @@ const LOCALIZED_STEP_COPY: Partial<Record<string, StepCopyThunk>> = {
       'components.contextualTours.projectsCollapseAll.intro.action',
       'Got it'
     )
+  }),
+  'chat-mode-intro-step': () => ({
+    title: translate(
+      'components.contextualTours.chatModeIntro.title',
+      'Chatting with an agent'
+    ),
+    body: translate(
+      'components.contextualTours.chatModeIntro.body',
+      "Chat runs the official agent CLI you are signed in to, so it uses your own plan and limits. Commands and file edits ask for approval unless you give the agent Full access in Settings > Agents. For Claude, Anthropic's terms for your plan apply. Turn chat off per agent in Settings > Chat UI."
+    ),
+    primaryActionLabel: translate(
+      'components.contextualTours.chatModeIntro.action',
+      'Got it'
+    )
   })
 } satisfies Record<ContextualTourStepId, StepCopyThunk>
 

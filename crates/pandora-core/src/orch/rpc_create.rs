@@ -160,7 +160,7 @@ pub(crate) fn validate_chat_mode(state: &CoreState, agent: &str) -> Result<(), C
         && !crate::rpc_agent::read_structured_ack(&state.store, agent)
     {
         return Err(CoreError::Invalid(format!(
-            "Structured chat for {} is not enabled. Turn it on in Settings > Agents.",
+            "Chat for {} is turned off. Turn it on in Settings > Chat UI.",
             spec.name
         )));
     }

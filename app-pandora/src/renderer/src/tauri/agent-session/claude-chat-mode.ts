@@ -23,11 +23,11 @@ export function structuredAckSettingKey(agentId: StructuredChatAgentId): string 
 export const CLAUDE_STRUCTURED_ACK_SETTING_KEY = structuredAckSettingKey('claude')
 
 export async function readStructuredChatAck(agentId: StructuredChatAgentId): Promise<boolean> {
-  if (!isTauriRuntime()) return false
+  if (!isTauriRuntime()) return true
   const entries = await coreCall<CoreAgentListEntry[]>('agent.list', {})
-  if (!Array.isArray(entries)) return false
+  if (!Array.isArray(entries)) return true
   const entry = entries.find((item) => item.id === agentId)
-  return entry?.chat?.ack === true
+  return entry?.chat?.ack !== false
 }
 
 export async function readClaudeChatAck(): Promise<boolean> {
@@ -101,9 +101,8 @@ function useInitialStructuredChatAck(
 
 export function useStructuredChatMode(agentId: StructuredChatAgentId = 'claude') {
   const t = useTranslate()
-  const [ack, setAck] = useState(false)
+  const [ack, setAck] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [dialogOpen, setDialogOpen] = useState(false)
 
   useInitialStructuredChatAck(agentId, setAck)
 
@@ -127,24 +126,12 @@ export function useStructuredChatMode(agentId: StructuredChatAgentId = 'claude')
   const handleSwitchChange = useCallback(
     (next: boolean): void => {
       if (saving) return
-      if (next) {
-        setDialogOpen(true)
-        return
-      }
-      void applyAck(false)
+      void applyAck(next)
     },
     [applyAck, saving]
   )
 
-  const confirmEnable = useCallback(async (): Promise<void> => {
-    if (await applyAck(true)) setDialogOpen(false)
-  }, [applyAck])
-
-  const cancelEnable = useCallback((): void => {
-    if (!saving) setDialogOpen(false)
-  }, [saving])
-
-  return { ack, saving, dialogOpen, handleSwitchChange, confirmEnable, cancelEnable }
+  return { ack, saving, handleSwitchChange }
 }
 
 export function useClaudeChatMode() {

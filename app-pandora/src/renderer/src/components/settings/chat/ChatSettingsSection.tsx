@@ -16,6 +16,7 @@ import { getChatTurnActivityTitle } from './chat-turn-activity-search'
 import { getChatBehaviorTitle } from './chat-behavior-search'
 import { AgentDefaultSurfaceSection } from '../agents/surfaces/AgentDefaultSurfaceSection'
 import { ChatAgentLaunchSettings } from './ChatAgentLaunchSettings'
+import { ChatModeSettingsGroup } from './ChatModeSettingsGroup'
 import { getChatLaunchEntriesByKey } from './chat-launch-search'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
@@ -68,6 +69,7 @@ export function ChatSettingsSection({
         <>
           {showDesktopOnlySettings ? (
             <>
+              <ChatModeSettingsGroup chatUiTitle={title} />
               <SearchableSetting
                 {...launchEntries.default}
                 id={launchEntries.default.targetSectionId}
