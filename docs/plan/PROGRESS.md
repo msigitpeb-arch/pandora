@@ -84,7 +84,6 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 
 Temuan yang belum masuk tiket mana pun. Pindahkan ke tiket saat dikerjakan, hapus dari sini saat selesai.
 
-- [ ] `ClaudeChatModeDialog.tsx` tidak dipakai lagi setelah 3.9 (tunggu keputusan user untuk dihapus).
 - [ ] `SettingsSidebar.tsx` 412 baris (vendor Orca) perlu split terpisah. (3.9)
 - [ ] Popup `chat-mode-intro` dan auto-allow sub-agent belum diuji live. (3.9)
 - [ ] Tombol "+" per project di sidebar ("Create new worktree for <project>") tidak membuka dialog; tombol "New workspace" jalan. (3.7)
