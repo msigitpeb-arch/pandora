@@ -76,7 +76,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 4.2 | Agent gelombang 2 | done | a1a71e64 | Gemini/Codex dari docs, belum diuji |
 | 4.3 | Resume dan pemulihan | done | e1eb878d | live 11/11 termasuk kill core |
 | 4.4 | Performa | done | d23c9617 | 1 jam 10 terminal, tanpa kebocoran |
-| 4.5 | Review keamanan | todo | | |
+| 4.5 | Review keamanan | doing | | |
 | 4.6 | Paket dan onboarding | todo | | |
 | 4.7 | Rilis v1 | todo | | |
 
