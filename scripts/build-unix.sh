@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 NODE_MAJOR=24
 PNPM_VERSION=12.18.0
 LINUX_PACKAGES=(libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
-  patchelf build-essential libssl-dev libxdo-dev pkg-config curl file)
+  patchelf build-essential libssl-dev libxdo-dev pkg-config curl file git)
 
 say() { printf '\n==> %s\n' "$*"; }
 fail() { printf '\nError: %s\n' "$*" >&2; exit 1; }
@@ -51,6 +51,12 @@ ensure_linux_packages() {
   sudo apt-get update
   # shellcheck disable=SC2086
   sudo apt-get install -y $missing
+}
+
+ensure_git_checkout() {
+  has git || fail "git is required. Install it, then run this script again."
+  git rev-parse HEAD >/dev/null 2>&1 \
+    || fail "This folder is not a git checkout. Clone the repo with git clone instead of downloading a ZIP."
 }
 
 ensure_rust() {
@@ -130,6 +136,7 @@ main() {
     Linux) ensure_linux_packages; os=linux; bundles=deb,appimage; export APPIMAGE_EXTRACT_AND_RUN=1 ;;
     *) fail "This script supports macOS and Linux. On Windows use pnpm -C app bundle." ;;
   esac
+  ensure_git_checkout
   ensure_rust
   ensure_node
   ensure_pnpm
