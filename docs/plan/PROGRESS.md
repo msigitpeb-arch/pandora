@@ -71,6 +71,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 3.6 | Pensiunkan UI Svelte, e2e UI baru | done | 0861ec67 | 2026-12-15 |
 | 3.7 | Celah UI di Tauri setelah beta 1 | done | 7458457a | blank terminal, settings agent, avatar, chat |
 | 3.8 | Mode orchestrator dan workspace di folder | done | 2e714256 | tiket `tickets/3.8.md` |
+| 3.9 | Sidebar, auto-allow sub-agent, tour, chat default on | doing | | tiket `tickets/3.9.md` |
 | 4.1 | Alur end to end | done | fb2f7f57 | 2026-12-15 |
 | 4.2 | Agent gelombang 2 | done | a1a71e64 | Gemini/Codex dari docs, belum diuji |
 | 4.3 | Resume dan pemulihan | done | e1eb878d | live 11/11 termasuk kill core |
@@ -111,6 +112,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-20, Claude Code + agy (e2g), 3.9 dimulai (`feat/3.9-orchestrator-onboarding`): fix sidebar, auto-allow sub-agent opt-in, tour onboarding, chat Claude/Codex default on (AGENTS.md §1 diubah atas keputusan user).
 - 2026-12-18, Claude Code + agy (e2g), fix 3.8 Codex (`fix/3.8-codex-picker-status`): picker Codex memakai model hasil sync + tombol refresh; status Codex 0.179 kembali idle setelah giliran; menu + menampilkan agent dan tab #orch-N mulai di folder project; gambar paste bisa dibuka dan baca gambar dibatasi ke lampiran/pilihan user; jawaban Claude tidak dobel; chat Codex opt-in lewat `codex app-server` resmi (approval on-request, sandbox workspace-write, reviewer user, tanpa akses kredensial).
 - 2026-12-18, Claude Code + agy (e2g), fix 3.8 lanjutan (`feat/3.8-orchestrator-mode`): tombol stop menghentikan paksa giliran agent setelah 5 dtk bila interrupt diabaikan; tombol + dan paste gambar di composer Tauri berfungsi, lampiran dikirim ke Claude/ACP sebagai gambar atau daftar path; CLI `pandora` ada di PATH setiap sesi chat/terminal (PANDORA_CLI, tanpa ubah PATH sistem). Ikon/logo Pandora baru (dither coffer) di app, installer, favicon; README GitHub baru.
 - 2026-12-17, Claude Code + agy (e2g), fix 3.8 (`feat/3.8-orchestrator-mode`): konteks ganti agent/model kini memberi label agent dan model tiap jawaban, dan agent baru diberi tahu jawaban lain bukan tulisannya (tidak lagi "jawaban sebelumnya ngawur"); ganti model di agent sama menambah catatan sekali. Resync semua agent paralel dengan timeout IPC 90 dtk dan pesan error asli. Pesan user tidak dobel setelah ganti agent (client_message_id). Tombol refresh model di picker tampil untuk semua agent dan memanggil sync core.

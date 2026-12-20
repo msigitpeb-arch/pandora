@@ -14,7 +14,7 @@ App ini hanya menjalankan CLI resmi milik user. App tidak pernah menjadi peranta
 - Jangan memanggil API provider dengan token user, termasuk untuk usage polling atau cek kuota.
 - Tidak ada fitur ganti akun atau auto-switch akun.
 - Jangan me-route login langganan lewat proxy atau router.
-- Mode chat terstruktur (`stream-json` / Agent SDK) hanya opt-in dengan label risiko. Default-nya terminal.
+- Mode chat terstruktur memakai binary resmi apa adanya (`claude` stream-json, `codex app-server`, ACP). Keputusan user 20 Des 2026: chat Claude dan Codex default on; risikonya dijelaskan sekali lewat popup saat chat pertama dipakai, dan toggle-nya tetap terlihat di Settings > Chat UI untuk mematikan. Agent SDK atau jalur lain di luar binary resmi tetap opt-in dengan label risiko.
 - Default izin agent aman: tanpa flag bypass (`--dangerously-skip-permissions`, `--yolo`, dll.) kecuali user menyalakannya sendiri.
 - Tanpa telemetri, kecuali opt-in.
 
