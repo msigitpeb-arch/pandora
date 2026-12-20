@@ -6,7 +6,7 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::ipc::{CoreBridge, EventSink};
 
-fn tauri_sink(app: AppHandle) -> EventSink {
+pub(crate) fn tauri_sink(app: AppHandle) -> EventSink {
     Arc::new(move |ev: Event| {
         let _ = app.emit_to("main", "core-event", &ev);
     })
@@ -123,31 +123,6 @@ pub fn strip_verbatim_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
 #[cfg(not(windows))]
 pub fn strip_verbatim_prefix(path: std::path::PathBuf) -> std::path::PathBuf {
     path
-}
-
-#[tauri::command]
-pub async fn open_path(path: String) -> Result<(), String> {
-    let canon = validate_local_path(&path)?;
-    #[cfg(target_os = "windows")]
-    {
-        std::process::Command::new("explorer.exe")
-            .arg(&canon)
-            .spawn()
-            .map(|_| ())
-            .map_err(|err| format!("gagal membuka path: {err}"))
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        #[cfg(target_os = "macos")]
-        let status = std::process::Command::new("open").arg(&canon).status();
-        #[cfg(not(target_os = "macos"))]
-        let status = std::process::Command::new("xdg-open").arg(&canon).status();
-        match status {
-            Ok(s) if s.success() => Ok(()),
-            Ok(s) => Err(format!("gagal membuka path (exit {})", s)),
-            Err(err) => Err(format!("gagal membuka path: {err}")),
-        }
-    }
 }
 
 #[cfg(test)]

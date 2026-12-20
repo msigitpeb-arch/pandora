@@ -205,3 +205,20 @@ async fn child_session_blocks_when_no_allow_option_exists() {
     agent_task.await.unwrap();
     wait_for_idle(&mgr, child_id).await;
 }
+
+#[test]
+fn acp_option_without_kind_defaults_to_unknown_and_is_not_auto_allowed() {
+    let params = json!({
+        "toolCall": { "title": "Run command" },
+        "options": [
+            { "optionId": "opt-1", "name": "Proceed" }
+        ]
+    });
+    let (_title, options) = super::super::acp_parse::parse_permission_request(&params);
+    assert_eq!(options.len(), 1);
+    assert_eq!(options[0].kind, "unknown");
+    assert_eq!(
+        super::super::auto_allow::pick_auto_allow_option(&options),
+        None
+    );
+}

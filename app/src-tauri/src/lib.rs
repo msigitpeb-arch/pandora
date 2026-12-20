@@ -8,6 +8,7 @@ mod commands;
 mod core_launch;
 mod core_version;
 mod ipc;
+mod os_open;
 mod recovery;
 
 use ipc::CoreBridge;
@@ -33,7 +34,8 @@ pub fn run() {
             commands::core_call,
             commands::core_restart,
             commands::open_external_url,
-            commands::open_path,
+            os_open::open_path,
+            os_open::open_desktop_app,
             attachments::save_pasted_image,
             attachments::stat_local_file,
             attachments::read_image_preview,

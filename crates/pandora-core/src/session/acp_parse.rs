@@ -251,7 +251,7 @@ pub(crate) fn parse_permission_request(params: &Value) -> (String, Vec<Permissio
                     let kind = o
                         .get("kind")
                         .and_then(|v| v.as_str())
-                        .unwrap_or("allow_once")
+                        .unwrap_or("unknown")
                         .to_owned();
                     Some(PermissionOption { id, name, kind })
                 })

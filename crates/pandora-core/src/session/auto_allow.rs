@@ -10,7 +10,6 @@ pub(super) fn pick_auto_allow_option(options: &[PermissionOption]) -> Option<&st
     options
         .iter()
         .find(|o| o.kind == "allow_once")
-        .or_else(|| options.iter().find(|o| o.kind.starts_with("allow_")))
         .map(|o| o.id.as_str())
 }
 
@@ -80,13 +79,13 @@ mod tests {
     }
 
     #[test]
-    fn falls_back_to_first_allow_prefix_when_no_allow_once() {
+    fn returns_none_when_no_allow_once_exists() {
         let options = vec![
             opt("deny", "reject_once"),
             opt("always", "allow_always"),
             opt("session", "allow_session"),
         ];
-        assert_eq!(pick_auto_allow_option(&options), Some("always"));
+        assert_eq!(pick_auto_allow_option(&options), None);
     }
 
     #[test]

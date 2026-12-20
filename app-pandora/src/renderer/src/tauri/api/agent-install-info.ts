@@ -115,7 +115,7 @@ export async function refreshAllAgentModels(): Promise<void> {
 
 export async function openDesktopApp(path: string): Promise<void> {
   if (!isTauriRuntime()) return
-  await invoke('open_path', { path })
+  await invoke('open_desktop_app', { path })
 }
 
 export function formatRelativeSyncTime(syncedAtUnix: number, nowMs = Date.now()): string {

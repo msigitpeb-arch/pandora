@@ -198,11 +198,10 @@ fn monitor_child_exit(
         let code = child.wait().await.ok().and_then(|s| s.code());
         if code != Some(0) {
             tokio::task::yield_now().await;
-            let tail = stderr.last_lines(3);
             tracing::warn!(
                 orchestrator_id = orch_id,
                 exit_code = ?code,
-                stderr = %tail.join(" | "),
+                stderr = %stderr.redacted_tail(3),
                 "agent process exited with non-zero status"
             );
         }
@@ -342,11 +341,10 @@ async fn log_connect_failure(
 ) {
     tokio::task::yield_now().await;
     let exit_code = child.try_wait().ok().flatten().and_then(|s| s.code());
-    let tail = stderr.last_lines(3);
     tracing::warn!(
         orchestrator_id = orch_id,
         exit_code = ?exit_code,
-        stderr = %tail.join(" | "),
+        stderr = %stderr.redacted_tail(3),
         error = %err,
         "acp agent failed before ready"
     );
