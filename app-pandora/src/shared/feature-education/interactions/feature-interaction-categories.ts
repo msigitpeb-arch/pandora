@@ -76,7 +76,10 @@ export const FEATURE_INTERACTION_CATEGORY_BY_ID = {
   'usage-tracking': 'settings',
   'voice-dictation': 'voice',
   'workspace-cleanup': 'workspace',
-  'chat-mode-intro': 'agent'
+  'chat-mode-intro': 'agent',
+  'settings-intro': 'settings',
+  'agents-setup': 'settings',
+  'orchestration-setup': 'settings'
 } as const satisfies Record<FeatureInteractionId, FeatureInteractionCategory>
 
 export function getFeatureInteractionCategory(

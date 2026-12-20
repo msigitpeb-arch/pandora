@@ -1,4 +1,5 @@
 import { BROWSER_EXTENSION_DISCOVERY_TOUR } from '../../browser/extensions/browser-extension-discovery-tour'
+import { SETTINGS_CONTEXTUAL_TOURS } from './settings-contextual-tours'
 import type { FeatureInteractionId } from '../interactions/feature-interaction-catalog'
 
 export type ContextualTourId =
@@ -13,6 +14,9 @@ export type ContextualTourId =
   | 'workspace-creation'
   | 'projects-collapse-all'
   | 'chat-mode-intro'
+  | 'settings-intro'
+  | 'agents-setup'
+  | 'orchestration-setup'
 
 export type ContextualTourStepControl =
   | { kind: 'auto-rename-branch-from-work' }
@@ -291,7 +295,8 @@ export const CONTEXTUAL_TOURS = [
         primaryAction: { kind: 'complete', label: 'Got it' }
       }
     ]
-  }
+  },
+  ...SETTINGS_CONTEXTUAL_TOURS
 ] as const satisfies readonly ContextualTour[]
 
 export type ContextualTourStepId = (typeof CONTEXTUAL_TOURS)[number]['steps'][number]['id']

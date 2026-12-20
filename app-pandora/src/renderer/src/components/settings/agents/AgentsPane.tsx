@@ -55,6 +55,7 @@ import type { SettingsHostScope } from '../host-scope/settings-host-scope'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentWorkspaceTrustSetting } from './behavior/AgentWorkspaceTrustSetting'
+import { useContextualTour } from '../../contextual-tours/use-contextual-tour'
 
 type AgentSettingProps = {
   settings: GlobalSettings
@@ -83,6 +84,7 @@ export function AgentsPane({
   wslCapabilitiesLoading
 }: AgentsPaneProps): React.JSX.Element {
   const t = useTranslate()
+  useContextualTour('agents-setup', true)
   return (
     <div className="space-y-10">
       <AgentLaunchSettingsSection

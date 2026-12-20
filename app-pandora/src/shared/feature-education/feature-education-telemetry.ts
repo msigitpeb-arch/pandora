@@ -11,7 +11,10 @@ export const FEATURE_EDUCATION_CONTEXTUAL_TOUR_IDS = [
   'floating-workspace',
   'workspace-creation',
   'projects-collapse-all',
-  'chat-mode-intro'
+  'chat-mode-intro',
+  'settings-intro',
+  'agents-setup',
+  'orchestration-setup'
 ] as const satisfies readonly ContextualTourId[]
 
 export const FEATURE_EDUCATION_SOURCES = [

@@ -13,6 +13,7 @@ import { useOrchestrationSettings } from '@/tauri/orchestration/orchestration-se
 import { NumberField, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
+import { useContextualTour } from '../../contextual-tours/use-contextual-tour'
 
 function AutoAllowConfirmDialog({
   open,
@@ -53,6 +54,7 @@ function AutoAllowConfirmDialog({
 
 export function PandoraOrchestrationPane(): React.JSX.Element {
   const t = useTranslate()
+  useContextualTour('orchestration-setup', true)
   const {
     enabled,
     maxWorkers,
@@ -80,6 +82,7 @@ export function PandoraOrchestrationPane(): React.JSX.Element {
           description={description}
           checked={enabled}
           ariaLabel={title}
+          tourTarget="orchestration-mode"
           onChange={(next) => {
             void setEnabled(next)
             if (next && !enabled && !autoAllowSubagents) {
@@ -94,6 +97,7 @@ export function PandoraOrchestrationPane(): React.JSX.Element {
           max={5}
           integer
           disabled={!enabled}
+          tourTarget="orchestration-max-workers"
           onChange={(next) => {
             void setMaxWorkers(next)
           }}
@@ -107,6 +111,7 @@ export function PandoraOrchestrationPane(): React.JSX.Element {
           checked={autoAllowSubagents}
           ariaLabel={autoAllowLabel}
           disabled={!enabled}
+          tourTarget="orchestration-auto-allow"
           onChange={(next) => {
             void setAutoAllowSubagents(next)
           }}

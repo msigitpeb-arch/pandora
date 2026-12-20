@@ -306,6 +306,19 @@ export function createUiTourActions(set: UISliceSet, get: UISliceGet): Partial<U
           window.api.ui.set({ contextualToursSeenIds: next }).catch(console.error)
         }
         return { contextualToursSeenIds: next }
+      }),
+    resetContextualToursAndTips: () =>
+      set(() => {
+        if (typeof window !== 'undefined') {
+          window.api.ui
+            .set({ contextualToursSeenIds: [], featureTipsSeenIds: [] })
+            .catch(console.error)
+        }
+        return {
+          contextualToursSeenIds: [],
+          contextualToursStartedThisSession: [],
+          featureTipsSeenIds: []
+        }
       })
   }
 }

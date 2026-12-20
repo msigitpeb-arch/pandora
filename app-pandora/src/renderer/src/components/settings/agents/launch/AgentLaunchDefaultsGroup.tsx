@@ -24,7 +24,12 @@ export function AgentLaunchDefaultsGroup({
       <div id={AGENT_DEFAULT_SECTION_ID} data-settings-row="" className="py-3">
         {defaultAgent}
       </div>
-      <div id={AGENT_PERMISSIONS_SECTION_ID} data-settings-row="" className="py-3">
+      <div
+        id={AGENT_PERMISSIONS_SECTION_ID}
+        data-settings-row=""
+        data-contextual-tour-target="agents-permissions"
+        className="py-3"
+      >
         {permissions}
       </div>
     </SettingsGroup>

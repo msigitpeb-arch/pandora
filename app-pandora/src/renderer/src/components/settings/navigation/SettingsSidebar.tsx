@@ -31,6 +31,7 @@ import {
 import type { SettingsProjectTreeNode } from './settings-project-tree'
 import type { SettingsProjectHostSelection } from './settings-project-list'
 import { appStoreActions } from '@/store/actions'
+import { useContextualTour } from '../../contextual-tours/use-contextual-tour'
 
 type NavSection = Pick<
   SettingsNavSection,
@@ -110,6 +111,7 @@ export function SettingsSidebar({
   )
   const hiddenResultCount = rankedResults.length - searchResults.length
   const isSearching = searchQuery.trim() !== ''
+  useContextualTour('settings-intro', !isSearching)
   const searchPending = deferredSearchQuery !== searchQuery
   // The first result is highlighted until the user moves or picks, so Enter opens it.
   const [selectedResultKey, setSelectedResultKey] = useState<string | null>(null)
@@ -317,6 +319,7 @@ export function SettingsSidebar({
                           key={section.id}
                           aria-current={isActive ? 'page' : undefined}
                           data-current={isActive ? 'true' : undefined}
+                          data-contextual-tour-target={`settings-nav-${section.id}`}
                           onPointerEnter={() => onPreloadSection?.(section.id)}
                           onFocus={() => onPreloadSection?.(section.id)}
                           onClick={() => onSelectSection(section.id)}
