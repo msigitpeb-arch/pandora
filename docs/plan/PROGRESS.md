@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** 3.8 mode orchestrator (`done` di branch `feat/3.8-orchestrator-mode`, belum di-push; lihat `tickets/3.8.md`). Sebelumnya: **3.7 `done`**: blank terminal, settings agent/model/Full access, avatar GitHub, chat agy/opencode lewat ACP, Claude chat opt-in dengan dialog risiko. **Tiket berikutnya: 4.5 review keamanan** (lalu 4.6, 4.7). TODO di luar tiket ada di bagian "TODO di luar tiket" di bawah.
-- **Branch:** `main` (16 Des: `fase/3-ui` di-merge fast-forward ke `main`, branch `fase/*` dihapus dari GitHub; salinan lokal tetap). Tiket berikutnya dikerjakan di `feat/<id>-<nama>` dari `main` (AGENTS.md §4–5).
-- **Langkah berikutnya:** user mengecek installer yang dibangun ulang 16 Des setelah 3.7 (`dist/windows`, `dist/linux`, tidak di-commit; cara build di `docs/build.md`). Rilis terbaru `v1.0.0-beta.2` (17 Des, GitHub Release prerelease, 5 installer). Minta teman dengan Mac mengetes `.dmg` beta.2 (terminal, warna, core lama). Baca `KNOWLEDGE.md` dulu.
+- **Tiket aktif:** tidak ada. 3.9 `done`, di-merge ke `main` lewat PR #8 (sidebar, auto-allow sub-agent opt-in, chat Claude/Codex default on, tour onboarding). **Tiket berikutnya: 4.5 review keamanan** (lalu 4.6, 4.7). TODO di luar tiket ada di bagian "TODO di luar tiket" di bawah.
+- **Branch:** `main` (`ac0e1c85`, tag `v1.0.0-beta.4`). Tiket berikutnya dikerjakan di `feat/<id>-<nama>` dari `main` (AGENTS.md §4–5).
+- **Langkah berikutnya:** rilis terbaru `v1.0.0-beta.4` (20 Des, GitHub Release prerelease, 5 installer dari workflow Release Bundles). Uji live popup chat dan auto-allow sub-agent di installer beta.4, lalu mulai 4.5. Baca `KNOWLEDGE.md` dulu.
 - **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
 
 ### Catatan fase sebelumnya
@@ -114,6 +114,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-20, Claude Code, rilis `v1.0.0-beta.4`: PR #8 (3.9) dan PR #9 (bump versi) di-merge, tag di `ac0e1c85`, Release Bundles sukses, GitHub Release prerelease dengan 5 installer.
 - 2026-12-20, Claude Code + agy (e2g), 3.9 selesai (`feat/3.9-orchestrator-onboarding`, belum di-push): sidebar tidak crash saat orchestrator aktif; opt-in sub-agent tanpa izin + dialog konfirmasi; chat Claude/Codex default on + popup info; tour Settings/Agents/Orchestration + Reset tips. Verify penuh OK.
 - 2026-12-20, Claude Code + agy (e2g), 3.9 dimulai (`feat/3.9-orchestrator-onboarding`): fix sidebar, auto-allow sub-agent opt-in, tour onboarding, chat Claude/Codex default on (AGENTS.md §1 diubah atas keputusan user).
 - 2026-12-18, Claude Code + agy (e2g), fix 3.8 Codex (`fix/3.8-codex-picker-status`): picker Codex memakai model hasil sync + tombol refresh; status Codex 0.179 kembali idle setelah giliran; menu + menampilkan agent dan tab #orch-N mulai di folder project; gambar paste bisa dibuka dan baca gambar dibatasi ke lampiran/pilihan user; jawaban Claude tidak dobel; chat Codex opt-in lewat `codex app-server` resmi (approval on-request, sandbox workspace-write, reviewer user, tanpa akses kredensial).
