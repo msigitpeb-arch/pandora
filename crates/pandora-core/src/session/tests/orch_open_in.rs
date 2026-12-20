@@ -93,7 +93,7 @@ impl TestHarness {
     }
 }
 
-async fn assert_requires_structured_ack(agent: &str, name: &str) {
+async fn assert_structured_ack_default_on_and_opt_out(agent: &str, name: &str) {
     let base = unique_temp_dir(&format!("pandora-sess-{agent}-ack"));
     let mut h = TestHarness::new(base.0.join("data"));
     let repo = base.0.join("repo");
@@ -106,17 +106,32 @@ async fn assert_requires_structured_ack(agent: &str, name: &str) {
         .as_i64()
         .unwrap();
 
-    let no_ack = h
+    let default_ok = h
         .call(
             "orch.create",
-            json!({ "project_id": project_id, "agent": agent, "title": format!("{agent}-no-ack"), "open_in": "chat" }),
+            json!({ "project_id": project_id, "agent": agent, "title": format!("{agent}-default"), "open_in": "chat", "start": true }),
+        )
+        .await
+        .result
+        .unwrap();
+    assert_eq!(default_ok["open_in"], "chat");
+    assert!(default_ok["pane_id"].is_null());
+
+    h.state
+        .store
+        .set_setting(&format!("agent.structured_ack.{agent}"), &json!(false))
+        .unwrap();
+    let turned_off = h
+        .call(
+            "orch.create",
+            json!({ "project_id": project_id, "agent": agent, "title": format!("{agent}-off"), "open_in": "chat" }),
         )
         .await;
-    let err = no_ack.error.unwrap();
+    let err = turned_off.error.unwrap();
     assert_eq!(err.code, ErrorCode::InvalidMessage);
     assert_eq!(
         err.message,
-        format!("Structured chat for {name} is not enabled. Turn it on in Settings > Agents.")
+        format!("Chat for {name} is turned off. Turn it on in Settings > Chat UI.")
     );
 
     h.state
@@ -136,13 +151,13 @@ async fn assert_requires_structured_ack(agent: &str, name: &str) {
 }
 
 #[tokio::test]
-async fn orch_create_claude_requires_structured_ack() {
-    assert_requires_structured_ack("claude", "Claude Code").await;
+async fn orch_create_claude_allows_chat_by_default_and_respects_false() {
+    assert_structured_ack_default_on_and_opt_out("claude", "Claude Code").await;
 }
 
 #[tokio::test]
-async fn orch_create_codex_requires_structured_ack() {
-    assert_requires_structured_ack("codex", "Codex").await;
+async fn orch_create_codex_allows_chat_by_default_and_respects_false() {
+    assert_structured_ack_default_on_and_opt_out("codex", "Codex").await;
 }
 
 #[tokio::test]

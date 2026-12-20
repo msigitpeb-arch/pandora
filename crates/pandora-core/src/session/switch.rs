@@ -71,7 +71,7 @@ impl SessionManager {
             && !crate::rpc_agent::read_structured_ack(&self.store, agent)
         {
             return Err(CoreError::Invalid(format!(
-                "Structured chat for {} is not enabled. Turn it on in Settings > Agents.",
+                "Chat for {} is turned off. Turn it on in Settings > Chat UI.",
                 spec.name
             )));
         }

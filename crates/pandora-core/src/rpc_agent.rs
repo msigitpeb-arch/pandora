@@ -68,9 +68,9 @@ pub async fn dispatch(
 }
 
 pub(crate) fn read_structured_ack(store: &Store, agent_id: &str) -> bool {
-    matches!(
+    !matches!(
         store.get_setting(&format!("agent.structured_ack.{agent_id}")),
-        Ok(Some(serde_json::Value::Bool(true)))
+        Ok(Some(serde_json::Value::Bool(false)))
     )
 }
 
@@ -224,7 +224,7 @@ pub(crate) fn build_start_config(
 }
 
 pub(crate) use crate::rpc_agent_settings::{
-    resolve_agent_args, resolve_agent_bypass, resolve_agent_env,
+    resolve_agent_args, resolve_agent_env, resolve_effective_agent_bypass,
 };
 
 fn parse_start_params(store: &Store, req: &Request) -> Result<ParsedStartParams, Response> {
@@ -239,9 +239,9 @@ fn parse_start_params(store: &Store, req: &Request) -> Result<ParsedStartParams,
         ));
     }
     let resume = parse_resume_param(params.resume.as_deref(), req.id)?;
-    let bypass = params
-        .bypass
-        .unwrap_or_else(|| resolve_agent_bypass(store, &params.agent));
+    let bypass = params.bypass.unwrap_or_else(|| {
+        resolve_effective_agent_bypass(store, &params.agent, params.orchestrator_id)
+    });
     Ok(ParsedStartParams {
         agent: params.agent,
         orchestrator_id: params.orchestrator_id,

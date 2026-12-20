@@ -1,6 +1,7 @@
 import { translate } from '@/i18n/i18n'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { getClientHostedBrowserTourViewer } from './client-hosted-browser-tour-viewer'
+import { SETTINGS_CONTEXTUAL_TOUR_STEP_COPY } from './settings-contextual-tour-step-copy'
 import type { ContextualTourStepId } from '../../../../shared/feature-education/contextual-tours/contextual-tours'
 
 export type LocalizedContextualTourStepCopy = {
@@ -278,7 +279,22 @@ const LOCALIZED_STEP_COPY: Partial<Record<string, StepCopyThunk>> = {
       'components.contextualTours.projectsCollapseAll.intro.action',
       'Got it'
     )
-  })
+  }),
+  'chat-mode-intro-step': () => ({
+    title: translate(
+      'components.contextualTours.chatModeIntro.title',
+      'Chatting with an agent'
+    ),
+    body: translate(
+      'components.contextualTours.chatModeIntro.body',
+      "Chat runs the official agent CLI you are signed in to, so it uses your own plan and limits. Commands and file edits ask for approval unless you give the agent Full access in Settings > Agents. For Claude, Anthropic's terms for your plan apply. Turn chat off per agent in Settings > Chat UI."
+    ),
+    primaryActionLabel: translate(
+      'components.contextualTours.chatModeIntro.action',
+      'Got it'
+    )
+  }),
+  ...SETTINGS_CONTEXTUAL_TOUR_STEP_COPY
 } satisfies Record<ContextualTourStepId, StepCopyThunk>
 
 export function getLocalizedContextualTourStepCopy(

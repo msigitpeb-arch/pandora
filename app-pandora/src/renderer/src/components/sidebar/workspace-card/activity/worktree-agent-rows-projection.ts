@@ -1,8 +1,10 @@
 import { shallow } from '@/store/shallow'
+import { orchestrationContextsEqual } from '@/store/slices/agent-status/orchestration/agent-status-orchestration-context'
 import { structuredAgentSessionOwnerInputs } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import type { DashboardAgentRow } from '@/components/dashboard/rows/dashboard-agent-row'
 import { applyAgentRowLineage } from '@/components/dashboard/rows/agent-row-lineage'
 import type { AppState } from '@/store/types'
+import type { AgentStatusEntry } from '../../../../../../shared/agent-status/contracts/agent-status-types'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { reuseArrayIfEqual } from './worktree-agent-row-selectors'
 import { createWorktreeAgentHostOwnership } from './worktree-agent-host-ownership'
@@ -15,6 +17,18 @@ import { getOrchestrationSettingsSnapshot } from '@/tauri/orchestration/orchestr
 
 export const EMPTY_AGENT_ROWS: DashboardAgentRow[] = []
 
+function entriesEqual(a: AgentStatusEntry, b: AgentStatusEntry): boolean {
+  if (a === b) {
+    return true
+  }
+  const orchestrationEqual =
+    a.orchestration === b.orchestration ||
+    (a.orchestration !== undefined &&
+      b.orchestration !== undefined &&
+      orchestrationContextsEqual(a.orchestration, b.orchestration))
+  return orchestrationEqual && shallow({ ...a, orchestration: b.orchestration }, b)
+}
+
 function reuseUnchangedRows(previous: DashboardAgentRow[], next: DashboardAgentRow[]) {
   const byPaneKey = new Map(previous.map((row) => [row.paneKey, row]))
   return reuseArrayIfEqual(
@@ -24,7 +38,8 @@ function reuseUnchangedRows(previous: DashboardAgentRow[], next: DashboardAgentR
       return old &&
         shallow(old.tab, row.tab) &&
         shallow(old.lineage, row.lineage) &&
-        shallow({ ...old, tab: row.tab, lineage: row.lineage }, row)
+        entriesEqual(old.entry, row.entry) &&
+        shallow({ ...old, tab: row.tab, lineage: row.lineage, entry: row.entry }, row)
         ? old
         : row
     })
@@ -35,6 +50,7 @@ function reuseUnchangedRows(previous: DashboardAgentRow[], next: DashboardAgentR
 export function createWorktreeAgentRowsSelector(worktreeId: string, hostId?: ExecutionHostId) {
   const ownership = hostId ? createWorktreeAgentHostOwnership(worktreeId, hostId) : null
   let previous: DashboardAgentRow[] | undefined
+  let prevOrchestrate: boolean | undefined
   let result = EMPTY_AGENT_ROWS
   return (state: AppState): DashboardAgentRow[] => {
     // The keyed projection owns the workspace's rows; a host only filters them.
@@ -44,6 +60,9 @@ export function createWorktreeAgentRowsSelector(worktreeId: string, hostId?: Exe
       getOrchestrationSettingsSnapshot().enabled &&
       isWorktreeOrchestrator(state, worktreeId)
     if (!ownership || rows.length === 0) {
+      if (rows === previous && prevOrchestrate === orchestrate) {
+        return result
+      }
       const projected = orchestrate
         ? reuseUnchangedRows(
             result,
@@ -53,13 +72,15 @@ export function createWorktreeAgentRowsSelector(worktreeId: string, hostId?: Exe
           )
         : rows
       previous = rows
+      prevOrchestrate = orchestrate
       result = projected
       return projected
     }
-    if (rows === previous && !ownership.stale(state) && !orchestrate) {
+    if (rows === previous && prevOrchestrate === orchestrate && !ownership.stale(state)) {
       return result
     }
     previous = rows
+    prevOrchestrate = orchestrate
     const owned = rows.filter(ownership.record(state, rows))
     const base = orchestrate
       ? projectOrchestratorAgentRows(owned, { enabled: true, isOrchestratorWorkspace: true })

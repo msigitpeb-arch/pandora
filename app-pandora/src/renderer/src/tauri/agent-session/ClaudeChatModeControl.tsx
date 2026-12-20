@@ -6,19 +6,27 @@ import {
   useStructuredChatMode,
   type StructuredChatAgentId
 } from './claude-chat-mode'
-import { ClaudeChatModeDialog } from './ClaudeChatModeDialog'
 
 export { hasStructuredChatToggle }
 
-const CHAT_MODE_DESCRIPTIONS: Record<StructuredChatAgentId, [string, string]> = {
-  claude: [
-    'settings.agents.claudeChatModeDescription',
-    'Allow Claude to open in structured chat mode (stream-json). Terminal mode stays available.'
-  ],
-  codex: [
-    'settings.agents.codexChatModeDescription',
-    'Allow Codex to open in structured chat mode (app-server). Terminal mode stays available.'
-  ]
+const CHAT_MODE_COPY: Record<
+  StructuredChatAgentId,
+  { label: [string, string]; description: [string, string] }
+> = {
+  claude: {
+    label: ['settings.chat.chatMode.claudeLabel', 'Claude'],
+    description: [
+      'settings.chat.chatMode.claudeDescription',
+      'Run Claude in the chat view. Uses the official claude CLI you are signed in to.'
+    ]
+  },
+  codex: {
+    label: ['settings.chat.chatMode.codexLabel', 'Codex'],
+    description: [
+      'settings.chat.chatMode.codexDescription',
+      'Run Codex in the chat view. Uses the official codex CLI you are signed in to.'
+    ]
+  }
 }
 
 function ClaudeChatModeControlInner({
@@ -27,30 +35,19 @@ function ClaudeChatModeControlInner({
   agentId: StructuredChatAgentId
 }): React.JSX.Element {
   const t = useTranslate()
-  const { ack, saving, dialogOpen, handleSwitchChange, confirmEnable, cancelEnable } =
-    useStructuredChatMode(agentId)
-  const label = t('settings.agents.claudeChatMode', 'Chat mode')
-  const [descKey, descFallback] = CHAT_MODE_DESCRIPTIONS[agentId]
+  const { ack, saving, handleSwitchChange } = useStructuredChatMode(agentId)
+  const copy = CHAT_MODE_COPY[agentId]
+  const label = t(...copy.label)
 
   return (
-    <div className="mt-2 @sm/agent-row:pl-10">
-      <SettingsSwitchRow
-        label={label}
-        description={t(descKey, descFallback)}
-        checked={ack}
-        onChange={handleSwitchChange}
-        disabled={saving}
-        ariaLabel={label}
-        className="py-1"
-      />
-      <ClaudeChatModeDialog
-        agentId={agentId}
-        open={dialogOpen}
-        saving={saving}
-        onConfirm={confirmEnable}
-        onCancel={cancelEnable}
-      />
-    </div>
+    <SettingsSwitchRow
+      label={label}
+      description={t(...copy.description)}
+      checked={ack}
+      onChange={handleSwitchChange}
+      disabled={saving}
+      ariaLabel={label}
+    />
   )
 }
 

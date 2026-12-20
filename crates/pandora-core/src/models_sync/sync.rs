@@ -331,21 +331,21 @@ mod tests {
     }
 
     #[test]
-    fn claude_is_excluded_without_ack() {
+    fn claude_is_included_by_default_and_excluded_when_turned_off() {
         let reg = Registry::builtin().unwrap();
         let store = Store::open_in_memory().unwrap();
 
         let ids = eligible_agent_ids(&reg, &store);
-        assert!(!ids.contains(&"claude".to_owned()));
+        assert!(ids.contains(&"claude".to_owned()));
         assert!(!ids.contains(&"gemini".to_owned()));
         assert!(ids.contains(&"agy".to_owned()));
         assert!(ids.contains(&"opencode".to_owned()));
         assert!(ids.contains(&"codex".to_owned()));
 
         store
-            .set_setting("agent.structured_ack.claude", &serde_json::json!(true))
+            .set_setting("agent.structured_ack.claude", &serde_json::json!(false))
             .unwrap();
-        let ids_with_ack = eligible_agent_ids(&reg, &store);
-        assert!(ids_with_ack.contains(&"claude".to_owned()));
+        let ids_turned_off = eligible_agent_ids(&reg, &store);
+        assert!(!ids_turned_off.contains(&"claude".to_owned()));
     }
 }

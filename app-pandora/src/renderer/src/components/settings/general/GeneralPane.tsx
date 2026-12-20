@@ -18,6 +18,7 @@ import {
   getGeneralCliSearchEntries,
   getGeneralNavigationSearchEntries,
   getGeneralPreviewTabsSearchEntry,
+  getGeneralTipsSearchEntry,
   getGeneralUpdatesCardSearchEntries
 } from './general-search'
 import { isUpdateDelaySettingVisible } from '../updates/updates-search'
@@ -38,6 +39,7 @@ import {
 } from './DefaultWorktreeHostSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { GeneralConfirmationsSection } from './GeneralConfirmationsSection'
+import { GeneralTipsResetSection } from './GeneralTipsResetSection'
 import { GeneralSearchResults } from './GeneralSearchResults'
 import { getGeneralSubPageTitle, type GeneralSubPage } from './general-sub-pages'
 import { useOpenInMenuDraft } from './OpenInMenuSetting'
@@ -319,6 +321,9 @@ function GeneralRootSettings({
         </SettingsGroup>
       ) : null}
       <GeneralConfirmationsSection settings={settings} updateSettings={updateSettings} />
+      {matchesSettingsSearch(query, [getGeneralTipsSearchEntry()]) ? (
+        <GeneralTipsResetSection />
+      ) : null}
       {matchesSettingsSearch(query, getGeneralCliSearchEntries()) ? (
         <CliSection
           currentPlatform={getDesktopPlatformFromUserAgent(navigator.userAgent)}

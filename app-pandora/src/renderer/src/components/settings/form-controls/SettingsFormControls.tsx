@@ -24,6 +24,7 @@ type SettingsRowProps = {
   labelAccessory?: React.ReactNode
   alignTop?: boolean
   id?: string
+  tourTarget?: string
   /** The setting the row edits; its declared scope labels the row while Settings shows another host. */
   setting?: keyof GlobalSettings
 }
@@ -39,6 +40,7 @@ export function SettingsRow({
   labelAccessory,
   alignTop,
   id,
+  tourTarget,
   setting
 }: SettingsRowProps): React.JSX.Element {
   const labelElement = (
@@ -50,6 +52,7 @@ export function SettingsRow({
     <div
       id={id}
       data-settings-row=""
+      data-contextual-tour-target={tourTarget}
       className={cn(
         // A narrow host (a bot's right panel) puts the control under the label.
         'flex flex-wrap gap-x-4 gap-y-2',
@@ -87,6 +90,7 @@ type SettingsSwitchRowProps = {
   className?: string
   ariaLabel?: string
   disabled?: boolean
+  tourTarget?: string
   setting?: keyof GlobalSettings
 }
 
@@ -98,6 +102,7 @@ export function SettingsSwitchRow({
   className,
   ariaLabel,
   disabled,
+  tourTarget,
   setting
 }: SettingsSwitchRowProps): React.JSX.Element {
   const switchId = useId()
@@ -110,6 +115,7 @@ export function SettingsSwitchRow({
       description={description}
       descriptionId={descriptionId}
       className={className}
+      tourTarget={tourTarget}
       setting={setting}
       control={
         <Switch
@@ -207,6 +213,7 @@ type NumberFieldProps = {
   className?: string
   disabled?: boolean
   disabledReason?: string
+  tourTarget?: string
 }
 
 export function ColorField({
@@ -262,7 +269,8 @@ export function NumberField({
   suffix,
   className,
   disabled = false,
-  disabledReason
+  disabledReason,
+  tourTarget
 }: NumberFieldProps): React.JSX.Element {
   const t = useTranslate()
   const [draft, setDraft] = useState(Number.isFinite(value) ? String(value) : '')
@@ -307,6 +315,7 @@ export function NumberField({
   return (
     <SettingsRow
       className={className}
+      tourTarget={tourTarget}
       label={label}
       description={
         description || defaultValue !== undefined ? (

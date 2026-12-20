@@ -26,6 +26,10 @@ export type FeatureInteractionId =
   | 'markdown-file-created'
   | 'workspace-creation'
   | 'projects-collapse-all'
+  | 'chat-mode-intro'
+  | 'settings-intro'
+  | 'agents-setup'
+  | 'orchestration-setup'
   | 'agent-browser-setup'
   | 'agent-browser-use'
   | 'agent-orchestration-setup'
@@ -170,7 +174,11 @@ export const FEATURE_INTERACTIONS = [
   {
     id: 'workspace-cleanup',
     interaction: 'workspace disk space scan, review, or cleanup action used'
-  }
+  },
+  { id: 'chat-mode-intro', interaction: 'chat tab opened' },
+  { id: 'settings-intro', interaction: 'settings opened' },
+  { id: 'agents-setup', interaction: 'settings agents pane opened' },
+  { id: 'orchestration-setup', interaction: 'settings orchestration pane opened' }
 ] as const satisfies readonly FeatureInteractionDefinition[]
 
 export const FEATURE_INTERACTION_IDS = FEATURE_INTERACTIONS.map((feature) => feature.id) as [

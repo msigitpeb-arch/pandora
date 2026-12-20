@@ -12,8 +12,8 @@ import {
 
 const mockState = vi.hoisted(() => ({
   tauri: true,
-  ack: false,
-  codexAck: false,
+  ack: true as boolean | undefined,
+  codexAck: true as boolean | undefined,
   coreCall: vi.fn()
 }))
 
@@ -29,6 +29,7 @@ import { TAURI_AGENT_SESSION_CAPABILITIES } from './capabilities'
 import {
   CLAUDE_STRUCTURED_ACK_SETTING_KEY,
   hasStructuredChatToggle,
+  readStructuredChatAck,
   structuredAckSettingKey
 } from './claude-chat-mode'
 import { ClaudeChatModeControl } from './ClaudeChatModeControl'
@@ -47,7 +48,7 @@ function installMockCoreCall(): void {
             models: [{ id: 'sonnet', name: 'Sonnet' }],
             effort_values: [],
             ack_required: true,
-            ack: mockState.ack
+            ...(mockState.ack === undefined ? {} : { ack: mockState.ack })
           }
         },
         {
@@ -59,7 +60,7 @@ function installMockCoreCall(): void {
             models: [{ id: 'gpt-6.3-astra', name: 'GPT-6.3 Astra' }],
             effort_values: [],
             ack_required: true,
-            ack: mockState.codexAck
+            ...(mockState.codexAck === undefined ? {} : { ack: mockState.codexAck })
           }
         },
         {
@@ -89,8 +90,8 @@ function settingSetCalls() {
 describe('ClaudeChatModeControl', () => {
   beforeEach(() => {
     mockState.tauri = true
-    mockState.ack = false
-    mockState.codexAck = false
+    mockState.ack = true
+    mockState.codexAck = true
     mockState.coreCall.mockReset()
     installMockCoreCall()
     forgetHostStructuredAgents([LOCAL_EXECUTION_HOST_ID])
@@ -106,78 +107,27 @@ describe('ClaudeChatModeControl', () => {
     forgetHostStructuredAgents([LOCAL_EXECUTION_HOST_ID])
   })
 
-  it('opens the risk dialog on off -> on without calling setting.set', async () => {
-    render(<ClaudeChatModeControl />)
+  it('defaults readStructuredChatAck to true unless chat.ack is explicitly false', async () => {
+    mockState.ack = undefined
+    await expect(readStructuredChatAck('claude')).resolves.toBe(true)
 
-    const toggle = screen.getByRole('switch', { name: 'Chat mode' })
-    await waitFor(() => expect(mockState.coreCall).toHaveBeenCalledWith('agent.list', {}))
-    expect(toggle.getAttribute('aria-checked')).toBe('false')
-
-    fireEvent.click(toggle)
-
-    expect(screen.getByRole('dialog')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Enable Claude chat mode?' })).toBeTruthy()
-    expect(
-      screen.getByText(/Pandora never reads, stores, or sends your Claude credentials\./)
-    ).toBeTruthy()
-    expect(
-      screen.getByText(/put your account at risk of limits, suspension, or a ban\./)
-    ).toBeTruthy()
-    expect(
-      screen.getByText(/Terminal mode stays available and is the safest option\./)
-    ).toBeTruthy()
-    expect(settingSetCalls()).toHaveLength(0)
-  })
-
-  it('disables Enable until the risk checkbox is checked, then writes ack true once', async () => {
-    render(<ClaudeChatModeControl />)
-    await waitFor(() => expect(mockState.coreCall).toHaveBeenCalledWith('agent.list', {}))
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Chat mode' }))
-
-    const enableButton = screen.getByRole('button', {
-      name: 'Enable chat mode'
-    }) as HTMLButtonElement
-    expect(enableButton.disabled).toBe(true)
-
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'I understand the risk to my Claude account' })
-    )
-    expect(enableButton.disabled).toBe(false)
-
-    fireEvent.click(enableButton)
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(settingSetCalls()).toEqual([
-      ['setting.set', { key: CLAUDE_STRUCTURED_ACK_SETTING_KEY, value: true }]
-    ])
-    expect(screen.getByRole('switch', { name: 'Chat mode' }).getAttribute('aria-checked')).toBe(
-      'true'
-    )
-  })
-
-  it('closes on Cancel without calling setting.set', async () => {
-    render(<ClaudeChatModeControl />)
-    await waitFor(() => expect(mockState.coreCall).toHaveBeenCalledWith('agent.list', {}))
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Chat mode' }))
-    expect(screen.getByRole('dialog')).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(settingSetCalls()).toHaveLength(0)
-    expect(screen.getByRole('switch', { name: 'Chat mode' }).getAttribute('aria-checked')).toBe(
-      'false'
-    )
-  })
-
-  it('turns off on -> off immediately with setting.set false and no dialog', async () => {
     mockState.ack = true
+    await expect(readStructuredChatAck('claude')).resolves.toBe(true)
+
+    mockState.ack = false
+    await expect(readStructuredChatAck('claude')).resolves.toBe(false)
+
+    mockState.coreCall.mockResolvedValueOnce([])
+    await expect(readStructuredChatAck('codex')).resolves.toBe(true)
+  })
+
+  it('defaults switch to on when chat.ack is omitted and saves false on turn off without dialog', async () => {
+    mockState.ack = undefined
     render(<ClaudeChatModeControl />)
 
-    const toggle = screen.getByRole('switch', { name: 'Chat mode' })
-    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'))
+    const toggle = screen.getByRole('switch', { name: 'Claude' })
+    await waitFor(() => expect(mockState.coreCall).toHaveBeenCalledWith('agent.list', {}))
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
 
     fireEvent.click(toggle)
 
@@ -190,21 +140,37 @@ describe('ClaudeChatModeControl', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('false')
   })
 
+  it('turns on off -> on immediately with setting.set true and no dialog', async () => {
+    mockState.ack = false
+    render(<ClaudeChatModeControl />)
+
+    const toggle = screen.getByRole('switch', { name: 'Claude' })
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'))
+
+    fireEvent.click(toggle)
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() =>
+      expect(settingSetCalls()).toEqual([
+        ['setting.set', { key: CLAUDE_STRUCTURED_ACK_SETTING_KEY, value: true }]
+      ])
+    )
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+  })
+
   it('refreshes agentSession.agents and host structured roster to include claude after enabling', async () => {
+    mockState.ack = false
     const beforeRpc = await handleAgentSessionAgents()
     expect(beforeRpc.ok).toBe(true)
     if (beforeRpc.ok) {
-      expect(beforeRpc.result.agents.map((entry) => entry.agent)).toEqual(['antigravity'])
+      expect(beforeRpc.result.agents.map((entry) => entry.agent)).toEqual(['codex', 'antigravity'])
     }
 
     render(<ClaudeChatModeControl />)
-    await waitFor(() => expect(mockState.coreCall).toHaveBeenCalledWith('agent.list', {}))
+    const toggle = screen.getByRole('switch', { name: 'Claude' })
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'))
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Chat mode' }))
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'I understand the risk to my Claude account' })
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Enable chat mode' }))
+    fireEvent.click(toggle)
 
     await waitFor(() => {
       const roster = readHostStructuredAgents(LOCAL_EXECUTION_HOST_ID, undefined)
@@ -215,7 +181,11 @@ describe('ClaudeChatModeControl', () => {
     const afterRpc = await handleAgentSessionAgents()
     expect(afterRpc.ok).toBe(true)
     if (afterRpc.ok) {
-      expect(afterRpc.result.agents.map((entry) => entry.agent)).toEqual(['claude', 'antigravity'])
+      expect(afterRpc.result.agents.map((entry) => entry.agent)).toEqual([
+        'claude',
+        'codex',
+        'antigravity'
+      ])
     }
   })
 
@@ -224,7 +194,7 @@ describe('ClaudeChatModeControl', () => {
     const { container } = render(<ClaudeChatModeControl />)
 
     expect(container.innerHTML).toBe('')
-    expect(screen.queryByRole('switch', { name: 'Chat mode' })).toBeNull()
+    expect(screen.queryByRole('switch', { name: 'Claude' })).toBeNull()
     expect(mockState.coreCall).not.toHaveBeenCalled()
   })
 
@@ -235,33 +205,21 @@ describe('ClaudeChatModeControl', () => {
     expect(hasStructuredChatToggle('gemini')).toBe(false)
   })
 
-  it('requires checkbox confirmation for codex and sets agent.structured_ack.codex', async () => {
+  it('saves agent.structured_ack.codex immediately on toggle without dialog', async () => {
+    mockState.codexAck = false
     render(<ClaudeChatModeControl agentId="codex" />)
 
-    const toggle = screen.getByRole('switch', { name: 'Chat mode' })
-    await waitFor(() => expect(mockState.coreCall).toHaveBeenCalledWith('agent.list', {}))
-    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    const toggle = screen.getByRole('switch', { name: 'Codex' })
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'))
 
     fireEvent.click(toggle)
 
-    expect(screen.getByRole('heading', { name: 'Enable Codex chat mode?' })).toBeTruthy()
-    expect(screen.getByText(/codex app-server \(marked experimental by OpenAI\)/)).toBeTruthy()
-    expect(screen.getByText(/Pandora never reads, stores, or sends your Codex credentials\./)).toBeTruthy()
-    expect(screen.getByText(/OpenAI's terms apply as in the Codex CLI\./)).toBeTruthy()
-    expect(screen.getByText(/Terminal mode stays the safest default\./)).toBeTruthy()
-
-    const enableButton = screen.getByRole('button', { name: 'Enable chat mode' }) as HTMLButtonElement
-    expect(enableButton.disabled).toBe(true)
-
-    fireEvent.click(screen.getByRole('checkbox', { name: 'I understand' }))
-    expect(enableButton.disabled).toBe(false)
-
-    fireEvent.click(enableButton)
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(settingSetCalls()).toEqual([
-      ['setting.set', { key: 'agent.structured_ack.codex', value: true }]
-    ])
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() =>
+      expect(settingSetCalls()).toEqual([
+        ['setting.set', { key: 'agent.structured_ack.codex', value: true }]
+      ])
+    )
     expect(toggle.getAttribute('aria-checked')).toBe('true')
   })
 })

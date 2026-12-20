@@ -20,7 +20,20 @@ async fn agent_list_includes_chat_for_agy_and_claude() {
     let claude = arr.iter().find(|x| x["id"] == "claude").unwrap();
     assert_eq!(claude["chat"]["protocol"], "claude_stream");
     assert_eq!(claude["chat"]["ack_required"], true);
-    assert_eq!(claude["chat"]["ack"], false);
+    assert_eq!(claude["chat"]["ack"], true);
+
+    store
+        .set_setting("agent.structured_ack.claude", &json!(false))
+        .unwrap();
+    let resp_off = handle_list(&reg, &store, 2).await;
+    let items_off = resp_off.result.unwrap();
+    let claude_off = items_off
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["id"] == "claude")
+        .unwrap();
+    assert_eq!(claude_off["chat"]["ack"], false);
     assert!(!claude["chat"]["models"].as_array().unwrap().is_empty());
     assert!(!claude["effort_values"].as_array().unwrap().is_empty());
     assert!(claude["docs_url"].as_str().unwrap().starts_with("https://"));
@@ -166,7 +179,7 @@ async fn agent_list_exposes_cached_models_without_structured_spec() {
     let codex = arr.iter().find(|x| x["id"] == "codex").unwrap();
     assert_eq!(codex["chat"]["protocol"], "codex_app_server");
     assert_eq!(codex["chat"]["ack_required"], true);
-    assert_eq!(codex["chat"]["ack"], false);
+    assert_eq!(codex["chat"]["ack"], true);
     assert_eq!(
         codex["models"],
         json!([

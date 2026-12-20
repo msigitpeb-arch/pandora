@@ -7,10 +7,12 @@ import type { NativeChatViewProps } from './native-chat-view-types'
 import { NativeChatPaneFileDropSurface } from './attachments/intake/NativeChatPaneFileDropSurface'
 import { NativeChatTabTranscriptScope } from './native-chat-transcript-scope'
 import { NativeChatWorkersProvider } from './native-chat-workers-context'
+import { useContextualTour } from '@/components/contextual-tours/use-contextual-tour'
 
 export type { NativeChatViewProps } from './native-chat-view-types'
 
 export default function NativeChatView(props: NativeChatViewProps): React.JSX.Element {
+  useContextualTour('chat-mode-intro', props.isVisible)
   return (
     <NativeChatPaneFileDropSurface className="relative flex h-full min-h-0 min-w-0 w-full">
       {props.mode === 'structured' ? (

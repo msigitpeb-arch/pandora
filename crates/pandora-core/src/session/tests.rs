@@ -1,5 +1,6 @@
 mod acp_config_and_errors;
 mod acp_flow;
+mod auto_allow;
 mod auto_title;
 mod cancel_force_stop;
 mod claude_dedupe;

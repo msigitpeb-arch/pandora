@@ -75,7 +75,11 @@ export const FEATURE_INTERACTION_CATEGORY_BY_ID = {
   'tab-splits': 'terminal',
   'usage-tracking': 'settings',
   'voice-dictation': 'voice',
-  'workspace-cleanup': 'workspace'
+  'workspace-cleanup': 'workspace',
+  'chat-mode-intro': 'agent',
+  'settings-intro': 'settings',
+  'agents-setup': 'settings',
+  'orchestration-setup': 'settings'
 } as const satisfies Record<FeatureInteractionId, FeatureInteractionCategory>
 
 export function getFeatureInteractionCategory(

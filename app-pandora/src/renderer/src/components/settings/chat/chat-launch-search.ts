@@ -4,9 +4,15 @@ import type { SettingsSearchEntry } from '../search/settings-search'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 
 export const CHAT_LAUNCH_DEFAULT_SECTION_ID = 'chat-launch-default'
+export const CHAT_MODE_SECTION_ID = 'chat-mode'
 
 export function getChatLaunchEntriesByKey(t: Translate = translate) {
   return {
+    chatMode: {
+      targetSectionId: CHAT_MODE_SECTION_ID,
+      title: t('settings.chat.chatMode.title', 'Chat mode'),
+      keywords: ['Claude', 'Codex', 'chat', 'CLI']
+    },
     default: {
       targetSectionId: CHAT_LAUNCH_DEFAULT_SECTION_ID,
       title: t('settings.chat.launch.toggle', 'Use Chat UI by default'),

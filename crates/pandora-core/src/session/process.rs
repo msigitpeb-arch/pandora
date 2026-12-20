@@ -7,7 +7,7 @@ use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use super::stderr::StderrBuffer;
 use crate::agents::spec::Protocol;
 use crate::agents::{build_args, AgentSpec, LaunchOptions, Resume};
-use crate::rpc_agent::{find_binary_core, resolve_agent_bypass};
+use crate::rpc_agent::{find_binary_core, resolve_effective_agent_bypass};
 use crate::store::Store;
 use crate::CoreError;
 
@@ -79,7 +79,7 @@ pub async fn spawn_structured_process(
     effort: Option<&str>,
     agent_session_id: Option<&str>,
 ) -> Result<SpawnedProcess, CoreError> {
-    let bypass = resolve_agent_bypass(store, &spec.id);
+    let bypass = resolve_effective_agent_bypass(store, &spec.id, Some(orch_id));
     let (args, session_id) = resolve_launch_args(spec, model, effort, bypass, agent_session_id)?;
     let bin = find_binary_core(spec).await?;
     let env_map = build_session_env(store, orch_id);

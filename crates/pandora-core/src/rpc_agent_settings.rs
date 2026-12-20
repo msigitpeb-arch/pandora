@@ -11,6 +11,21 @@ pub(crate) fn resolve_agent_bypass(store: &Store, agent_id: &str) -> bool {
     )
 }
 
+pub(crate) fn resolve_effective_agent_bypass(
+    store: &Store,
+    agent_id: &str,
+    orch_id: Option<i64>,
+) -> bool {
+    if resolve_agent_bypass(store, agent_id) {
+        return true;
+    }
+    let Some(id) = orch_id else {
+        return false;
+    };
+    let is_child = matches!(store.get_orchestrator(id), Ok(Some(o)) if o.parent_id.is_some());
+    is_child && crate::orch::chat_dispatch::is_subagent_auto_allow(store)
+}
+
 pub(crate) fn resolve_agent_args(store: &Store, agent_id: &str) -> Vec<String> {
     let Ok(Some(Value::Array(items))) = store.get_setting(&format!("agent.args.{agent_id}")) else {
         return Vec::new();
@@ -42,9 +57,12 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{resolve_agent_args, resolve_agent_bypass, resolve_agent_env};
+    use super::{
+        resolve_agent_args, resolve_agent_bypass, resolve_agent_env, resolve_effective_agent_bypass,
+    };
     use crate::agents::{build_args, LaunchOptions, Registry};
     use crate::rpc_agent::build_start_config;
+    use crate::store::orchestrator::NewOrchestrator;
 
     #[test]
     fn resolves_args_and_env_and_strips_bypass_when_disabled() {
@@ -124,5 +142,79 @@ mod tests {
                 "3"
             ]
         );
+    }
+
+    #[test]
+    fn effective_bypass_applies_auto_allow_only_to_child_orchestrator() {
+        let store = crate::store::Store::open_in_memory().expect("open store");
+        let proj = store.insert_project("/tmp/repo", "repo").expect("project");
+        let root = store
+            .insert_orchestrator(NewOrchestrator {
+                project_id: proj.id,
+                number: 1,
+                slug: Some("root"),
+                agent: "agy",
+                worktree_path: Some("/tmp/wt-root"),
+                branch: Some("main"),
+            })
+            .expect("root");
+        let child = store
+            .insert_orchestrator_with_parent(
+                NewOrchestrator {
+                    project_id: proj.id,
+                    number: 2,
+                    slug: Some("child"),
+                    agent: "agy",
+                    worktree_path: Some("/tmp/wt-root"),
+                    branch: Some("main"),
+                },
+                Some(root.id),
+            )
+            .expect("child");
+
+        assert!(!resolve_effective_agent_bypass(
+            &store,
+            "agy",
+            Some(child.id)
+        ));
+
+        store
+            .set_setting("orchestration.enabled", &json!(true))
+            .expect("enable orch");
+        assert!(!resolve_effective_agent_bypass(
+            &store,
+            "agy",
+            Some(child.id)
+        ));
+
+        store
+            .set_setting("orchestration.auto_allow_subagents", &json!(true))
+            .expect("enable auto allow");
+        assert!(resolve_effective_agent_bypass(
+            &store,
+            "agy",
+            Some(child.id)
+        ));
+        assert!(!resolve_effective_agent_bypass(
+            &store,
+            "agy",
+            Some(root.id)
+        ));
+        assert!(!resolve_effective_agent_bypass(&store, "agy", None));
+
+        store
+            .set_setting("orchestration.enabled", &json!(false))
+            .expect("disable orch");
+        assert!(!resolve_effective_agent_bypass(
+            &store,
+            "agy",
+            Some(child.id)
+        ));
+
+        store
+            .set_setting("agent.bypass.agy", &json!(true))
+            .expect("enable agent bypass");
+        assert!(resolve_effective_agent_bypass(&store, "agy", Some(root.id)));
+        assert!(resolve_effective_agent_bypass(&store, "agy", None));
     }
 }

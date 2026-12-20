@@ -1,4 +1,5 @@
 import { BROWSER_EXTENSION_DISCOVERY_TOUR } from '../../browser/extensions/browser-extension-discovery-tour'
+import { SETTINGS_CONTEXTUAL_TOURS } from './settings-contextual-tours'
 import type { FeatureInteractionId } from '../interactions/feature-interaction-catalog'
 
 export type ContextualTourId =
@@ -12,6 +13,10 @@ export type ContextualTourId =
   | 'floating-workspace'
   | 'workspace-creation'
   | 'projects-collapse-all'
+  | 'chat-mode-intro'
+  | 'settings-intro'
+  | 'agents-setup'
+  | 'orchestration-setup'
 
 export type ContextualTourStepControl =
   | { kind: 'auto-rename-branch-from-work' }
@@ -274,7 +279,24 @@ export const CONTEXTUAL_TOURS = [
         targetSelector: '[data-contextual-tour-target="workspace-creation-agent"]'
       }
     ]
-  }
+  },
+  {
+    id: 'chat-mode-intro',
+    kind: 'announcement',
+    preserveFocus: true,
+    steps: [
+      {
+        id: 'chat-mode-intro-step',
+        title: 'Chatting with an agent',
+        body: "Chat runs the official agent CLI you are signed in to, so it uses your own plan and limits. Commands and file edits ask for approval unless you give the agent Full access in Settings > Agents. For Claude, Anthropic's terms for your plan apply. Turn chat off per agent in Settings > Chat UI.",
+        targetSelector: '[data-contextual-tour-target="chat-composer"]',
+        requiredForStart: true,
+        preferredPlacement: 'top',
+        primaryAction: { kind: 'complete', label: 'Got it' }
+      }
+    ]
+  },
+  ...SETTINGS_CONTEXTUAL_TOURS
 ] as const satisfies readonly ContextualTour[]
 
 export type ContextualTourStepId = (typeof CONTEXTUAL_TOURS)[number]['steps'][number]['id']

@@ -225,6 +225,21 @@ type GeneralPaneSearchOptions = GeneralUpdateSearchOptions & {
   includeDefaultWorktreeHost?: boolean
 }
 
+export const getGeneralTipsSearchEntry = createLocalizedCatalog((): SettingsSearchEntry => ({
+  title: translate('settings.general.tips.title', 'Show tips again'),
+  description: translate(
+    'settings.general.tips.description',
+    'Reset dismissed onboarding tours and feature tips so they appear again.'
+  ),
+  keywords: [
+    ...translateSearchKeyword('settings.general.tips.keyword.tips', 'tips'),
+    ...translateSearchKeyword('settings.general.tips.keyword.tours', 'tours'),
+    ...translateSearchKeyword('settings.general.tips.keyword.onboarding', 'onboarding'),
+    ...translateSearchKeyword('settings.general.tips.keyword.reset', 'reset'),
+    ...translateSearchKeyword('settings.general.tips.keyword.hints', 'hints')
+  ]
+}))
+
 export function getGeneralPaneSearchEntries(
   options: GeneralPaneSearchOptions = {}
 ): SettingsSearchEntry[] {
@@ -235,6 +250,7 @@ export function getGeneralPaneSearchEntries(
       : [getDefaultWorktreeHostSearchEntry()]),
     ...getGeneralNavigationSearchEntries(),
     ...Object.values(getGeneralConfirmationSearchEntries()),
+    getGeneralTipsSearchEntry(),
     ...getGeneralDestinationSearchEntries(),
     ...(options.includeProjectRuntime === false ? [] : getGeneralProjectRuntimeSearchEntries()),
     ...getGeneralEditorSearchEntries(),

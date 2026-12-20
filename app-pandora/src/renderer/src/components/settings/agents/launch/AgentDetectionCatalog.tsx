@@ -96,6 +96,7 @@ export function AgentDetectionCatalog({
           detectionFailed ? 'failed' : detectionPending ? 'pending' : 'ready'
         }
         id={AGENTS_INSTALLED_SECTION_ID}
+        data-contextual-tour-target="agents-installed"
         tabIndex={-1}
         className="space-y-10 scroll-mt-8 outline-none"
       >

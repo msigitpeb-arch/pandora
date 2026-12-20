@@ -3,6 +3,7 @@ mod acp_config;
 mod acp_parse;
 pub mod adapter;
 pub mod attachments;
+mod auto_allow;
 mod cancel;
 pub mod claude;
 mod claude_auth;

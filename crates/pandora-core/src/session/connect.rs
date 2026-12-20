@@ -11,7 +11,7 @@ use super::codex::CodexAdapter;
 use super::history::read_setting_str;
 use crate::agents::spec::Protocol;
 use crate::agents::AgentSpec;
-use crate::rpc_agent::resolve_agent_bypass;
+use crate::rpc_agent::resolve_effective_agent_bypass;
 use crate::store::orchestrator::Orchestrator;
 use crate::store::Store;
 use crate::CoreError;
@@ -86,7 +86,7 @@ where
     R: AsyncRead + Unpin + Send + 'static,
     W: AsyncWrite + Unpin + Send + 'static,
 {
-    let bypass = resolve_agent_bypass(store, &spec.id);
+    let bypass = resolve_effective_agent_bypass(store, &spec.id, Some(orch.id));
     let (codex, info, rx) = CodexAdapter::connect(
         reader,
         writer,

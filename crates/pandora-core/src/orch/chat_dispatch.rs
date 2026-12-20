@@ -18,12 +18,21 @@ use crate::CoreError;
 
 pub const DEFAULT_MAX_WORKERS: usize = 3;
 
-pub(crate) fn is_orchestration_enabled(store: &Store) -> bool {
-    match store.get_setting("orchestration.enabled") {
+fn read_bool_setting(store: &Store, key: &str) -> bool {
+    match store.get_setting(key) {
         Ok(Some(Value::Bool(b))) => b,
         Ok(Some(Value::String(s))) => s == "true",
         _ => false,
     }
+}
+
+pub(crate) fn is_orchestration_enabled(store: &Store) -> bool {
+    read_bool_setting(store, "orchestration.enabled")
+}
+
+pub(crate) fn is_subagent_auto_allow(store: &Store) -> bool {
+    is_orchestration_enabled(store)
+        && read_bool_setting(store, "orchestration.auto_allow_subagents")
 }
 
 pub(crate) fn max_workers_limit(store: &Store) -> usize {
