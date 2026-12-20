@@ -83,6 +83,8 @@ To build release installers locally:
 pnpm -C app bundle
 ```
 
+Or double-click the launcher for your OS in the repo root: `build-windows.cmd`, `build-macos.command`, or `build-linux.sh`. Each one checks the toolchain, offers to install what is missing, builds, and puts the installers in `dist/windows/`, `dist/macos/`, or `dist/linux/`. Clone the repo with git first; a ZIP download does not build.
+
 See [docs/build.md](docs/build.md) for platform-specific packaging details, including building Linux bundles via Docker on Windows.
 
 ## Contributing
