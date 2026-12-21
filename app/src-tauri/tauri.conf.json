@@ -39,7 +39,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "PANDORA_UPDATER_PUBKEY_PLACEHOLDER",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDcyMDAwMzc0MDdBMjY3QTUKUldTbFo2SUhkQU1BY2tWeCtsV0QzYkpTT2NUSEZlSUtBeUs1S1pMVHVZL0p3NnBTOWZ5bnBPbk8K",
       "endpoints": [
         "https://github.com/msigitpeb-arch/pandora/releases/latest/download/latest.json"
       ],
