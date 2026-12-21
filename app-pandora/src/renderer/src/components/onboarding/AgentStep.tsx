@@ -15,6 +15,7 @@ import { cn } from '@/lib/class-names'
 import type { AgentSurface } from './use-onboarding-flow-types'
 import { AgentPickerButton, AgentSectionHeader } from './AgentPickerButton'
 import { YoloPermissionsControl } from './YoloPermissionsControl'
+import { AgentSignInNotice } from './AgentSignInNotice'
 import {
   AgentSurfaceModeRow,
   ChatModeTerminalTip,
@@ -59,7 +60,7 @@ export function AgentStep({
   chatAgents = NO_CHAT_AGENTS,
   chatDetected = null,
   nativeChatProviders,
-  yoloPermissions = true,
+  yoloPermissions = false,
   onYoloPermissionsChange
 }: AgentStepProps) {
   const t = useTranslate()
@@ -105,6 +106,10 @@ export function AgentStep({
     selectedAgent &&
     !availableDetected.has(selectedAgent) &&
     (!chatMode || !chatAgents.includes(selectedAgent) || chatDetected !== null)
+      ? agentCatalog.find((a) => a.id === selectedAgent)
+      : undefined
+  const selectedDetectedEntry =
+    selectedAgent && detectedSet.has(selectedAgent)
       ? agentCatalog.find((a) => a.id === selectedAgent)
       : undefined
   const selectedTerminalOnly =
@@ -194,6 +199,12 @@ export function AgentStep({
             <ExternalLink className="size-3" />
           </Button>
         </div>
+      )}
+      {selectedDetectedEntry && (
+        <AgentSignInNotice
+          agentId={selectedDetectedEntry.id}
+          agentLabel={selectedDetectedEntry.label}
+        />
       )}
       <section
         ref={gridFades.ref}

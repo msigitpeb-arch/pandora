@@ -4,6 +4,7 @@
   "description": "Capability for the main window",
   "windows": ["main"],
   "permissions": [
+    "core:app:allow-version",
     "core:event:default",
     "core:window:allow-is-focused",
     "core:window:allow-set-title",
@@ -12,6 +13,8 @@
     "core:window:allow-toggle-maximize",
     "core:window:allow-close",
     "core:window:allow-is-maximized",
-    "dialog:allow-open"
+    "dialog:allow-open",
+    "process:allow-restart",
+    "updater:default"
   ]
 }

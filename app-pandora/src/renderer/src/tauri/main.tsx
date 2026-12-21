@@ -13,7 +13,10 @@ import { installAppKeyboardRouter } from '../lib/keyboard/app-keyboard-router'
 import { installBodyOverlayAttributes } from '../lib/overlay-interaction/body-overlay-attributes'
 import { installPandoraI18nBrand } from './brand/i18n-brand'
 import { installTauriChildChatTabSync } from './agent-session/child-tab-sync'
+import { normalizeAutomaticUpdateMode } from '../../../shared/updater/automatic-update-mode'
 import { hydrateTauriPersistence } from './api/settings-api'
+import { startAutomaticUpdateCheck } from './api/updater-api'
+import { isTauriRuntime } from './core/core-client'
 import { installTauriSettingsShortcut } from './settings-shortcut'
 import { installTauriPreloadApi } from './tauri-preload-api'
 import { installTauriWindowDrag } from './window-drag'
@@ -58,6 +61,12 @@ function TauriRoot(): React.JSX.Element {
 
 async function bootRenderer(): Promise<void> {
   await hydrateTauriPersistence().catch(() => undefined)
+  if (!import.meta.env.DEV && isTauriRuntime()) {
+    const settings = window.api.settings.getSync()
+    void startAutomaticUpdateCheck(
+      normalizeAutomaticUpdateMode(settings?.automaticUpdateMode, settings?.automaticUpdates)
+    )
+  }
   const rootElement = document.getElementById('root')
   if (!rootElement) {
     throw new Error('Renderer root element not found.')
