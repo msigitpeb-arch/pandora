@@ -1,6 +1,6 @@
 # Build dan Packaging Pandora
 
-Panduan membangun installer **Pandora** (`1.0.0-beta.4`, unsigned, tanpa updater).
+Panduan membangun installer **Pandora** (`1.0.0-beta.4`).
 
 ## Prasyarat Umum
 
@@ -97,6 +97,22 @@ Karena seluruh installer berstatus **unsigned**:
   ```bash
   xattr -dr com.apple.quarantine /Applications/Pandora.app
   ```
+
+## Updater
+
+Workflow `.github/workflows/release.yml` dapat menerbitkan artefak pembaruan bertanda tangan (`createUpdaterArtifacts` aktif lewat `app/src-tauri/tauri.updater.conf.json` hanya di CI; build lokal tetap berjalan tanpa signing key).
+
+1. **Buat pasangan kunci di luar repo:**
+   ```powershell
+   pnpm -C app tauri signer generate -w <path-di-luar-repo>\pandora.key
+   ```
+   Jangan pernah menyimpan private key atau password di dalam repo.
+2. **Simpan GitHub Secrets** di repository (`Settings → Secrets and variables → Actions`):
+   - `TAURI_SIGNING_PRIVATE_KEY`: isi file private key.
+   - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: password kunci tersebut.
+3. **Pasang public key** hasil generate ke `plugins.updater.pubkey` di `app/src-tauri/tauri.conf.json` (menggantikan `PANDORA_UPDATER_PUBKEY_PLACEHOLDER`).
+4. **Rilis tag `v*`:** job `publish` membuat **draft** GitHub Release berisi semua installer, file `.sig`, dan `latest.json` (dibuat oleh `scripts/updater-manifest.mjs`). Terbitkan draft tersebut sebagai **normal release** (bukan prerelease) agar endpoint `releases/latest/download/latest.json` dapat diakses oleh aplikasi.
+5. **Catatan dukungan platform:** paket `.deb` tidak mendukung self-update otomatis; pembaruan otomatis didukung pada NSIS (`.exe`), AppImage, dan macOS (`.app.tar.gz`).
 
 ## Lokasi Data Aplikasi
 

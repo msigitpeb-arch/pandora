@@ -77,7 +77,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 4.3 | Resume dan pemulihan | done | e1eb878d | live 11/11 termasuk kill core |
 | 4.4 | Performa | done | d23c9617 | 1 jam 10 terminal, tanpa kebocoran |
 | 4.5 | Review keamanan | done | `4ba312f4` | |
-| 4.6 | Paket dan onboarding | todo | | |
+| 4.6 | Paket dan onboarding | doing | | |
 | 4.7 | Rilis v1 | todo | | |
 
 ## TODO di luar tiket

@@ -18,6 +18,8 @@ use tauri::{DragDropEvent, Manager, RunEvent, WindowEvent};
 pub fn run() {
     let built = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(CoreBridge::default())
         .manage(attachments::AllowedImagePaths::default())
         .on_window_event(|window, event| {

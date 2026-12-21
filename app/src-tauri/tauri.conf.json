@@ -36,5 +36,16 @@
         "uninstallerIcon": "icons/icon.ico"
       }
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "PANDORA_UPDATER_PUBKEY_PLACEHOLDER",
+      "endpoints": [
+        "https://github.com/msigitpeb-arch/pandora/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
