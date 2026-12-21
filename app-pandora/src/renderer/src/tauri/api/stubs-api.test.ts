@@ -25,6 +25,18 @@ const mockState = vi.hoisted(() => {
   return { coreStore: new Map<string, string>(), coreCall: vi.fn() }
 })
 
+vi.mock('@tauri-apps/plugin-updater', () => ({
+  check: vi.fn().mockResolvedValue(null)
+}))
+
+vi.mock('@tauri-apps/plugin-process', () => ({
+  relaunch: vi.fn().mockResolvedValue(undefined)
+}))
+
+vi.mock('@tauri-apps/api/app', () => ({
+  getVersion: vi.fn().mockResolvedValue('1.0.0-beta.4')
+}))
+
 vi.mock('../core/core-client', () => ({
   isTauriRuntime: () => false,
   coreCall: (...args: unknown[]) => mockState.coreCall(...args)
@@ -43,13 +55,13 @@ describe('tauri safe stubs', () => {
     window.localStorage.clear()
   })
 
-  it('updater returns idle status and refuses network/install', async () => {
+  it('updater returns idle status and refuses install before download', async () => {
     const updater = createTauriUpdaterApi()
     expect(await updater.getStatus()).toEqual({ state: 'idle' })
     await expect(updater.check()).resolves.toBeUndefined()
     expect(await updater.quitAndInstall()).toEqual({
       accepted: false,
-      reason: 'unsupported-install'
+      reason: 'version-mismatch'
     })
     expect(typeof updater.onStatus(() => {})).toBe('function')
   })

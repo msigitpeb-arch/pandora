@@ -111,7 +111,7 @@ Workflow `.github/workflows/release.yml` dapat menerbitkan artefak pembaruan ber
    - `TAURI_SIGNING_PRIVATE_KEY`: isi file private key.
    - `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: password kunci tersebut.
 3. **Pasang public key** hasil generate ke `plugins.updater.pubkey` di `app/src-tauri/tauri.conf.json` (menggantikan `PANDORA_UPDATER_PUBKEY_PLACEHOLDER`).
-4. **Rilis tag `v*`:** job `publish` membuat **draft** GitHub Release berisi semua installer, file `.sig`, dan `latest.json` (dibuat oleh `scripts/updater-manifest.mjs`). Terbitkan draft tersebut sebagai **normal release** (bukan prerelease) agar endpoint `releases/latest/download/latest.json` dapat diakses oleh aplikasi.
+4. **Rilis tag `v*`:** job `publish` membuat **draft** GitHub Release berisi semua installer, file `.sig`, dan `latest.json` (dibuat oleh `scripts/updater-manifest.mjs`). Terbitkan draft tersebut sebagai **normal release** (bukan prerelease) agar endpoint `releases/latest/download/latest.json` dapat diakses oleh aplikasi. Sampai kedua GitHub Secrets (`TAURI_SIGNING_PRIVATE_KEY` dan `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) tersedia, build `Release Bundles` yang dipicu tag akan gagal (karena `createUpdaterArtifacts` membutuhkan private key), dan versi pada tag harus sama persis dengan `version` di `app/src-tauri/tauri.conf.json`.
 5. **Catatan dukungan platform:** paket `.deb` tidak mendukung self-update otomatis; pembaruan otomatis didukung pada NSIS (`.exe`), AppImage, dan macOS (`.app.tar.gz`).
 
 ## Lokasi Data Aplikasi
