@@ -1,4 +1,4 @@
-import { getVersion } from '@tauri-apps/api/app'
+import { readAppVersion } from './app-version'
 import type { PreloadApi } from '../../../../preload/api-types'
 import { MAIN_WINDOW_KEY } from '../../../../shared/window-ownership/window-claims'
 import { noopUnsubscribe } from '../../web/preload-api/web-storage'
@@ -28,7 +28,7 @@ function createOwnershipStub(): PreloadApi['ownership'] {
 
 function createAppStub(): PreloadApi['app'] {
   return {
-    getVersion: () => getVersion(),
+    getVersion: () => readAppVersion(),
     isPackaged: () => Promise.resolve(false),
     isInstalledBundleReplaced: () => Promise.resolve(false),
     getIdentity: () =>

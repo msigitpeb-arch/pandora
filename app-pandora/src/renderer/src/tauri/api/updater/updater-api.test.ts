@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DownloadEvent } from '@tauri-apps/plugin-updater'
 import type { UpdateStatus } from '../../../../../shared/updater/update-status-types'
 
@@ -55,7 +55,12 @@ describe('tauri updater api', () => {
     mocks.relaunch.mockResolvedValue(undefined)
   })
 
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   it('returns real app version from @tauri-apps/api/app', async () => {
+    vi.stubGlobal('window', { __TAURI_INTERNALS__: {} })
     const updater = createTauriUpdaterApi()
     await expect(updater.getVersion()).resolves.toBe('1.0.0-beta.4')
   })

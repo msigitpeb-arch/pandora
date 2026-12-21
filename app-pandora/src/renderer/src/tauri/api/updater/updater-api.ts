@@ -1,4 +1,4 @@
-import { getVersion } from '@tauri-apps/api/app'
+import { readAppVersion } from '../app-version'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { check, type DownloadEvent, type Update } from '@tauri-apps/plugin-updater'
 import type { PreloadApi } from '../../../../../preload/api-types'
@@ -161,7 +161,7 @@ export async function startAutomaticUpdateCheck(mode: AutomaticUpdateMode): Prom
 
 export function createTauriUpdaterApi(): PreloadApi['updater'] {
   return {
-    getVersion: () => getVersion(),
+    getVersion: () => readAppVersion(),
     getStatus: async () => getUpdaterStatus(),
     check: runManualCheck,
     download: runManualDownload,
