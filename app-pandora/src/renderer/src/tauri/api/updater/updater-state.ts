@@ -1,7 +1,6 @@
 import type { Update } from '@tauri-apps/plugin-updater'
+import { getReleaseNotesUrlForVersion } from '../../../../../shared/updater/release-channel'
 import type { UpdateStatus } from '../../../../../shared/updater/update-status-types'
-
-const RELEASE_TAG_BASE_URL = 'https://github.com/msigitpeb-arch/pandora/releases/tag/v'
 
 type StatusListener = (status: UpdateStatus) => void
 type ClearDismissalListener = () => void
@@ -45,7 +44,7 @@ export function subscribeClearDismissal(listener: ClearDismissalListener): () =>
 }
 
 export function buildReleaseUrl(version: string): string {
-  return `${RELEASE_TAG_BASE_URL}${version}`
+  return getReleaseNotesUrlForVersion(version)
 }
 
 export function formatUpdaterError(err: unknown): string {

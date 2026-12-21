@@ -76,6 +76,12 @@ describe('tauri updater api', () => {
       releaseUrl: 'https://github.com/msigitpeb-arch/pandora/releases/tag/v1.2.0',
       changelog: null
     })
+    expect(statuses[1]).toMatchObject({
+      state: 'available',
+      releaseUrl: expect.stringMatching(
+        /^https:\/\/github\.com\/msigitpeb-arch\/pandora\/releases\/tag\/v/
+      )
+    })
   })
 
   it('check sets not-available when check returns null', async () => {
