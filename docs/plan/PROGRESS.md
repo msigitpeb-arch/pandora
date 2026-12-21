@@ -6,9 +6,9 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** tidak ada. 3.9 `done`, di-merge ke `main` lewat PR #8 (sidebar, auto-allow sub-agent opt-in, chat Claude/Codex default on, tour onboarding). 4.5 `done`, di-merge lewat PR #11. Peluncur build sekali klik per OS di-merge lewat PR #12. **Tiket berikutnya: 4.6 paket dan onboarding** (lalu 4.7). TODO di luar tiket ada di bagian "TODO di luar tiket" di bawah.
+- **Tiket aktif:** tidak ada. 3.9 `done`, di-merge ke `main` lewat PR #8 (sidebar, auto-allow sub-agent opt-in, chat Claude/Codex default on, tour onboarding). 4.5 `done`, di-merge lewat PR #11. Peluncur build sekali klik per OS di-merge lewat PR #12. **Tiket aktif: 4.6 paket dan onboarding** (`paused`, branch `feat/4.6-paket-onboarding`, belum PR): updater dan onboarding selesai, menunggu public key dari user dan uji mesin bersih. Lalu 4.7. TODO di luar tiket ada di bagian "TODO di luar tiket" di bawah.
 - **Branch:** `main` (`5221d33a`; rilis terakhir tag `v1.0.0-beta.4` di `ac0e1c85`). Tiket berikutnya dikerjakan di `feat/<id>-<nama>` dari `main` (AGENTS.md §4–5).
-- **Langkah berikutnya:** mulai 4.6. Rilis terbaru `v1.0.0-beta.4` (20 Des). Uji live popup chat dan auto-allow sub-agent di installer beta.4 masih terbuka. Baca `KNOWLEDGE.md` dulu.
+- **Langkah berikutnya:** lihat "Titik jeda" di `docs/plan/tickets/4.6.md` (kunci updater oleh user, public key ke `tauri.conf.json`, uji installer di mesin bersih). Rilis terbaru `v1.0.0-beta.4` (20 Des). Uji live popup chat dan auto-allow sub-agent di installer beta.4 masih terbuka. Baca `KNOWLEDGE.md` dulu.
 - **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
 
 ### Catatan fase sebelumnya
@@ -77,7 +77,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 4.3 | Resume dan pemulihan | done | e1eb878d | live 11/11 termasuk kill core |
 | 4.4 | Performa | done | d23c9617 | 1 jam 10 terminal, tanpa kebocoran |
 | 4.5 | Review keamanan | done | `4ba312f4` | |
-| 4.6 | Paket dan onboarding | doing | | |
+| 4.6 | Paket dan onboarding | paused | `25807b17` | menunggu public key updater dari user, uji mesin bersih |
 | 4.7 | Rilis v1 | todo | | |
 
 ## TODO di luar tiket
@@ -94,6 +94,7 @@ Temuan yang belum masuk tiket mana pun. Pindahkan ke tiket saat dikerjakan, hapu
 - [ ] Uji live ganti model di tengah chat. (3.7 T4)
 - [ ] Uji Gemini dan Codex dengan CLI asli (aturan status dari dokumentasi). (4.2)
 - [ ] OpenCode menahan folder worktree (`opencode serve --service`, os error 32 saat hapus worktree). (4.1)
+- [ ] Sekitar 40 file renderer/shared masih memuat URL `stablyai/orca` (mis. link GitHub/rilis Orca); cek mana yang tampil di Pandora. (4.6)
 - [ ] `build-macos.command` belum pernah dijalankan di Mac (hanya cek sintaks); Linux dan Windows sudah diuji build sampai installer jadi. (PR #12)
 - [ ] Uji GUI Linux (deb/AppImage) dan installer macOS dari artifact `Release Bundles`. (beta 1)
 - [ ] Skrip `perf-soak.mjs` masih memakai port CDP 9222 tetap (tanpa env); `tauri-live-flow.mjs` sudah bisa `PANDORA_CDP_URL`.
@@ -117,6 +118,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-21, Claude Code (e2g, agy), 4.6: updater bertanda tangan (plugin updater/process, workflow draft Release + latest.json, UI update Orca tersambung, cek otomatis bisa dimatikan), onboarding menampilkan perintah login CLI resmi per agent, link rilis ke repo Pandora. Menunggu kunci dari user.
 - 2026-12-21, Claude Code, peluncur build (PR #12): `build-windows.cmd`, `build-macos.command`, `build-linux.sh` di root (logika di `scripts/build-windows.ps1` dan `scripts/build-unix.sh`). Cek git checkout, Rust, Node 24+, pnpm 12, Xcode CLT atau paket apt; pasang yang kurang setelah konfirmasi `y`; hasil ke `dist/<os>/`. Diuji: Ubuntu 22.04 bersih di Docker (deb + AppImage), Windows lokal (NSIS). Build wajib dari git clone karena build frontend membaca `git rev-parse HEAD`.
 - 2026-12-20, Claude Code (e2g, agy), 4.5 review keamanan: tidak ada jalur baca kredensial atau panggilan API provider. Diperbaiki: filter lampiran kredensial, auto-allow hanya allow_once, redaksi stderr di log, open_path tanpa eksekusi + peluncur app desktop terverifikasi, CSP diperketat, CI permissions read. Diterima user: A1–A6 (lihat tiket).
 - 2026-12-20, Claude Code, rilis `v1.0.0-beta.4`: PR #8 (3.9) dan PR #9 (bump versi) di-merge, tag di `ac0e1c85`, Release Bundles sukses, GitHub Release prerelease dengan 5 installer.
