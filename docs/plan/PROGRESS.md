@@ -6,7 +6,7 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 
 Agent berikutnya mulai dari sini.
 
-- **Tiket aktif:** tidak ada. 3.9 `done`, di-merge ke `main` lewat PR #8 (sidebar, auto-allow sub-agent opt-in, chat Claude/Codex default on, tour onboarding). 4.5 `done`, di-merge lewat PR #11. Peluncur build sekali klik per OS di-merge lewat PR #12. **Tiket aktif: 4.6 paket dan onboarding** (`paused`, branch `feat/4.6-paket-onboarding`, belum PR): updater dan onboarding selesai, public key dan secret signing terpasang, menunggu uji build bertanda tangan di CI dan uji mesin bersih. Lalu 4.7. TODO di luar tiket ada di bagian "TODO di luar tiket" di bawah.
+- **Tiket aktif:** tidak ada. 3.9 `done`, di-merge ke `main` lewat PR #8 (sidebar, auto-allow sub-agent opt-in, chat Claude/Codex default on, tour onboarding). 4.5 `done`, di-merge lewat PR #11. Peluncur build sekali klik per OS di-merge lewat PR #12. **Tiket aktif: 4.6 paket dan onboarding** (`paused`, branch `feat/4.6-paket-onboarding`, belum PR): updater dan onboarding selesai, signing terbukti di CI (PR #14), menunggu uji mesin bersih dan update end to end. Lalu 4.7. TODO di luar tiket ada di bagian "TODO di luar tiket" di bawah.
 - **Branch:** `main` (`5221d33a`; rilis terakhir tag `v1.0.0-beta.4` di `ac0e1c85`). Tiket berikutnya dikerjakan di `feat/<id>-<nama>` dari `main` (AGENTS.md §4–5).
 - **Langkah berikutnya:** lihat "Titik jeda" di `docs/plan/tickets/4.6.md` (kunci updater oleh user, public key ke `tauri.conf.json`, uji installer di mesin bersih). Rilis terbaru `v1.0.0-beta.4` (20 Des). Uji live popup chat dan auto-allow sub-agent di installer beta.4 masih terbuka. Baca `KNOWLEDGE.md` dulu.
 - **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
@@ -77,7 +77,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 4.3 | Resume dan pemulihan | done | e1eb878d | live 11/11 termasuk kill core |
 | 4.4 | Performa | done | d23c9617 | 1 jam 10 terminal, tanpa kebocoran |
 | 4.5 | Review keamanan | done | `4ba312f4` | |
-| 4.6 | Paket dan onboarding | paused | `25807b17` | secret signing terpasang; menunggu uji build bertanda tangan di CI dan uji mesin bersih |
+| 4.6 | Paket dan onboarding | paused | `25807b17` | signing terbukti di CI; menunggu uji mesin bersih dan update end to end |
 | 4.7 | Rilis v1 | todo | | |
 
 ## TODO di luar tiket
