@@ -106,12 +106,9 @@ export class RecoverableRenderErrorBoundary extends React.Component<Props, State
           </div>
         </div>
         <RenderErrorDetails
-          message={this.state.error.message}
-          readDetails={() =>
-            [this.props.boundaryId, this.state.error?.stack, this.componentStack]
-              .filter(Boolean)
-              .join('\n\n')
-          }
+          source={this.props.boundaryId}
+          error={this.state.error}
+          readComponentStack={() => this.componentStack}
         />
         <Button type="button" variant="outline" size="sm" onClick={this.handleReset}>
           <RotateCw className="size-3.5" />

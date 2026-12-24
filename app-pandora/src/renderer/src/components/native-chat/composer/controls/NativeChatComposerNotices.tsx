@@ -2,6 +2,7 @@ import { AlertCircle, EyeOff, Paperclip, ServerOff, Smartphone, X } from 'lucide
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { ErrorReportActions } from '@/tauri/error-report/ErrorReportActions'
 import { NativeChatCopyButton } from '../../messages/actions/NativeChatCopyButton'
 import { NativeChatActionButton } from './NativeChatActionButton'
 import { NativeChatSignInRow } from '../../host-access/NativeChatSignInRow'
@@ -126,6 +127,15 @@ function NoticeRow({ notice }: { notice: NativeChatComposerNotice }): React.JSX.
         >
           {notice.content ?? notice.text}
         </p>
+        {isError ? (
+          <ErrorReportActions
+            iconOnly
+            readReport={() => ({
+              source: 'chat composer',
+              error: [notice.text, notice.errorText].filter(Boolean).join('\n')
+            })}
+          />
+        ) : null}
         {notice.action ? <NoticeAction {...notice.action} /> : null}
         {notice.onDismiss ? (
           <Button

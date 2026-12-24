@@ -22,6 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
+import { ErrorReportActions } from '@/tauri/error-report/ErrorReportActions'
 import type { NativeChatTextBlock } from '../../../../../../shared/native-chat/native-chat-types'
 import {
   NATIVE_CHAT_NOTICE_COPY,
@@ -325,6 +326,15 @@ export function NativeChatNoticeRow({
         <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">{text}</p>
         {continueOffered ? (
           <NativeChatInterruptedContinueButton onContinue={orcaStopView.continueNow} />
+        ) : null}
+        {tone === 'error' && !resolved ? (
+          <ErrorReportActions
+            iconOnly
+            readReport={() => ({
+              source: `chat (${agentName})`,
+              error: detail && !text.includes(detail) ? `${text}\n${detail}` : text
+            })}
+          />
         ) : null}
       </div>
       <NativeChatSetupButton failureKind={block.failure?.kind} rowId={messageId} />

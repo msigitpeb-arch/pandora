@@ -8,6 +8,7 @@ mod commands;
 mod core_launch;
 mod core_version;
 mod ipc;
+mod issue_report;
 mod os_open;
 mod recovery;
 mod renderer_log;
@@ -38,6 +39,7 @@ pub fn run() {
             commands::core_restart,
             commands::open_external_url,
             renderer_log::log_renderer_error,
+            issue_report::open_issue_report,
             os_open::open_path,
             os_open::open_desktop_app,
             attachments::save_pasted_image,

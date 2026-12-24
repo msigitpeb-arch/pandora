@@ -1,6 +1,7 @@
 import React from 'react'
 import {
   BookOpen,
+  Bug,
   ExternalLink,
   Github,
   Keyboard,
@@ -22,6 +23,8 @@ import {
   getUpdateCheckClickOptions,
   getUpdateCheckHint
 } from '@/app-shell/updates/update-check-click-options'
+import { openBlankIssue } from '@/tauri/error-report/error-report'
+import { toast } from 'sonner'
 import { openHelpLink } from './help-link-open'
 import type { HelpMenuDividers, SetupMilestones } from './help-menu-controller'
 import { appStoreActions } from '@/store/actions'
@@ -148,6 +151,10 @@ export function HelpMenuItems({
     }
   }
 
+  const reportIssue = (): void => {
+    openBlankIssue().catch((error: unknown) => toast.error(String(error)))
+  }
+
   const handleCheckForUpdates = (): void => {
     const modifiers = updateCheckModifiersRef.current
     updateCheckModifiersRef.current = NO_UPDATE_CHECK_MODIFIERS
@@ -169,7 +176,13 @@ export function HelpMenuItems({
           <MessageSquareText className="size-3.5" />
           {t('auto.components.sidebar.SidebarSettingsHelpMenu.4cf5b868d7', 'Send Feedback')}
         </DropdownMenuItem>
-      ) : null}
+      ) : (
+        <DropdownMenuItem onSelect={reportIssue}>
+          <Bug className="size-3.5" />
+          {t('components.errorReport.report', 'Report issue')}
+          <ExternalLink className="ml-auto size-3 text-muted-foreground" />
+        </DropdownMenuItem>
+      )}
       {milestones ? <MilestonesMenuItemContent milestones={milestones} /> : null}
       <DropdownMenuItem
         className="whitespace-nowrap"

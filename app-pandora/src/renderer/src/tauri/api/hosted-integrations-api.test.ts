@@ -60,6 +60,13 @@ describe('tauri hosted integrations and runtime stubs', () => {
     await expect(browser.sessionListProfiles()).resolves.toEqual([])
   })
 
+  it('reports GitHub and GitLab rate limits as unavailable without calling core', async () => {
+    const { gh, gl } = createTauriHostedIntegrationsApi()
+    await expect(gh.rateLimit()).resolves.toMatchObject({ ok: false })
+    await expect(gl.rateLimit()).resolves.toMatchObject({ ok: false })
+    expect(mockState.coreCall).not.toHaveBeenCalled()
+  })
+
   it('parses github repoSlug from origin_url and keeps repoUpstream null', async () => {
     mockState.coreCall.mockImplementation(async (method: string) => {
       if (method === 'project.list') {

@@ -11,7 +11,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../
 import { AdvancedNetworkSettingsSection } from './network/AdvancedNetworkSettingsSection'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { Switch } from '@/components/ui/switch'
-import { getAdvancedSearchEntry } from './advanced-search'
+import { getAdvancedSearchEntry, isUninstallSectionAvailable } from './advanced-search'
 import { useTranslate } from '@/i18n/use-translate'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { matchesSettingsSearch } from '../search/settings-search'
@@ -151,17 +151,19 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
       </SettingsGroup>
 
       {/* Hidden, not unmounted, so filtering mid-run keeps the run's progress. */}
-      <SettingsGroup
-        id="advanced-uninstall"
-        title={t('settings.uninstall.groupTitle', 'Uninstall')}
-        className={
-          matchesSettingsSearch(searchQuery, [getAdvancedSearchEntry().uninstall])
-            ? undefined
-            : 'hidden'
-        }
-      >
-        <OrcaUninstallSection />
-      </SettingsGroup>
+      {isUninstallSectionAvailable() ? (
+        <SettingsGroup
+          id="advanced-uninstall"
+          title={t('settings.uninstall.groupTitle', 'Uninstall')}
+          className={
+            matchesSettingsSearch(searchQuery, [getAdvancedSearchEntry().uninstall])
+              ? undefined
+              : 'hidden'
+          }
+        >
+          <OrcaUninstallSection />
+        </SettingsGroup>
+      ) : null}
 
       {showAccountDeletion ? (
         <SettingsGroup

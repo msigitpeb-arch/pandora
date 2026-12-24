@@ -8,6 +8,11 @@ import {
   rememberProjectOrigin
 } from './github-remote'
 
+const RATE_LIMIT_UNAVAILABLE = {
+  ok: false as const,
+  error: 'Rate limits are not available in Pandora.'
+}
+
 interface CoreProjectOriginEntry {
   id: number
   path: string
@@ -92,8 +97,15 @@ function createTauriGithubApi(): PreloadApi['gh'] {
     onPRRefreshBackendReady: () => noopUnsubscribe,
     prChecks: async () => [],
     prCheckDetails: async () => null,
-    prComments: async () => []
+    prComments: async () => [],
+    rateLimit: async () => RATE_LIMIT_UNAVAILABLE
   } as Partial<PreloadApi['gh']> as PreloadApi['gh']
+}
+
+function createTauriGitlabApi(): PreloadApi['gl'] {
+  return {
+    rateLimit: async () => RATE_LIMIT_UNAVAILABLE
+  } as Partial<PreloadApi['gl']> as PreloadApi['gl']
 }
 
 function createTauriHostedReviewApi(): PreloadApi['hostedReview'] {
@@ -117,11 +129,12 @@ function createTauriHostedReviewApi(): PreloadApi['hostedReview'] {
 
 export function createTauriHostedIntegrationsApi(): Pick<
   PreloadApi,
-  'hooks' | 'gh' | 'hostedReview'
+  'hooks' | 'gh' | 'gl' | 'hostedReview'
 > {
   return {
     hooks: createTauriHooksApi(),
     gh: createTauriGithubApi(),
+    gl: createTauriGitlabApi(),
     hostedReview: createTauriHostedReviewApi()
   }
 }

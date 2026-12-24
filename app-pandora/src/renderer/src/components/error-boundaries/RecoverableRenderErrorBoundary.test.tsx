@@ -8,15 +8,16 @@ vi.mock('@/store/index', () => ({
 
 import { RecoverableRenderErrorBoundary } from './RecoverableRenderErrorBoundary'
 
-const writeClipboardText = vi.fn(async (_text: string) => undefined)
+const writeText = vi.fn(async (_text: string) => undefined)
 const recordRendererError = vi.fn(async (_args: unknown) => ({ ok: true, report: null, deduped: false }))
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   Object.defineProperty(window, 'api', {
     configurable: true,
-    value: { ui: { writeClipboardText }, crashReports: { recordRendererError } }
+    value: { crashReports: { recordRendererError } }
   })
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
 })
 
 afterEach(() => {
@@ -39,7 +40,7 @@ it('shows the error, copies its details and records it', async () => {
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy error details' }))
   })
-  const copied = writeClipboardText.mock.calls[0]?.[0] ?? ''
+  const copied = writeText.mock.calls[0]?.[0] ?? ''
   expect(copied).toContain('sidebar.worktrees')
   expect(copied).toContain('row is undefined')
   expect(copied).toContain('BrokenList')

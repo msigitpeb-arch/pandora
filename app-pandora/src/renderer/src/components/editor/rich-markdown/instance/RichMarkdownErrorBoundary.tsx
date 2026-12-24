@@ -2,6 +2,7 @@ import React from 'react'
 import { recordRendererCrashBreadcrumb } from '@/diagnostics/crash-reporting/crash-breadcrumb-recorder'
 import { isLazyChunkLoadError } from '@/app-shell/startup/lazy-with-retry'
 import { reportReactErrorBoundaryCrash } from '@/diagnostics/crash-reporting/react-error-boundary-reporting'
+import { RenderErrorDetails } from '@/components/error-boundaries/RenderErrorDetails'
 import { translate } from '@/i18n/i18n'
 
 type Props = {
@@ -28,6 +29,7 @@ function describeLazyChunkCause(error: Error): string {
 // Contain TipTap render and reload failures to this pane; fileId changes reset transient errors when switching tabs.
 export class RichMarkdownErrorBoundary extends React.Component<Props, State> {
   state: State = { error: null, fileId: this.props.fileId }
+  private componentStack: string | null = null
 
   static getDerivedStateFromProps(props: Props, state: State): Partial<State> | null {
     if (props.fileId !== state.fileId) {
@@ -42,6 +44,7 @@ export class RichMarkdownErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
+    this.componentStack = info.componentStack ?? null
     console.error('[RichMarkdownEditor] render crash contained by boundary', error, info)
     if (isLazyChunkLoadError(error)) {
       const cause = describeLazyChunkCause(error)
@@ -83,6 +86,11 @@ export class RichMarkdownErrorBoundary extends React.Component<Props, State> {
               'Switch to source mode, or click retry to reload the rich view.'
             )}
           </div>
+          <RenderErrorDetails
+            source="editor.rich-markdown"
+            error={this.state.error}
+            readComponentStack={() => this.componentStack}
+          />
           <button
             className="rounded border border-border/60 px-3 py-1 text-xs hover:bg-accent"
             onClick={this.handleReset}

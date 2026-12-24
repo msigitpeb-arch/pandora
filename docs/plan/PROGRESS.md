@@ -7,6 +7,7 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 Agent berikutnya mulai dari sini.
 
 - **Tiket aktif:** tidak ada. 3.9 `done`, di-merge ke `main` lewat PR #8 (sidebar, auto-allow sub-agent opt-in, chat Claude/Codex default on, tour onboarding). 4.5 `done`, di-merge lewat PR #11. Peluncur build sekali klik per OS di-merge lewat PR #12. **Tiket aktif: 4.6 paket dan onboarding** (`paused`): kode updater dan onboarding sudah di-merge ke `main` lewat PR #14 (`144f2f9d`), signing terbukti di CI. Sisa: uji installer di mesin bersih dan uji update end to end dari rilis. Lalu 4.7. TODO di luar tiket ada di bagian "TODO di luar tiket" di bawah.
+- **Belum di-merge:** `feat/lapor-error` (salin dan lapor error, perbaikan flake boot check), menunggu perintah push dari user.
 - **Branch:** `main` (`e6f9c66d`, PR #16; rilis terakhir tag `v1.0.0-beta.4` di `ac0e1c85`). Tiket berikutnya dikerjakan di `feat/<id>-<nama>` dari `main` (AGENTS.md §4–5).
 - **Langkah berikutnya:** lihat "Titik jeda" di `docs/plan/tickets/4.6.md` (uji installer di mesin Windows bersih + alur 4.1, lalu rilis tag baru untuk uji update end to end). Rilis terbaru `v1.0.0-beta.4` (20 Des). Uji live popup chat dan auto-allow sub-agent di installer beta.4 masih terbuka. Baca `KNOWLEDGE.md` dulu.
 - **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
@@ -94,7 +95,8 @@ Temuan yang belum masuk tiket mana pun. Pindahkan ke tiket saat dikerjakan, hapu
 - [ ] Uji live ganti model di tengah chat. (3.7 T4)
 - [ ] Uji Gemini dan Codex dengan CLI asli (aturan status dari dokumentasi). (4.2)
 - [ ] OpenCode menahan folder worktree (`opencode serve --service`, os error 32 saat hapus worktree). (4.1)
-- [ ] Boot check Tauri UI kadang gagal (`settingsOk:false`, `pageSafetyOk:false`) di CI macOS, dan sekali di Windows saat mesin sibuk. Penyebab di Windows: `gh.rateLimit`, `gl.rateLimit`, `app.getWindowsAdministratorStatus` belum punya implementasi Tauri dan kadang terpanggil sebelum halaman ditutup (`[fallback-warning]`). Beri implementasi eksplisit di `tauri/api`. (4.6)
+- [ ] Test `NativeChatProviderDetails.host-copy.test.tsx` gagal di `main` (tidak dijalankan CI). (3.9)
+- [ ] Fitur lapor error: uji di installer Linux dan macOS (salin dan buka browser), dan cek formulir GitHub terisi otomatis. Toast dari `toast.promise` dan `toast.custom` belum punya tombol salin. (3.9)
 - [ ] Error sidebar "The workspace list hit an error" masih terjadi di Linux pada beta.4 atau lebih baru; penyebab kedua belum ditemukan. Minta `logs/renderer-errors.log` atau hasil "Copy error details" dari kejadian berikutnya. (3.9)
 - [ ] `loadOrchestrationSettings()` baru dipanggil saat dialog Create workspace atau Settings > Orchestration dibuka, jadi sub-agent belum tersusun di bawah orchestrator setelah app dibuka. (3.9)
 - [ ] Sekitar 40 file renderer/shared masih memuat URL `stablyai/orca` (mis. link GitHub/rilis Orca); cek mana yang tampil di Pandora. (4.6)
@@ -121,6 +123,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-24, Claude Code, lapor error (branch `feat/lapor-error`): tombol salin dan "Report issue" di layar error, toast error, error chat, layar gagal start, dan menu gear. Path dan token disensor; URL tiket disusun di Rust (`open_issue_report`, repo dikunci). Error tak tertangkap dicatat ke `logs/renderer-errors.log`. Flake boot check diperbaiki (`gh.rateLimit`, `gl.rateLimit`, `getWindowsAdministratorStatus`). PR #17 ter-merge saat job macOS-nya berstatus dibatalkan: `gh pr checks` keluar 0 walau ada yang gagal, jadi baca statusnya, bukan exit code.
 - 2026-12-24, Claude Code, PR #16 (pencatatan lokal error sidebar) di-merge ke `main` (`e6f9c66d`), CI hijau di 3 OS. Belum masuk rilis; penyebab error sidebar di beta.4+ masih dicari.
 - 2026-12-24, Claude Code, sidebar error (branch `fix/sidebar-error-kedua`): bug lama 3.9 direproduksi di browser (React #185, 2/2 percobaan dengan selector lama), kode sekarang tidak error di 21 percobaan acak Chromium, 9 di antaranya dengan API WebKit lama ditiru. Penyebab di beta.4+ belum ditemukan; WebKitGTK belum diuji. Ditambah: pesan error dan tombol "Copy error details" di layar error, dan catatan lokal `logs/renderer-errors.log` (maks 1 MB + 1 file lama, tidak dikirim ke mana pun).
 - 2026-12-21, Claude Code (e2g, agy), 4.6: updater bertanda tangan (plugin updater/process, workflow draft Release + latest.json, UI update Orca tersambung, cek otomatis bisa dimatikan), onboarding menampilkan perintah login CLI resmi per agent, link rilis ke repo Pandora. Menunggu kunci dari user.

@@ -17,12 +17,21 @@ import { normalizeAutomaticUpdateMode } from '../../../shared/updater/automatic-
 import { hydrateTauriPersistence } from './api/settings-api'
 import { startAutomaticUpdateCheck } from './api/updater-api'
 import { isTauriRuntime } from './core/core-client'
+import { showBootFailure } from './error-report/boot-failure-screen'
+import { primeErrorReportVersion } from './error-report/error-report'
+import { installErrorToastActions } from './error-report/error-toast-actions'
+import { installUncaughtErrorLog } from './error-report/renderer-log'
 import { installTauriSettingsShortcut } from './settings-shortcut'
 import { installTauriPreloadApi } from './tauri-preload-api'
 import { installTauriWindowDrag } from './window-drag'
 
 installTauriPreloadApi()
 installPandoraI18nBrand()
+void primeErrorReportVersion()
+const disposeUncaughtErrorLog = installUncaughtErrorLog()
+import.meta.hot?.dispose(disposeUncaughtErrorLog)
+const disposeErrorToastActions = installErrorToastActions()
+import.meta.hot?.dispose(disposeErrorToastActions)
 
 const disposeOsFileDropGuard = installOsFileDropCancellationGuard()
 import.meta.hot?.dispose(disposeOsFileDropGuard)
@@ -85,4 +94,4 @@ async function bootRenderer(): Promise<void> {
   )
 }
 
-void bootRenderer()
+bootRenderer().catch(showBootFailure)
