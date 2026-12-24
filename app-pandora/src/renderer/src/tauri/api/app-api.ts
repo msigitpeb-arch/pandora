@@ -30,6 +30,7 @@ function createAppStub(): PreloadApi['app'] {
   return {
     getVersion: () => readAppVersion(),
     isPackaged: () => Promise.resolve(false),
+    getWindowsAdministratorStatus: () => Promise.resolve(null),
     isInstalledBundleReplaced: () => Promise.resolve(false),
     getIdentity: () =>
       Promise.resolve({
