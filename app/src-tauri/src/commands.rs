@@ -73,14 +73,18 @@ pub async fn open_external_url(url: String) -> Result<(), String> {
     if !is_safe_external_url(&url) {
         return Err("URL tidak valid atau tidak diizinkan".into());
     }
+    launch_browser(&url)
+}
+
+pub(crate) fn launch_browser(url: &str) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     let status = std::process::Command::new("rundll32")
-        .args(["url.dll,FileProtocolHandler", &url])
+        .args(["url.dll,FileProtocolHandler", url])
         .status();
     #[cfg(target_os = "macos")]
-    let status = std::process::Command::new("open").arg(&url).status();
+    let status = std::process::Command::new("open").arg(url).status();
     #[cfg(all(unix, not(target_os = "macos")))]
-    let status = std::process::Command::new("xdg-open").arg(&url).status();
+    let status = std::process::Command::new("xdg-open").arg(url).status();
     match status {
         Ok(s) if s.success() => Ok(()),
         Ok(s) => Err(format!("gagal membuka browser (exit {})", s)),
