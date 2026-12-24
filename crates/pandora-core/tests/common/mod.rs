@@ -85,10 +85,13 @@ impl Drop for ChildGuard {
     }
 }
 
+/// Generous because busy CI runners can take several seconds to start the core.
+pub const CORE_START_TIMEOUT: Duration = Duration::from_secs(15);
+
 pub async fn start_core(label: &str) -> (TestEnv, ChildGuard, Connection) {
     let env = TestEnv::new(label);
     let guard = ChildGuard::new(env.spawn_core());
-    let conn = connect_retry(&env.endpoint, Duration::from_secs(15)).await;
+    let conn = connect_retry(&env.endpoint, CORE_START_TIMEOUT).await;
     (env, guard, conn)
 }
 

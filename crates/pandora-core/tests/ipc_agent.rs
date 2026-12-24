@@ -1,8 +1,8 @@
 mod common;
 
-use std::time::Duration;
-
-use common::{connect_retry, rpc, rpc_params, shutdown_and_wait, ChildGuard, TestEnv};
+use common::{
+    connect_retry, rpc, rpc_params, shutdown_and_wait, ChildGuard, TestEnv, CORE_START_TIMEOUT,
+};
 use pandora_proto::Connection;
 use serde_json::json;
 
@@ -21,7 +21,7 @@ version_pattern = "Claude"
     )
     .unwrap();
     let core = ChildGuard::new(env.spawn_core());
-    let conn = connect_retry(&env.endpoint, Duration::from_secs(5)).await;
+    let conn = connect_retry(&env.endpoint, CORE_START_TIMEOUT).await;
     (env, core, conn)
 }
 

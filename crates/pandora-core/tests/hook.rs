@@ -8,7 +8,7 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use common::{
     connect_retry, rpc, rpc_params, shell_cmd, shutdown_and_wait, start_core,
-    wait_pane_output_contains, ChildGuard, TestEnv,
+    wait_pane_output_contains, ChildGuard, TestEnv, CORE_START_TIMEOUT,
 };
 use pandora_proto::Message;
 use serde_json::json;
@@ -127,7 +127,7 @@ async fn hook_ipc_preview_install_status_uninstall() {
         .spawn()
         .unwrap();
     let mut core = ChildGuard::new(child);
-    let mut conn = connect_retry(&env.endpoint, Duration::from_secs(5)).await;
+    let mut conn = connect_retry(&env.endpoint, CORE_START_TIMEOUT).await;
 
     let prev = rpc_params(&mut conn, 1, "hook.preview", json!({ "agent": "claude" })).await;
     let prev_val = prev.result.unwrap();
@@ -178,7 +178,7 @@ async fn agent_start_injects_pandora_pane_id_env() {
     .unwrap();
 
     let mut core = ChildGuard::new(env.spawn_core());
-    let mut conn = connect_retry(&env.endpoint, Duration::from_secs(5)).await;
+    let mut conn = connect_retry(&env.endpoint, CORE_START_TIMEOUT).await;
 
     let start_resp = rpc_params(
         &mut conn,
