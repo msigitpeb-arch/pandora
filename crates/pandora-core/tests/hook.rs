@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use common::{
-    connect_retry, rpc_params, shell_cmd, shutdown_and_wait, start_core, wait_pane_output_contains,
-    ChildGuard, TestEnv,
+    connect_retry, rpc, rpc_params, shell_cmd, shutdown_and_wait, start_core,
+    wait_pane_output_contains, ChildGuard, TestEnv,
 };
 use pandora_proto::Message;
 use serde_json::json;
@@ -72,6 +72,8 @@ fn relay_with_pane_id_and_dead_core_exits_zero_under_3s() {
 #[tokio::test]
 async fn relay_with_live_core_sets_blocked_and_emits_status_changed() {
     let (env, mut core, mut conn) = start_core("hook-relay-live").await;
+    // Connecting can succeed before the core subscribes this connection to events; a reply cannot.
+    let _ = rpc(&mut conn, 3, "ping").await;
     let endpoint = env.endpoint.clone();
 
     let out = tokio::task::spawn_blocking(move || {
