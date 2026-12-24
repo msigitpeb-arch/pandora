@@ -10,6 +10,7 @@ mod core_version;
 mod ipc;
 mod os_open;
 mod recovery;
+mod renderer_log;
 
 use ipc::CoreBridge;
 use tauri::{DragDropEvent, Manager, RunEvent, WindowEvent};
@@ -36,6 +37,7 @@ pub fn run() {
             commands::core_call,
             commands::core_restart,
             commands::open_external_url,
+            renderer_log::log_renderer_error,
             os_open::open_path,
             os_open::open_desktop_app,
             attachments::save_pasted_image,

@@ -32,7 +32,7 @@ pub fn detect_image_mime(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
     None
 }
 
-fn resolve_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn resolve_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     if let Some(home) = std::env::var_os("PANDORA_HOME").filter(|v| !v.is_empty()) {
         return Ok(PathBuf::from(home));
     }

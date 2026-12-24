@@ -1,14 +1,37 @@
+import { invoke } from '@tauri-apps/api/core'
 import type { PreloadApi } from '../../../../preload/api-types'
+import type {
+  ReactErrorBoundaryReportArgs,
+  ReactErrorBoundaryReportResult
+} from '../../../../shared/crash-reporting/crash-reporting'
+import { isTauriRuntime } from '../core/core-client'
+import { readAppVersion } from './app-version'
 
 const CRASH_REPORTS_DISABLED_MSG = 'Pelaporan crash dinonaktifkan di Pandora.'
 const FEEDBACK_DISABLED_MSG = 'Pengiriman umpan balik dinonaktifkan di Pandora.'
+
+async function logRendererError(
+  args: ReactErrorBoundaryReportArgs
+): Promise<ReactErrorBoundaryReportResult> {
+  if (!isTauriRuntime()) {
+    return { ok: false, error: CRASH_REPORTS_DISABLED_MSG }
+  }
+  const version = await readAppVersion().catch(() => 'unknown')
+  const entry = JSON.stringify(
+    { at: new Date().toISOString(), version, userAgent: navigator.userAgent, ...args },
+    null,
+    2
+  )
+  await invoke('log_renderer_error', { entry })
+  return { ok: true, report: null, deduped: false }
+}
 
 function createCrashReportsDisabledStub(): PreloadApi['crashReports'] {
   return {
     getLatestPending: async () => null,
     getLatestReport: async () => null,
     dismiss: async () => null,
-    recordRendererError: async () => ({ ok: false, error: CRASH_REPORTS_DISABLED_MSG }),
+    recordRendererError: logRendererError,
     recordBreadcrumb: () => {},
     submit: async () => ({ ok: false, status: null, error: CRASH_REPORTS_DISABLED_MSG }),
     copyLatestDiagnostics: async () => ({ ok: false, error: CRASH_REPORTS_DISABLED_MSG }),
