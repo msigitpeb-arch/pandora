@@ -1,4 +1,5 @@
 import { translate } from '@/i18n/i18n'
+import type { Translate } from '@/i18n/use-translate'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { isPandoraTauriRuntime } from '@/tauri/feature-availability'
@@ -102,9 +103,18 @@ const getAllPrivacyPaneSearchEntries = createLocalizedCatalog(() => [
   }
 ])
 
+export function getPandoraPrivacyDescription(t: Translate = translate): string {
+  return t('pandora.privacy.searchDescription', 'What Pandora sends and what stays on this computer.')
+}
+
 const getPandoraPrivacyPaneSearchEntries = createLocalizedCatalog(() => {
-  const [overview, , diagnostics] = getAllPrivacyPaneSearchEntries()
-  return [overview, diagnostics]
+  const [overview] = getAllPrivacyPaneSearchEntries()
+  return [
+    {
+      ...overview,
+      description: getPandoraPrivacyDescription()
+    }
+  ]
 })
 
 export function getPrivacyPaneSearchEntries(): SettingsSearchEntry[] {

@@ -57,14 +57,11 @@ export function computeBlockedReason(consent: TelemetryConsentState | null): Blo
 }
 
 export function PrivacyPane({ settings }: PrivacyPaneProps): React.JSX.Element {
+  const isPandora = isPandoraTauriRuntime()
   return (
     <SettingsGroup id={PRIVACY_SETTING_ANCHORS.overview}>
-      {isPandoraTauriRuntime() ? (
-        <PandoraNoTelemetryRow />
-      ) : (
-        <UpstreamTelemetryRow settings={settings} />
-      )}
-      <PrivacyDiagnosticsSection />
+      {isPandora ? <PandoraNoTelemetryRow /> : <UpstreamTelemetryRow settings={settings} />}
+      {isPandora ? null : <PrivacyDiagnosticsSection />}
     </SettingsGroup>
   )
 }
@@ -85,7 +82,7 @@ function PandoraNoTelemetryRow(): React.JSX.Element {
         <p className="text-xs text-muted-foreground">
           {t(
             'pandora.privacy.noUsageDataDescription',
-            'Pandora has no telemetry. It contacts GitHub only to check for updates and to load project avatars.'
+            'Pandora has no telemetry. It contacts GitHub only to check for updates and to load project avatars. Error details stay on this computer unless you send them yourself with Report issue.'
           )}
         </p>
       </div>
