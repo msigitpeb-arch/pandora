@@ -9,8 +9,8 @@ members = [
 
 [workspace.package]
 edition = "2021"
-license = "Apache-2.0"
-version = "1.0.0-beta.5"
+license = "MIT"
+version = "1.0.0-rc.1"
 
 [workspace.lints.clippy]
 all = "warn"

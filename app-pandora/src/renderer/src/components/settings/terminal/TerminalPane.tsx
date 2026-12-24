@@ -22,7 +22,8 @@ import {
   getTerminalRightClickToPasteSearchEntry,
   getTerminalWindowsPowershellImplementationSearchEntry,
   getTerminalWindowsShellSearchEntry,
-  getTerminalWindowsAdministratorSearchEntry
+  getTerminalWindowsAdministratorSearchEntry,
+  isWindowsAdministratorSectionAvailable
 } from './platform/terminal-windows-search'
 import { ManageSessionsSection } from './session-management/ManageSessionsSection'
 import { TerminalAdvancedSection } from './TerminalAdvancedSection'
@@ -281,6 +282,7 @@ export function TerminalPane({
   const visibleSections = [
     defaultShellSection,
     isWindows &&
+    isWindowsAdministratorSectionAvailable() &&
     matchesSettingsSearch(searchQuery, getTerminalWindowsAdministratorSearchEntry()) ? (
       <SettingsGroup
         key="windows-administrator"

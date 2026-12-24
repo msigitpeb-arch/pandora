@@ -19,6 +19,7 @@ import { useSystemPrefersDark } from '@/hooks/theme/use-system-prefers-dark'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { DiscoveryStatusEmitted } from '../../../../shared/onboarding/onboarding-state-types'
 import type { ThemeLook, ThemeLookBase } from './onboarding-theme-looks'
+import { isPandoraUnavailableFeature } from '@/tauri/feature-availability'
 
 type ThemeStepProps = {
   theme: GlobalSettings['theme']
@@ -246,23 +247,25 @@ export function ThemeStep({
       />
 
       <div className="space-y-1.5 px-1 text-[12px] text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <Puzzle className="size-3.5" />
-          <span>
-            {t(
-              'components.onboarding.theme.looks.pluginsHint',
-              'More themes are available as plugins.'
-            )}
-          </span>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline"
-            onClick={openThemePluginDirectory}
-          >
-            {t('components.onboarding.theme.looks.browseThemePlugins', 'Browse theme plugins')}
-            <ExternalLink className="size-3" />
-          </button>
-        </div>
+        {!isPandoraUnavailableFeature('plugins') && (
+          <div className="flex items-center gap-2">
+            <Puzzle className="size-3.5" />
+            <span>
+              {t(
+                'components.onboarding.theme.looks.pluginsHint',
+                'More themes are available as plugins.'
+              )}
+            </span>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 font-medium text-foreground underline-offset-4 hover:underline"
+              onClick={openThemePluginDirectory}
+            >
+              {t('components.onboarding.theme.looks.browseThemePlugins', 'Browse theme plugins')}
+              <ExternalLink className="size-3" />
+            </button>
+          </div>
+        )}
         <div className="flex items-center gap-2">
           <Settings2 className="size-3.5" />
           <span>

@@ -26,7 +26,8 @@ import {
   getTerminalRightClickToPasteSearchEntry,
   getTerminalWindowsPowershellImplementationSearchEntry,
   getTerminalWindowsShellSearchEntry,
-  getTerminalWindowsAdministratorSearchEntry
+  getTerminalWindowsAdministratorSearchEntry,
+  isWindowsAdministratorSectionAvailable
 } from './platform/terminal-windows-search'
 import { getManageSessionsSearchEntries } from './session-management/manage-sessions-search'
 import { getTerminalWindowSearchEntries } from './appearance/terminal-window-search'
@@ -86,7 +87,9 @@ export function getTerminalPaneSearchEntries(
   return [
     ...getTerminalRenderingSearchEntries(),
     ...getTerminalPaneInteractionSearchEntries(),
-    ...(platform.isWindows ? getTerminalWindowsAdministratorSearchEntry() : []),
+    ...(platform.isWindows && isWindowsAdministratorSectionAvailable()
+      ? getTerminalWindowsAdministratorSearchEntry()
+      : []),
     ...(!isLocalWindowsHost
       ? [
           {

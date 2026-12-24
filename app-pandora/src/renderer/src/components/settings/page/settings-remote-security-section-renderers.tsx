@@ -1,5 +1,7 @@
 import { DeveloperPermissionsPane } from '../developer-permissions/DeveloperPermissionsPane'
 import { PrivacyPane } from '../privacy/PrivacyPane'
+import { getPandoraPrivacyDescription } from '../privacy/privacy-search'
+import { isPandoraTauriRuntime } from '@/tauri/feature-availability'
 import { RuntimeEnvironmentsPane } from '../runtime-environments/catalog/RuntimeEnvironmentsPane'
 import { RuntimeServersPageProvider } from '../runtime-environments/runtime-servers-page-context'
 import { SshPane } from '../ssh/SshPane'
@@ -98,10 +100,14 @@ export function renderPrivacySettingsSection(
     <SettingsSection
       id="privacy"
       title={t('auto.components.settings.Settings.742ca66ea6', 'Privacy & telemetry')}
-      description={t(
-        'auto.components.settings.Settings.c1b43dc4e2',
-        'Anonymous usage data and telemetry controls.'
-      )}
+      description={
+        isPandoraTauriRuntime()
+          ? getPandoraPrivacyDescription(t)
+          : t(
+              'auto.components.settings.Settings.c1b43dc4e2',
+              'Anonymous usage data and telemetry controls.'
+            )
+      }
       searchEntries={navigation.getSectionSearchEntries('privacy')}
     >
       {view.isSectionMounted('privacy') ? <PrivacyPane settings={model.settings} /> : null}

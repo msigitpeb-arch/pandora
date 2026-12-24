@@ -7,7 +7,8 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 Agent berikutnya mulai dari sini.
 
 - **Tiket aktif:** tidak ada. 3.9 `done`, di-merge ke `main` lewat PR #8 (sidebar, auto-allow sub-agent opt-in, chat Claude/Codex default on, tour onboarding). 4.5 `done`, di-merge lewat PR #11. Peluncur build sekali klik per OS di-merge lewat PR #12. **Tiket aktif: 4.6 paket dan onboarding** (`paused`): kode updater dan onboarding sudah di-merge ke `main` lewat PR #14 (`144f2f9d`), signing terbukti di CI. Sisa: uji installer di mesin bersih dan uji update end to end dari rilis. Lalu 4.7. TODO di luar tiket ada di bagian "TODO di luar tiket" di bawah.
-- **Branch:** `main` (`08565db0`, PR #19; rilis terakhir tag `v1.0.0-beta.5` di commit yang sama). Tiket berikutnya dikerjakan di `feat/<id>-<nama>` dari `main` (AGENTS.md §4–5).
+- **Belum di-merge:** `feat/4.7-rilis-v1` (tiket 4.7, versi `1.0.0-rc.1`), lihat "Titik jeda" di `tickets/4.7.md`.
+- **Branch:** `main` (`225b459c`, PR #20; rilis terakhir tag `v1.0.0-beta.5` di `08565db0`). Tiket berikutnya dikerjakan di `feat/<id>-<nama>` dari `main` (AGENTS.md §4–5).
 - **Langkah berikutnya:** lihat "Titik jeda" di `docs/plan/tickets/4.6.md` (uji installer di mesin Windows bersih + alur 4.1, lalu uji update end to end dari beta.5 ke rilis berikutnya). Rilis terbaru `v1.0.0-beta.5` (24 Des), rilis biasa supaya terbaca updater. Uji live popup chat dan auto-allow sub-agent di installer beta.4 masih terbuka. Baca `KNOWLEDGE.md` dulu.
 - **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
 
@@ -78,7 +79,7 @@ Status: `todo`, `doing`, `paused`, `blocked`, `done`.
 | 4.4 | Performa | done | d23c9617 | 1 jam 10 terminal, tanpa kebocoran |
 | 4.5 | Review keamanan | done | `4ba312f4` | |
 | 4.6 | Paket dan onboarding | paused | `144f2f9d` | merge PR #14; sisa uji mesin bersih dan update end to end |
-| 4.7 | Rilis v1 | todo | | |
+| 4.7 | Rilis v1 | paused | `19ef3181` | rc.1 siap di branch; tag `v1.0.0` menunggu uji |
 
 ## TODO di luar tiket
 
@@ -98,7 +99,10 @@ Temuan yang belum masuk tiket mana pun. Pindahkan ke tiket saat dikerjakan, hapu
 - [ ] Fitur lapor error: uji di installer Linux dan macOS (salin dan buka browser), dan cek formulir GitHub terisi otomatis. Toast dari `toast.promise` dan `toast.custom` belum punya tombol salin. (3.9)
 - [ ] Error sidebar "The workspace list hit an error" masih terjadi di Linux pada beta.4 atau lebih baru; penyebab kedua belum ditemukan. Minta `logs/renderer-errors.log` atau hasil "Copy error details" dari kejadian berikutnya. (3.9)
 - [ ] `loadOrchestrationSettings()` baru dipanggil saat dialog Create workspace atau Settings > Orchestration dibuka, jadi sub-agent belum tersusun di bawah orchestrator setelah app dibuka. (3.9)
-- [ ] Sekitar 40 file renderer/shared masih memuat URL `stablyai/orca` (mis. link GitHub/rilis Orca); cek mana yang tampil di Pandora. (4.6)
+- [ ] Settings > Share Skills masih menjelaskan publikasi lewat akun Orca dan memuat contoh tautan `app.orca.dev`; belum dicek apakah bisa dibuka di Pandora. (4.7)
+- [ ] Teks `orca.yaml`, `.orca/...` dan perintah `orca` masih ada di pengaturan project; Pandora tidak mendukung hook itu. (4.7)
+- [ ] Beberapa pesan error di shell Tauri masih berbahasa Indonesia di UI Inggris (mis. `ipc.rs`, `repos-api.ts`). (4.7)
+- [ ] Folder build `target-e2e` rusak (linker crash); hapus supaya dibangun ulang. (4.7)
 - [ ] `build-macos.command` belum pernah dijalankan di Mac (hanya cek sintaks); Linux dan Windows sudah diuji build sampai installer jadi. (PR #12)
 - [ ] Uji GUI Linux (deb/AppImage) dan installer macOS dari artifact `Release Bundles`. (beta 1)
 - [ ] Skrip `perf-soak.mjs` masih memakai port CDP 9222 tetap (tanpa env); `tauri-live-flow.mjs` sudah bisa `PANDORA_CDP_URL`.
@@ -122,6 +126,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-24, Claude Code (e2g) + agy, 4.7 dijeda: tautan Orca dibuang (1 revisi), README, CHANGELOG, lisensi MIT, versi `1.0.0-rc.1`. Commit lokal di `feat/4.7-rilis-v1`, belum di-push. Tag `v1.0.0` menunggu uji rc.1.
 - 2026-12-24, Claude Code, rilis `v1.0.0-beta.5`: PR #19 di-merge (`08565db0`), Release Bundles 51579891036 sukses di 4 target, tanda tangan 4 file updater diverifikasi terhadap pubkey app, diterbitkan sebagai rilis biasa (bukan prerelease), `latest.json` publik terbaca. Belum diuji: pemasangan installer beta.5 dan update dari dalam app.
 - 2026-12-24, Claude Code, PR #18 (salin dan lapor error, flake boot check) di-merge ke `main` (`7b8aa031`), 6 job CI hijau. Sumber flake terakhir: uninstaller Orca di Settings > Advanced, sekarang disembunyikan di Pandora. Belum masuk rilis, belum diuji di Linux/macOS sungguhan.
 - 2026-12-24, Claude Code, lapor error (branch `feat/lapor-error`): tombol salin dan "Report issue" di layar error, toast error, error chat, layar gagal start, dan menu gear. Path dan token disensor; URL tiket disusun di Rust (`open_issue_report`, repo dikunci). Error tak tertangkap dicatat ke `logs/renderer-errors.log`. Flake boot check diperbaiki (`gh.rateLimit`, `gl.rateLimit`, `getWindowsAdministratorStatus`). PR #17 ter-merge saat job macOS-nya berstatus dibatalkan: `gh pr checks` keluar 0 walau ada yang gagal, jadi baca statusnya, bukan exit code.
