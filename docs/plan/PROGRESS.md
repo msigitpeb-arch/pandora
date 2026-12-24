@@ -7,8 +7,8 @@ Satu-satunya catatan status kerja. Spek tiket ada di [PLAN.md](PLAN.md). Aturan 
 Agent berikutnya mulai dari sini.
 
 - **Tiket aktif:** tidak ada. 3.9 `done`, di-merge ke `main` lewat PR #8 (sidebar, auto-allow sub-agent opt-in, chat Claude/Codex default on, tour onboarding). 4.5 `done`, di-merge lewat PR #11. Peluncur build sekali klik per OS di-merge lewat PR #12. **Tiket aktif: 4.6 paket dan onboarding** (`paused`): kode updater dan onboarding sudah di-merge ke `main` lewat PR #14 (`144f2f9d`), signing terbukti di CI. Sisa: uji installer di mesin bersih dan uji update end to end dari rilis. Lalu 4.7. TODO di luar tiket ada di bagian "TODO di luar tiket" di bawah.
-- **Branch:** `main` (`7b8aa031`, PR #18; rilis terakhir tag `v1.0.0-beta.4` di `ac0e1c85`). Tiket berikutnya dikerjakan di `feat/<id>-<nama>` dari `main` (AGENTS.md §4–5).
-- **Langkah berikutnya:** lihat "Titik jeda" di `docs/plan/tickets/4.6.md` (uji installer di mesin Windows bersih + alur 4.1, lalu rilis tag baru untuk uji update end to end). Rilis terbaru `v1.0.0-beta.4` (20 Des). Uji live popup chat dan auto-allow sub-agent di installer beta.4 masih terbuka. Baca `KNOWLEDGE.md` dulu.
+- **Branch:** `main` (`08565db0`, PR #19; rilis terakhir tag `v1.0.0-beta.5` di commit yang sama). Tiket berikutnya dikerjakan di `feat/<id>-<nama>` dari `main` (AGENTS.md §4–5).
+- **Langkah berikutnya:** lihat "Titik jeda" di `docs/plan/tickets/4.6.md` (uji installer di mesin Windows bersih + alur 4.1, lalu uji update end to end dari beta.5 ke rilis berikutnya). Rilis terbaru `v1.0.0-beta.5` (24 Des), rilis biasa supaya terbaca updater. Uji live popup chat dan auto-allow sub-agent di installer beta.4 masih terbuka. Baca `KNOWLEDGE.md` dulu.
 - **Catatan build:** `target\` repo bisa kena linker error (`tauri-macros`, simbol std hilang) saat app dev jalan. Jalankan `verify.cmd` dengan `CARGO_TARGET_DIR` terpisah.
 
 ### Catatan fase sebelumnya
@@ -122,6 +122,7 @@ Keputusan yang diambil di tengah tiket dan memengaruhi tiket lain. Format: tangg
 
 ## Log
 
+- 2026-12-24, Claude Code, rilis `v1.0.0-beta.5`: PR #19 di-merge (`08565db0`), Release Bundles 51579891036 sukses di 4 target, tanda tangan 4 file updater diverifikasi terhadap pubkey app, diterbitkan sebagai rilis biasa (bukan prerelease), `latest.json` publik terbaca. Belum diuji: pemasangan installer beta.5 dan update dari dalam app.
 - 2026-12-24, Claude Code, PR #18 (salin dan lapor error, flake boot check) di-merge ke `main` (`7b8aa031`), 6 job CI hijau. Sumber flake terakhir: uninstaller Orca di Settings > Advanced, sekarang disembunyikan di Pandora. Belum masuk rilis, belum diuji di Linux/macOS sungguhan.
 - 2026-12-24, Claude Code, lapor error (branch `feat/lapor-error`): tombol salin dan "Report issue" di layar error, toast error, error chat, layar gagal start, dan menu gear. Path dan token disensor; URL tiket disusun di Rust (`open_issue_report`, repo dikunci). Error tak tertangkap dicatat ke `logs/renderer-errors.log`. Flake boot check diperbaiki (`gh.rateLimit`, `gl.rateLimit`, `getWindowsAdministratorStatus`). PR #17 ter-merge saat job macOS-nya berstatus dibatalkan: `gh pr checks` keluar 0 walau ada yang gagal, jadi baca statusnya, bukan exit code.
 - 2026-12-24, Claude Code, PR #16 (pencatatan lokal error sidebar) di-merge ke `main` (`e6f9c66d`), CI hijau di 3 OS. Belum masuk rilis; penyebab error sidebar di beta.4+ masih dicari.
