@@ -16,6 +16,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { appStoreActions } from '@/store/actions'
+import { isPandoraTauriRuntime } from '@/tauri/feature-availability'
 
 export type EnvBlockedReason = 'do_not_track' | 'orca_disabled' | 'ci'
 export type BlockedReason = { kind: 'env'; reason: EnvBlockedReason }
@@ -56,6 +57,43 @@ export function computeBlockedReason(consent: TelemetryConsentState | null): Blo
 }
 
 export function PrivacyPane({ settings }: PrivacyPaneProps): React.JSX.Element {
+  return (
+    <SettingsGroup id={PRIVACY_SETTING_ANCHORS.overview}>
+      {isPandoraTauriRuntime() ? (
+        <PandoraNoTelemetryRow />
+      ) : (
+        <UpstreamTelemetryRow settings={settings} />
+      )}
+      <PrivacyDiagnosticsSection />
+    </SettingsGroup>
+  )
+}
+
+function PandoraNoTelemetryRow(): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div
+      id={PRIVACY_SETTING_ANCHORS.usageData}
+      data-settings-row=""
+      className="flex items-center justify-between gap-4 py-2"
+    >
+      <div className="space-y-0.5">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="size-4" />
+          <Label>{t('pandora.privacy.noUsageDataTitle', 'No usage data is collected')}</Label>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'pandora.privacy.noUsageDataDescription',
+            'Pandora has no telemetry. It contacts GitHub only to check for updates and to load project avatars.'
+          )}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function UpstreamTelemetryRow({ settings }: PrivacyPaneProps): React.JSX.Element {
   const t = useTranslate()
   const [consent, setConsent] = useState<TelemetryConsentState | null>(null)
   const [inFlight, setInFlight] = useState(false)
@@ -93,7 +131,7 @@ export function PrivacyPane({ settings }: PrivacyPaneProps): React.JSX.Element {
   }
 
   return (
-    <SettingsGroup id={PRIVACY_SETTING_ANCHORS.overview}>
+    <>
       <div
         id={PRIVACY_SETTING_ANCHORS.usageData}
         data-settings-row=""
@@ -133,8 +171,7 @@ export function PrivacyPane({ settings }: PrivacyPaneProps): React.JSX.Element {
       </div>
 
       {blocked ? <BlockedHelper blocked={blocked} id={PRIVACY_PANE_BLOCKED_HELPER_ID} /> : null}
-      <PrivacyDiagnosticsSection />
-    </SettingsGroup>
+    </>
   )
 }
 
