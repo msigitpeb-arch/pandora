@@ -2,7 +2,7 @@
 
 Release notes for Pandora.
 
-## 1.0.0-rc.1 (unreleased)
+## [1.0.0-rc.1](https://github.com/msigitpeb-arch/pandora/releases/tag/v1.0.0-rc.1) (2026-12-24)
 
 - Removed or updated links and settings that belonged to Orca (theme plugins, telemetry switch and policy, Windows administrator mode, secrets docs, terminal issue link).
 - Added Getting started and Updates and problems sections to `README.md`, and added this changelog.
