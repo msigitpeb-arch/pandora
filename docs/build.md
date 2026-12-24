@@ -1,6 +1,6 @@
 # Build dan Packaging Pandora
 
-Panduan membangun installer **Pandora** (`1.0.0-beta.4`).
+Panduan membangun installer **Pandora** (`1.0.0-rc.1`).
 
 ## Prasyarat Umum
 
@@ -47,8 +47,8 @@ pnpm -C app bundle
 
 (atau `pnpm -C app bundle --bundles nsis`; `app/src-tauri/tauri.windows.conf.json` sudah membatasi target Windows ke `nsis`).
 
-- **Lokasi hasil:** `<CARGO_TARGET_DIR atau target>/release/bundle/nsis/` (berisi `Pandora_1.0.0-beta.1_x64-setup.exe`)
-- **Catatan MSI:** target `msi` sengaja tidak dipakai karena WiX/MSI menolak format versi pre-release (`1.0.0-beta.1`).
+- **Lokasi hasil:** `<CARGO_TARGET_DIR atau target>/release/bundle/nsis/` (berisi `Pandora_<versi>_x64-setup.exe`)
+- **Catatan MSI:** target `msi` sengaja tidak dipakai karena WiX/MSI menolak format versi pre-release (seperti `1.0.0-rc.1`).
 
 ## 2. Linux (`.deb` & `.AppImage` via Docker)
 
@@ -66,13 +66,11 @@ Skrip ini membangun image dari `packaging/linux/Dockerfile` (Ubuntu 22.04 + depe
 
 Build macOS menggunakan workflow `.github/workflows/release.yml` (matrix `macos-latest` untuk `aarch64-apple-darwin` dan cross-compile `x86_64-apple-darwin`).
 
-> **Catatan:** Workflow GitHub Actions baru dapat berjalan setelah repo GitHub dibuat dan branch/tag di-push oleh user.
-
 Cara memicu:
-- Push tag versi (mis. `git tag v1.0.0-beta.4 && git push origin v1.0.0-beta.4`), atau
+- Push tag versi (mis. `git tag v1.0.0-rc.1 && git push origin v1.0.0-rc.1`), atau
 - Jalankan manual dari tab **Actions → Release Bundles → Run workflow** (`workflow_dispatch`).
 
-- **Lokasi hasil:** Unduh artifact `pandora-macos-arm64` dan `pandora-macos-x64` (`.dmg`) dari halaman run GitHub Actions. Workflow ini tidak membuat GitHub Release otomatis dan tidak melakukan signing.
+- **Lokasi hasil:** Unduh artifact `pandora-macos-arm64` dan `pandora-macos-x64` (`.dmg`) dari halaman run GitHub Actions. Saat tag `v*` di-push, workflow menandatangani file updater dan membuat draft GitHub Release (lihat [Updater](#updater)); installer-nya sendiri tidak memiliki sertifikat Apple.
 
 ### Build lokal di Mac
 

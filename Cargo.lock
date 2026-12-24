@@ -2683,7 +2683,7 @@ dependencies = [
 
 [[package]]
 name = "pandora-app"
-version = "1.0.0-beta.5"
+version = "1.0.0-rc.1"
 dependencies = [
  "pandora-proto",
  "serde",
@@ -2699,7 +2699,7 @@ dependencies = [
 
 [[package]]
 name = "pandora-cli"
-version = "1.0.0-beta.5"
+version = "1.0.0-rc.1"
 dependencies = [
  "clap",
  "pandora-proto",
@@ -2709,7 +2709,7 @@ dependencies = [
 
 [[package]]
 name = "pandora-core"
-version = "1.0.0-beta.5"
+version = "1.0.0-rc.1"
 dependencies = [
  "base64 0.22.1",
  "calamine",
@@ -2742,7 +2742,7 @@ dependencies = [
 
 [[package]]
 name = "pandora-proto"
-version = "1.0.0-beta.5"
+version = "1.0.0-rc.1"
 dependencies = [
  "interprocess",
  "libc",
