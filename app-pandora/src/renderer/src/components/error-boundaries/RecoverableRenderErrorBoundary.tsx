@@ -6,6 +6,7 @@ import { isLazyChunkLoadError } from '@/app-shell/startup/lazy-with-retry'
 import { reportReactErrorBoundaryCrash } from '@/diagnostics/crash-reporting/react-error-boundary-reporting'
 import type { ReactErrorBoundaryReportArgs } from '../../../../shared/crash-reporting/crash-reporting'
 import { translate } from '@/i18n/i18n'
+import { RenderErrorDetails } from './RenderErrorDetails'
 
 type BoundaryFallbackArgs = {
   error: Error | null
@@ -32,6 +33,7 @@ type State = {
 
 export class RecoverableRenderErrorBoundary extends React.Component<Props, State> {
   state: State = { error: null, resetKey: this.props.resetKey }
+  private componentStack: string | null = null
 
   static getDerivedStateFromProps(props: Props, state: State): Partial<State> | null {
     if (props.resetKey !== state.resetKey) {
@@ -45,6 +47,7 @@ export class RecoverableRenderErrorBoundary extends React.Component<Props, State
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo): void {
+    this.componentStack = errorInfo.componentStack ?? null
     console.error(`[${this.props.boundaryId}] render crash contained by boundary`, error, errorInfo)
     if (this.props.reportAsCrash === false) {
       return
@@ -102,6 +105,14 @@ export class RecoverableRenderErrorBoundary extends React.Component<Props, State
               )}
           </div>
         </div>
+        <RenderErrorDetails
+          message={this.state.error.message}
+          readDetails={() =>
+            [this.props.boundaryId, this.state.error?.stack, this.componentStack]
+              .filter(Boolean)
+              .join('\n\n')
+          }
+        />
         <Button type="button" variant="outline" size="sm" onClick={this.handleReset}>
           <RotateCw className="size-3.5" />
           {translate(
