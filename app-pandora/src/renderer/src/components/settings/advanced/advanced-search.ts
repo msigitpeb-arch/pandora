@@ -104,13 +104,18 @@ export const getAdvancedSearchEntry = createLocalizedCatalog(
     }) satisfies Record<string, SettingsSearchEntry>
 )
 
+/** The uninstaller removes Orca's own files; Pandora is removed through the operating system. */
+export function isUninstallSectionAvailable(): boolean {
+  return (globalThis as { __PANDORA_TAURI__?: boolean }).__PANDORA_TAURI__ !== true
+}
+
 export function getAdvancedPaneSearchEntries(
   options: { includeDeleteAccount?: boolean } = {}
 ): SettingsSearchEntry[] {
   return [
     ...getAdvancedNetworkSearchEntries(),
     getAdvancedSearchEntry().http1Compatibility,
-    getAdvancedSearchEntry().uninstall,
+    ...(isUninstallSectionAvailable() ? [getAdvancedSearchEntry().uninstall] : []),
     ...(options.includeDeleteAccount ? [getAdvancedSearchEntry().deleteAccount] : [])
   ]
 }
